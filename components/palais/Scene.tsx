@@ -81,7 +81,7 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
         compileMaterials(gl, found.filter((m) => m.name === 'CopyMaterial'), { toScreen: true })
       ]);
     })();
-    buildWorld(gl, scene, tier)
+    buildWorld(gl, scene, camera, tier)
       .then(async (w) => {
         built = w;
         if (gone) return w.dispose();
@@ -89,7 +89,8 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
         const u = still ? stillAt(target.current) : target.current;
         Object.assign(at.current, { u, descent: u < 0.5, waiting: still || u > EMPEROR_FROM });
         placeCamera(camera, u, 0, { x: 0, y: 0 }, 0);
-        await Promise.all([effects, compile(gl, scene, camera)]);
+        // Whoever comes straight to a room finds it furnished
+        await Promise.all([effects, compile(gl, scene, camera), w.complete(u, true)]);
         if (gone) return;
         setWorld(w);
         setFrameloop('always');
@@ -120,7 +121,7 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
   useFrame((state, dt) => {
     if (!world) return;
     // Changing the sharpness empties the canvas: done here, it is drawn again at once
-    const sharp = at.current.started ? sharpness(dt) : state.viewport.dpr;
+    const sharp = at.current.started && !world.busy() ? sharpness(dt) : state.viewport.dpr;
     if (state.viewport.dpr !== sharp) state.setDpr(sharp);
     const s = at.current;
     const step = Math.min(dt, 0.05);
@@ -132,7 +133,7 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
     const held = writing.current && s.u > letter - 0.03 && wanted > letter - 0.5;
 
     if (s.dark) {
-      if (t >= s.dark) {
+      if (t >= s.dark && world.ready(wanted)) {
         s.dark = 0;
         s.u = wanted;
         // Whoever leaves in the middle of the descent does not finish it in another room
@@ -154,6 +155,7 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
     if (!s.started && world.rehearse(t)) {
       s.started = t;
       onReady();
+      world.complete(s.u).catch(onFail);
     }
     const arrival = still || !s.descent ? 1 : !s.started ? 0 : Math.min(1, (t - s.started) / ARRIVAL_SECONDS);
 

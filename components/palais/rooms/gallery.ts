@@ -1,57 +1,75 @@
 import * as THREE from 'three';
-import { PAINTING, PAINTINGS, ROOMS } from '@/lib/palais/rooms';
 import { PROJECTS } from '@/lib/palais/content';
-import { instances, mat4, solo, std } from '../build';
+import { solo } from '../build';
+import { FROM } from '@/lib/palais/stations';
+import * as fx from '../effects';
+import { GlossyFloor } from '../GlossyFloor';
 import type { Workshop } from '../materials';
-import { TERRACE as P } from './hall';
+import type { Furnish } from './furnish';
 import { drawn, FONTS } from './lettering';
-import { shell } from './shell';
 
-/** The gallery: one silk painting per project, each hung to be met face to face. */
-export async function buildGallery(shop: Workshop) {
-  const { m, pause } = shop;
-  const g = shell(shop, 'gallery', std({ color: '#3a1a18', roughness: 0.92 }));
+/** Painted for each project (tools/palais/rooms/paintings.py), and where its sky leaves room for a character. */
+const PAINTED: Record<string, { file: string; at: [x: number, y: number] }> = {
+  forkmap: { file: 'painting-map', at: [0.47, 0.13] },
+  matchfit: { file: 'painting-vigour', at: [0.945, 0.13] },
+  restaurant: { file: 'painting-feast', at: [0.47, 0.13] }
+};
 
-  const silk = std({ color: '#5a2420', roughness: 0.75 });
-  const at = PAINTINGS.map((p) => mat4(p.x, P + PAINTING.y, p.z, p.ry));
-  const put = (geo: THREE.BufferGeometry, material: THREE.Material) => g.add(instances(geo, material, at, { cast: false }));
-  // Mount, gold thread around the picture, rollers
-  put(new THREE.BoxGeometry(PAINTING.w + 0.66, PAINTING.h + 0.84, 0.03).translate(0, 0, 0.03), silk);
-  put(new THREE.BoxGeometry(PAINTING.w + 0.08, PAINTING.h + 0.08, 0.02).translate(0, 0, 0.042), m.gold);
-  for (const e of [-1, 1]) {
-    const y = e * (PAINTING.h / 2 + 0.45);
-    put(new THREE.CylinderGeometry(0.06, 0.06, PAINTING.w + 0.78, 16).rotateZ(Math.PI / 2).translate(0, y, 0.07), m.lacquerDark);
-    put(new THREE.CylinderGeometry(0.075, 0.075, 0.09, 16).rotateZ(Math.PI / 2).translate(-(PAINTING.w / 2 + 0.43), y, 0.07), m.gold);
-    put(new THREE.CylinderGeometry(0.075, 0.075, 0.09, 16).rotateZ(Math.PI / 2).translate(PAINTING.w / 2 + 0.43, y, 0.07), m.gold);
-  }
+/** The gallery: a painting for each project, between windows open on the night. */
+export async function buildGallery({ high, m, glow }: Workshop, furnish: Furnish) {
+  const room = await furnish('gallery', {});
+  const { group, own, lit, part } = room;
+
   for (const [i, project] of PROJECTS.entries()) {
-    const brush = `400 420px ${FONTS.brush()}`;
-    const map = await drawn(1024, 640, [brush], (c) => {
-      const paper = c.createRadialGradient(512, 320, 60, 512, 320, 640);
-      paper.addColorStop(0, '#efe0bd');
-      paper.addColorStop(1, '#cdb181');
-      c.fillStyle = paper;
-      c.fillRect(0, 0, 1024, 640);
-      c.fillStyle = 'rgba(40, 20, 14, 0.86)';
-      c.font = brush;
+    const { file, at } = PAINTED[project.slug]!;
+    const silk = await own(`${file}`, true);
+    const [w, h] = high ? [1536, 960] : [1024, 640];
+    const brush = `400 ${Math.round(w * 0.1)}px ${FONTS.brush()}`;
+    const small = `400 ${Math.round(w * 0.026)}px ${FONTS.brush()}`;
+    const map = await drawn(w, h, [brush, small], (c) => {
+      c.save();
+      c.translate(0, h);
+      c.scale(1, -1);
+      c.drawImage(silk.image as ImageBitmap, 0, 0, w, h);
+      c.restore();
+      const [x, y] = [at[0] * w, at[1] * h];
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(project.hanzi, 512, 340);
+      c.fillStyle = 'rgba(30, 20, 16, 0.92)';
+      c.font = brush;
+      c.fillText(project.hanzi, x, y);
+      const s = w * 0.03;
+      c.fillStyle = '#a92417';
+      c.fillRect(x - s / 2, y + w * 0.062, s, s);
+      c.fillStyle = '#f0dfba';
+      c.font = small;
+      c.fillText('林', x, y + w * 0.062 + s * 0.54);
     });
-    const { x, z, ry } = PAINTINGS[i]!;
-    const picture = solo(
-      new THREE.PlaneGeometry(PAINTING.w, PAINTING.h).translate(0, 0, 0.056),
-      std({ map, roughness: 0.85, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.06 })
-    );
-    picture.position.set(x, P + PAINTING.y, z);
-    picture.rotation.y = ry;
-    g.add(picture);
-    await pause();
+    silk.dispose();
+    group.add(solo(part(`picture${i + 1}`), lit({ map, roughness: 0.9 })));
   }
 
-  // Two lanterns by the inner wall, where nobody walks
-  const { x, height } = ROOMS.gallery;
-  const lamps = [-12, -20].map((z) => mat4(x[1] - 0.9, P + height - 1.5, z));
-  g.add(instances(new THREE.CylinderGeometry(0.33, 0.27, 0.72, 6, 1, true), m.paperLantern, lamps, { cast: false }));
-  return g;
+  // Tiles waxed by three centuries of slippers: they mirror the lanterns and the moon
+  const tiles = { map: m.stone[0].clone(), normalMap: m.stone[1].clone(), roughnessMap: m.stone[2].clone() };
+  for (const t of Object.values(tiles)) t.repeat.set(1, 1);
+  const stone = lit({ ...tiles, color: '#5b5654', roughness: 0.42, normalScale: new THREE.Vector2(0.5, 0.5) });
+  const floor = new GlossyFloor(part('floor'), stone, { resolution: high ? 540 : 270, strength: 1.5, ripple: 0.02, blur: 0.02 });
+  group.add(floor);
+
+  // Moonlight through the two great windows, dust in the lamplight
+  for (const z of [-11.6, -13.9, -21.3, -23.6]) {
+    const s = fx.shaft('#6f95e8', high ? 0.075 : 0.1);
+    s.scale.set(-0.62, 0.5, 0.62);
+    s.position.set(-19.85, 4.3, z);
+    group.add(s);
+  }
+  group.add(fx.drift({ count: high ? 90 : 40, box: [7, 4, 18], center: [-15.9, 2.4, -15.5], velocity: [0.02, 0.015, 0.03], sway: 0.25, size: 0.022, color: [1, 0.72, 0.42], opacity: 0.55, sprite: glow }));
+  return {
+    ...room,
+    update(camera: THREE.Camera, u: number) {
+      room.update(camera);
+      // The hall is out of sight then: its own mirror rests
+      floor.live = u > FROM.gallery + 0.6 && u < FROM.crossing + 0.05;
+    }
+  };
 }

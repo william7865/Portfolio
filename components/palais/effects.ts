@@ -135,6 +135,34 @@ export function flame() {
   return new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.3).translate(0, 1.05, 0), mat);
 }
 
+/** A thread of incense, rising and coming undone. */
+export function smoke() {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: { uTime: time, uSeed: { value: Math.random() * 20 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform float uTime, uSeed; ${NOISE}
+      void main(){
+        float y = vUv.y; float a = 0.0;
+        for (int i = 0; i < 3; i++) {
+          float k = float(i)*3.7 + uSeed;
+          float path = (noise(vec2(y*2.3 - uTime*0.24, k)) - 0.5)*0.75*y + (noise(vec2(y*6.0 - uTime*0.5, k+5.0)) - 0.5)*0.22*y;
+          float w = 0.012 + 0.085*y*y;
+          a += exp(-pow((vUv.x - 0.5 - path)/w, 2.0)) * (0.55 + 0.45*noise(vec2(y*5.0 - uTime*0.6, k+9.0)));
+        }
+        a *= smoothstep(0.0, 0.05, y) * pow(1.0 - y, 1.4) * 0.30;
+        gl_FragColor = vec4(vec3(0.62, 0.66, 0.78)*0.5, a);
+      }`
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.9), mat);
+  m.layers.set(1);
+  m.renderOrder = 7;
+  return m;
+}
+
 /** Golden light pushing through the gap between the doors. */
 export function doorGlow() {
   const uniforms = { uTime: time, uOpen: { value: 0 }, uFade: { value: 1 } };

@@ -14,25 +14,29 @@ const ease = THREE.MathUtils.smoothstep;
 const during = (u: number, a: number, b: number, c: number, d: number) => ease(u, a, b) * (1 - ease(u, c, d));
 
 type Lamp = { at: [number, number, number]; color: string; power: number };
-/** The two lamps of the eaves follow the visitor from room to room. */
+/**
+ * The two lamps of the eaves follow the visitor from room to room. In the side
+ * rooms the light is computed beforehand: they only make things shine.
+ */
 const { gallery, crossing, study, throne } = FROM;
 const GALLERY: Lamp[] = [
-  { at: [-14.6, P + 3.6, -11.8], color: '#ffb066', power: 62 },
-  { at: [-14.6, P + 3.6, -20.2], color: '#ffb066', power: 62 }
+  { at: [-14.2, P + 3.4, -11.8], color: '#ffb066', power: 13 },
+  { at: [-14.2, P + 3.4, -20.6], color: '#ffb066', power: 13 }
 ];
 const STUDY: Lamp[] = [
-  { at: [17.4, P + 3.4, -27.4], color: '#ffb469', power: 58 },
-  { at: [15.9, P + 2.7, -32.9], color: '#8fb0ff', power: 30 }
+  { at: [17.2, P + 3.4, -26.6], color: '#ffb469', power: 13 },
+  { at: [15.9, P + 2.7, -32.9], color: '#8fb0ff', power: 2.5 }
 ];
 /** What the spotlight shows, one after the other: it only moves once it is out. */
 const SHOWN = [
   ...PAINTINGS.map((p, i) => ({
     block: BLOCKS[(['project1', 'project2', 'project3'] as const)[i]!],
     from: new THREE.Vector3(p.x + Math.sin(p.ry) * 3, P + 5, p.z + Math.cos(p.ry) * 3),
-    to: new THREE.Vector3(p.x, P + PAINTING.y - 0.2, p.z)
+    to: new THREE.Vector3(p.x, P + PAINTING.y - 0.2, p.z),
+    power: 14
   })),
-  { block: BLOCKS.skills, from: new THREE.Vector3(RACK.x - 3, P + 5, RACK.z), to: new THREE.Vector3(RACK.x, P + 2, RACK.z) },
-  { block: BLOCKS.path, from: new THREE.Vector3(DESK.x - 0.2, P + 5, DESK.z + 1.6), to: new THREE.Vector3(DESK.x - 0.2, P + DESK.y, DESK.z) }
+  { block: BLOCKS.skills, from: new THREE.Vector3(RACK.x - 3, P + 5, RACK.z), to: new THREE.Vector3(RACK.x, P + 2, RACK.z), power: 9 },
+  { block: BLOCKS.path, from: new THREE.Vector3(DESK.x - 0.2, P + 5, DESK.z + 1.6), to: new THREE.Vector3(DESK.x - 0.2, P + DESK.y, DESK.z), power: 7 }
 ];
 
 export function createLights(scene: THREE.Scene, high: boolean, throneTop: number) {
@@ -113,7 +117,7 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
         spill.position.copy(show.from);
         spill.target.position.copy(show.to);
         spill.color.set('#ffdcae');
-        spill.intensity = 34 * during(u, show.block[0] - 0.28, show.block[0] + 0.05, show.block[1], show.block[1] + 0.28);
+        spill.intensity = show.power * during(u, show.block[0] - 0.28, show.block[0] + 0.05, show.block[1], show.block[1] + 0.28);
       } else spill.intensity = 0;
     } else {
       spill.position.set(0, P + 5, -9);

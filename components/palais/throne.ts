@@ -29,6 +29,7 @@ type Ctx = {
   seat: Sculpted;
   lacquer: THREE.Material;
   bronze: THREE.Material;
+  rug: THREE.Material;
 };
 
 const silkMat = (m: Matter, scale = 0.9) =>
@@ -138,7 +139,7 @@ export function buildThrone(c: Ctx) {
 
   const mat = solo(
     new THREE.PlaneGeometry(5.2, 2.5).rotateX(-Math.PI / 2),
-    silkMat(tex.rug(art), 0.8)
+    c.rug
   );
   mat.position.set(0, top + 0.012, tz + 0.2);
   group.add(mat);

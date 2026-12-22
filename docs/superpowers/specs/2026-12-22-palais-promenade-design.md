@@ -115,7 +115,7 @@ gardent leur nom.
 ### 5.1 La galerie
 
 Pièce longue (environ 19 × 8 m, z −6 à −25), basse et sombre, qui contraste avec la grande salle.
-Trois peintures horizontales (image d'environ 3,2 × 2 m) montées sur brocart entre deux rouleaux, sur
+Trois peintures horizontales (image d'environ 3,2 × 2 m) montées sur brocart dans un cadre doré, sur
 le mur du fond ; plafond à poutres, parquet, quelques lanternes, un brûle-parfum, un banc. Chaque
 peinture s'éclaire quand on arrive devant elle et retombe dans la pénombre ensuite.
 

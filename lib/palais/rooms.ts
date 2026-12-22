@@ -21,15 +21,15 @@ export const DOOR = { w: 2.4, h: 3.9 };
 
 /** The three paintings: each one is met face to face. `ry` turns them toward the visitor. */
 export const PAINTINGS = [
-  { x: -19.8, z: -8, ry: Math.PI / 2 },
-  { x: -19.8, z: -17.4, ry: Math.PI / 2 },
-  { x: -15.9, z: -24.9, ry: 0 }
+  { x: -19.86, z: -8.3, ry: Math.PI / 2 },
+  { x: -19.86, z: -17.4, ry: Math.PI / 2 },
+  { x: -15.9, z: -24.96, ry: 0 }
 ];
 /** Middle of the picture above the floor, and size of the picture itself. */
 export const PAINTING = { y: 2.55, w: 3.2, h: 2 };
 
-/** The rack of seals, against the far wall of the study, facing its first door. */
-export const RACK = { x: 19.6, z: -23.2, w: 2.7 };
+/** The cabinet of seals, against the far wall of the study, facing its first door. */
+export const RACK = { x: 19.62, z: -23.2, w: 3.3 };
 /** The writing table, long side toward the visitor. */
 export const DESK = { x: 15.9, z: -29.6, w: 3.4, d: 1.3, y: 0.95 };
 
@@ -40,6 +40,17 @@ const COLUMN_X = [-9.3, -4.6, 4.6, 9.3];
 export const CANDLES = COLUMN_ROWS.slice(0, 7)
   .flatMap((z) => [-3.8, 3.8].map((x) => [x, z - 2.5] as const))
   .filter(([x, z]) => !(x < 0 && (z === -8 || z === -23)) && !(x > 0 && (z === -23 || z === -33)));
+
+/** The screen of cracked ice across the study, and the round gate in it: its width where one's feet pass. */
+const SCREEN = { z: -28, x: 14.8, w: 3 };
+/** What stands on the floor of the side rooms (tools/palais/rooms), seen from above: middle, then size. */
+const FURNITURE: [x: number, z: number, w: number, d: number][] = [
+  // Gallery: tables under the paintings, vases and incense before the windows
+  [-19.55, -8.3, 0.7, 2.2], [-19.55, -17.4, 0.7, 2.2], [-15.9, -24.65, 5.6, 0.75], [-19.1, -12.6, 1.4, 2.4], [-19.3, -22.5, 0.7, 2.8], [-19.15, -6.6, 0.6, 0.6],
+  // Study: cabinets, tea table and stools, writing table and its chair, bookshelves, vase
+  [RACK.x, RACK.z, 0.65, RACK.w], [19.52, -26.35, 0.6, 1.3], [17.7, -26.55, 1.7, 2],
+  [DESK.x, DESK.z, DESK.w, DESK.d], [16, -30.82, 0.8, 0.7], [19.65, -31.35, 0.5, 5.4], [18.75, -33.95, 0.5, 0.5]
+];
 
 export type Place = 'court' | 'hall' | 'gallery' | 'study' | 'door';
 
@@ -59,11 +70,9 @@ export function standing(x: number, z: number, margin = 0): Place | null {
     for (const [cx, cz] of CANDLES) if (Math.hypot(x - cx, z - cz) < 0.4 + margin) return null;
     return 'hall';
   }
+  if (FURNITURE.some(([fx, fz, w, d]) => Math.abs(x - fx) < w / 2 + margin && Math.abs(z - fz) < d / 2 + margin)) return null;
   if (inside(ROOMS.gallery)) return 'gallery';
-  if (inside(ROOMS.study)) {
-    if (Math.abs(x - DESK.x) < DESK.w / 2 + margin && Math.abs(z - DESK.z) < DESK.d / 2 + margin) return null;
-    return 'study';
-  }
+  if (inside(ROOMS.study)) return Math.abs(z - SCREEN.z) < 0.1 + margin && Math.abs(x - SCREEN.x) > SCREEN.w / 2 - margin ? null : 'study';
   return null;
 }
 

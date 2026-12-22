@@ -983,6 +983,39 @@ export function rug(art: DragonArt) {
   );
 }
 
+/** The long carpet of the gallery: dragons in medallions, one after the other. Tiles along its length. */
+export function runner(art: DragonArt) {
+  const W = 768;
+  const H = 1290;
+  return embroidery(
+    W,
+    H,
+    (c) => {
+      damask(c, W, H, '#14284c', '#1c3563', 96);
+      c.fillStyle = '#5c120e';
+      c.fillRect(0, 0, 92, H);
+      c.fillRect(W - 92, 0, 92, H);
+      c.beginPath();
+      c.arc(W / 2, H / 2, 214, 0, 7);
+      c.fill();
+    },
+    (c) => {
+      for (const x of [10, 92, 104, W - 104, W - 92, W - 10]) c.fillRect(x - (x === 10 || x === W - 10 ? 4 : 2), 0, x === 10 || x === W - 10 ? 8 : 4, H);
+      c.lineWidth = 7;
+      for (const r of [214, 232]) {
+        c.beginPath();
+        c.arc(W / 2, H / 2, r, 0, 7);
+        c.stroke();
+      }
+      const n = 15;
+      for (let i = 0; i < n; i++) for (const d of [0, 1]) curl(stamp, c, art, d ? W - 51 : 51, ((i + 0.5) * H) / n, 58, d ? Math.PI / 2 : -Math.PI / 2);
+      stamp(c, art.round, W / 2, H / 2, 396, 396);
+      for (const [x, y] of [[W / 2, 190], [W / 2, H - 190], [206, 30], [W - 206, 30], [206, H - 30], [W - 206, H - 30]] as const) drift(stamp, c, art, x, y, 210);
+    },
+    1.3
+  );
+}
+
 /** The carved marble slab in the middle of the steps: a dragon rising from the waves. */
 export function ramp(art: DragonArt) {
   const W = 768;

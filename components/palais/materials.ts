@@ -38,6 +38,7 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
     normalScale: new THREE.Vector2(0.7, 0.7)
   });
   const painted = carved(tex.paintedBeam(art));
+  const rug = carved(tex.rug(art), 0.8);
   const jade = std({ color: '#0f5a4c', roughness: 0.5 });
   const azure = std({ color: '#123f6e', roughness: 0.5 });
 
@@ -67,7 +68,7 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
   return {
     stone: c.stone,
     wood: c.wood,
-    lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, cuff, tile, under, marble, bronze, painted, jade, azure,
+    lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, cuff, tile, under, marble, bronze, painted, rug, jade, azure,
     warmWindow, warmPaper, coolPaper, redLantern, paperLantern,
     lattice, tassel, tasselMat
   };

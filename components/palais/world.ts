@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import type { SideRoom } from '@/lib/palais/rooms';
 import { BLOCKS, depth, EMPEROR_FROM, FROM } from '@/lib/palais/stations';
 import { loadActor } from './actor';
-import { breathe } from './compile';
+import { breathe, compile, nextFrame } from './compile';
 import { dragonArt, loadDragon } from './dragon';
 import * as fx from './effects';
 import { GlossyFloor } from './GlossyFloor';
 import { createLights } from './lights';
 import { createMaterials, type Workshop } from './materials';
 import { openWorkshop } from './relief';
+import { createFurnish, type Furnished } from './rooms/furnish';
 import { buildGallery } from './rooms/gallery';
 import { buildGate } from './rooms/gate';
 import { buildHall, TERRACE as P } from './rooms/hall';
@@ -63,7 +65,7 @@ function environment(renderer: THREE.WebGLRenderer) {
   return rt.texture;
 }
 
-export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, tier: Tier) {
+export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tier: Tier) {
   const high = tier === 'high';
   const base = '/palais/';
 
@@ -105,11 +107,9 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   await pause();
   const hall = await buildHall(shop, actor, seat, drawDisc);
   await pause();
-  const gallery = await buildGallery(shop);
-  await pause();
-  const study = await buildStudy(shop);
+  const furnish = createFurnish(shop);
   workshop.close();
-  scene.add(gate.group, gate.doors, hall.group, gallery, study);
+  scene.add(gate.group, gate.doors, hall.group);
   const lights = createLights(scene, high, hall.throne.top);
 
   // ── Frame update ─────────────────────────────────────────────────────────
@@ -166,17 +166,81 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     return true;
   };
 
-  /** What the gold reflects indoors is the hall itself, photographed once from the middle of the nave. */
-  const photograph = (t: number) => {
+  /** What things reflect is the place itself, photographed once from its middle. */
+  const portrait = (of: THREE.Object3D, u: number, t: number, at: [number, number, number]) => {
     const pm = new THREE.PMREMGenerator(renderer);
     GlossyFloor.rendering = true;
-    gate.group.visible = gallery.visible = study.visible = false;
-    lights(t, BLOCKS.contact[0] - 0.25);
+    const others = [gate.group, hall.group, ...Object.values(rooms).map((r) => r.group)].filter((o) => o !== of);
+    const were = others.map((o) => o.visible);
+    others.forEach((o) => (o.visible = false));
+    lights(t, u);
     scene.environmentIntensity = 0.3;
-    hallEnv = pm.fromScene(scene, 0, 0.1, 80, { position: new THREE.Vector3(0, P + 3.2, -35) }).texture;
+    const { texture } = pm.fromScene(scene, 0, 0.1, 80, { position: new THREE.Vector3(...at) });
     GlossyFloor.rendering = false;
-    gate.group.visible = gallery.visible = study.visible = true;
+    others.forEach((o, i) => (o.visible = were[i]!));
     pm.dispose();
+    return texture;
+  };
+  const photograph = (t: number) => {
+    hallEnv = portrait(hall.group, BLOCKS.contact[0] - 0.25, t, [0, P + 3.2, -35]);
+  };
+
+  // ── The side rooms, brought in once the palace is open ───────────────────
+  const rooms: Partial<Record<SideRoom, Furnished>> = {};
+  const coming: Partial<Record<SideRoom, Promise<void>>> = {};
+  let gone = false;
+  let busy = false;
+  /** From where each room is photographed, and the visit where its lamps are lit. */
+  const SIDE = {
+    gallery: { build: buildGallery, u: BLOCKS.project2[0], at: [-14.8, P + 2.2, -15.5] },
+    study: { build: buildStudy, u: BLOCKS.path[0], at: [14.6, P + 2.2, -26.4] }
+  } satisfies Record<SideRoom, { build: unknown; u: number; at: [number, number, number] }>;
+  const bring = async (name: SideRoom) => {
+    const { build, u, at } = SIDE[name];
+    const room = await build(shop, furnish);
+    // Its pictures go up to the graphics card one by one, its shaders compile aside
+    busy = true;
+    const pictures = new Set<THREE.Texture>();
+    room.group.traverse((o) => {
+      const x = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (x) for (const v of Object.values(x)) if (v instanceof THREE.Texture) pictures.add(v);
+    });
+    for (const x of pictures) {
+      if (gone) return;
+      renderer.initTexture(x);
+      await nextFrame();
+    }
+    await compile(renderer, room.group, camera, { among: scene });
+    if (gone) return;
+    room.group.visible = false;
+    scene.add(room.group);
+    rooms[name] = room;
+    room.group.visible = true;
+    const env = portrait(room.group, u, 0, at);
+    for (const x of room.shiny) {
+      x.envMap = env;
+      x.envMapIntensity = 0.9;
+    }
+    busy = false;
+  };
+  /** The room one is in, or about to be in, at `u`. */
+  const roomAt = (u: number): SideRoom | null =>
+    within(u, FROM.hall + 0.95, FROM.crossing + 0.6) ? 'gallery' : within(u, FROM.crossing + 0.6, FROM.throne + 0.5) ? 'study' : null;
+  const fetchRoom = (name: SideRoom) => (coming[name] ??= bring(name));
+  /** Whether everything one would see at `u` is there. If not, it is sent for at once. */
+  const ready = (u: number) => {
+    const name = roomAt(u);
+    if (!name || rooms[name]) return true;
+    fetchRoom(name).catch(() => undefined); // `complete` meets the same failure, and tells
+    return false;
+  };
+  /** Brings in the rooms one after the other, the one at `u` first. */
+  const complete = async (u: number, only = false) => {
+    const first = roomAt(u);
+    if (first) await fetchRoom(first);
+    if (only) return;
+    await fetchRoom('gallery');
+    await fetchRoom('study');
   };
 
   const update = (
@@ -197,13 +261,14 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     if (!warm) {
       gate.group.visible = p < 0.53;
       // From deep inside a side room, its doors are out of sight, and the hall with them
-      const away = within(u, FROM.gallery + 0.98, FROM.gallery + 4.9) || within(u, FROM.study + 0.75, FROM.study + 1.66);
-      hall.group.visible = p > 0.14 && !away;
-      gallery.visible = within(u, FROM.hall - 0.6, FROM.crossing + 0.9);
-      study.visible = within(u, FROM.hall - 0.6, FROM.throne + 0.9);
+      const inGallery = within(u, FROM.gallery + 0.98, FROM.gallery + 4.9);
+      hall.group.visible = p > 0.14 && !inGallery && !within(u, FROM.study + 0.75, FROM.study + 1.66);
+      if (rooms.gallery) rooms.gallery.group.visible = within(u, FROM.hall - 0.6, FROM.crossing + 0.9);
+      if (rooms.study) rooms.study.group.visible = within(u, FROM.hall - 0.6, FROM.throne + 0.9) && !inGallery;
     }
     gate.court.live = warm || camera.position.z > 6;
     hall.floor.live = warm || p > 0.2;
+    for (const r of Object.values(rooms)) if (r.group.visible) r.update(camera, u);
     lights(t, u);
     // Swap reflections while they are turned down
     const indoors = p > 0.4 && hallEnv;
@@ -216,6 +281,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   };
 
   const dispose = () => {
+    gone = true;
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();
@@ -229,7 +295,16 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     scene.clear();
   };
 
-  return { update, rehearse, dispose, emperor: hall.throne.emperor };
+  return {
+    update,
+    rehearse,
+    dispose,
+    ready,
+    complete,
+    /** Furnishing a room: a slow frame then says nothing about the device. */
+    busy: () => busy,
+    emperor: hall.throne.emperor
+  };
 }
 
 export type World = Awaited<ReturnType<typeof buildWorld>>;

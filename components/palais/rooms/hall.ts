@@ -28,7 +28,10 @@ function sideDoor(p: Pile, { lacquer, lacquerDark, gold, goldChased }: Workshop[
   p.box(lacquerDark, 0.3, H + 0.25 - h, w + 0.2, d * 11.6, P + h + 0.05 + (H + 0.25 - h) / 2, z);
   for (const e of [-1, 1]) {
     p.box(lacquer, 0.66, h + 0.3, 0.3, d * 11.6, P + (h + 0.3) / 2, z + e * (w / 2 + 0.15));
-    p.box(gold, 0.7, h, 0.05, d * 11.6, P + h / 2, z + e * (w / 2 + 0.01));
+    // The reveal: chased gold in a lacquer frame, seen from close as one walks through
+    p.box(lacquerDark, 0.68, h, 0.05, d * 11.6, P + h / 2, z + e * (w / 2 + 0.01));
+    p.box(goldChased, 0.4, h - 0.7, 0.05, d * 11.6, P + h / 2, z + e * (w / 2));
+    for (const x of [-0.33, 0.33]) p.box(gold, 0.05, h, 0.06, d * 11.6 + x, P + h / 2, z + e * (w / 2 + 0.01));
     const mid = z + e * (w / 2 + 0.3 + 0.4);
     p.box(lacquer, 0.2, h, 0.74, d * 11.42, P + h / 2, mid);
     for (const y of [0.3, 1.3, h - 0.35]) p.box(gold, 0.22, 0.04, 0.6, d * 11.4, P + y, mid);
@@ -40,7 +43,7 @@ function sideDoor(p: Pile, { lacquer, lacquerDark, gold, goldChased }: Workshop[
 }
 
 export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, actor: Actor, seat: Sculpted, drawDisc: Awaited<ReturnType<typeof tex.throneDisc>>) {
-  const { lacquer, lacquerDark, gold, goldChased, goldBand, goldScales, cuff, painted, bronze } = m;
+  const { lacquer, lacquerDark, gold, goldChased, goldBand, goldScales, cuff, painted, bronze, rug } = m;
   const { warmPaper, coolPaper, paperLantern, lattice, tassel, tasselMat } = m;
   const [woodC, woodN, woodA] = m.wood;
   const hall = new THREE.Group();
@@ -218,7 +221,7 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
 
   await pause();
   const throne = buildThrone({
-    actor, seat, art, high, floor: P, tz: -44, disc: drawDisc(art), gold, goldChased, goldScales, kit, lacquer, bronze
+    actor, seat, art, high, floor: P, tz: -44, disc: drawDisc(art), gold, goldChased, goldScales, kit, lacquer, bronze, rug
   });
   hall.add(
     throne.group,

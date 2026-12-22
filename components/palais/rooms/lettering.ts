@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { nextFrame } from '../compile';
 
 /** Pictures with writing in them, drawn in the fonts of the site. */
 
@@ -13,6 +14,7 @@ export const FONTS = {
 /** `fonts`: what has to be loaded first, as CSS fonts. */
 export async function drawn(w: number, h: number, fonts: string[], draw: (c: CanvasRenderingContext2D) => void) {
   await Promise.all(fonts.map((f) => document.fonts.load(f, '林 Aé').catch(() => undefined)));
+  await nextFrame();
   const el = document.createElement('canvas');
   el.width = w;
   el.height = h;
