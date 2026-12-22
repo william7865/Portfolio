@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,6 +15,10 @@ const schema = z.object({
 });
 type FormData = z.infer<typeof schema>;
 
+/** A letter begun in one language can be finished in the other. */
+let draft: FormData | undefined;
+const blank: FormData = { name: '', email: '', message: '' };
+
 /** The letter itself: its fields, their checks, its sending. What it is written on is up to the page. */
 export function ContactForm({ onSent }: { onSent: () => void }) {
   const t = useTranslations('final');
@@ -23,8 +27,18 @@ export function ContactForm({ onSent }: { onSent: () => void }) {
   const {
     register,
     handleSubmit,
+    getValues,
+    reset,
     formState: { errors }
-  } = useForm<FormData>({ resolver: zodResolver(schema), mode: 'onBlur' });
+  } = useForm<FormData>({ resolver: zodResolver(schema), mode: 'onBlur', defaultValues: blank });
+
+  useEffect(() => {
+    // Here and not in the default values: the other form only hands its draft over as it goes away
+    if (draft) reset(draft);
+    return () => {
+      draft = getValues();
+    };
+  }, [getValues, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
     setStatus('sending');
@@ -37,6 +51,7 @@ export function ContactForm({ onSent }: { onSent: () => void }) {
       });
       if (!res.ok) throw new Error('send-failed');
       setStatus('idle');
+      reset(blank);
       onSent();
     } catch {
       setStatus('error');

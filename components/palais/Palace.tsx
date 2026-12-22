@@ -8,9 +8,10 @@ import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
 import { stopCoasting } from '@/components/system/SmoothScroll';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
-import { anchorAt, BLOCKS, depth, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
+import { anchorAt, BLOCKS, depth, END, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
 import { createAmbience, type Ambience } from './ambience';
 import { Block } from './Block';
+import { Guard } from './Guard';
 import type { Moment } from './Scene';
 import type { Tier } from './world';
 import './palace.css';
@@ -58,6 +59,8 @@ export function Palace() {
   /** Where the page is, in screens. The 3D walks after it. */
   const target = useRef(0);
   const writing = useRef(false);
+  /** What had the focus when the visitor left for another window. */
+  const left = useRef<EventTarget | null>(null);
   const live = useRef(false);
   const [mode, setMode] = useState<Mode>(null);
   const [ready, setReady] = useState(false);
@@ -94,12 +97,16 @@ export function Palace() {
   useEffect(() => {
     const el = root.current!;
     let tall = 0;
+    /** Pixels scrolled past the end of the visit: a long letter, the foot of the page. */
+    let past = 0;
     function read() {
       // Resized meanwhile: the same pixels are no longer the same place
       if (el.offsetHeight !== tall) return size();
-      target.current = visitAt(window.scrollY, layout.current.tops, layout.current.unit);
+      const { tops, unit } = layout.current;
+      target.current = visitAt(window.scrollY, tops, unit);
+      past = Math.max(0, window.scrollY - scrollFor(END, tops, unit));
       // Before the 3D, or without it, the words follow the page itself
-      if (!live.current && !writing.current) paint({ u: target.current, sheet: 1 });
+      if (!live.current) paint({ u: target.current, sheet: 1 });
     }
     function size() {
       const before = layout.current;
@@ -108,7 +115,7 @@ export function Palace() {
       tall = el.offsetHeight;
       // A phone turned round, a window resized: the visitor stays where they were
       if (before.unit > 0 && Math.abs(layout.current.unit - before.unit) > 0.5) {
-        window.scrollTo({ top: scrollFor(target.current, layout.current.tops, layout.current.unit), behavior: 'instant' });
+        window.scrollTo({ top: scrollFor(target.current, layout.current.tops, layout.current.unit) + past, behavior: 'instant' });
         if (writing.current) document.activeElement?.scrollIntoView({ block: 'center', behavior: 'instant' });
       }
       read();
@@ -158,14 +165,18 @@ export function Palace() {
 
   /** Reaching a link with the keyboard brings its room along. */
   const onFocus = (e: FocusEvent) => {
+    // Coming back to the window gives the focus again to what had it: the visitor has not asked to go there
+    const back = left.current === e.target;
+    left.current = null;
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-block]');
     const id = b?.dataset.block as BlockId | undefined;
     if (!b || !id) return;
     if (id === 'contact' && (e.target as HTMLElement).matches('input, textarea')) writing.current = true;
-    if (shown(id, target.current) < 0.5) goTo(BLOCKS[id][0] + 0.01);
+    if (!back && shown(id, target.current) < 0.5) goTo(BLOCKS[id][0] + 0.01);
   };
-  const onBlur = () => {
+  const onBlur = (e: FocusEvent) => {
     writing.current = false;
+    left.current = document.activeElement === e.target ? e.target : null;
   };
 
   // ── The 3D ────────────────────────────────────────────────────────────────
@@ -214,12 +225,18 @@ export function Palace() {
     }
   }, [enabled]);
   useEffect(() => () => ambience.current?.stop(), []);
+  // The wind does not blow in a tab one no longer sees
+  useEffect(() => {
+    const hush = () => ambience.current?.rest(document.hidden);
+    document.addEventListener('visibilitychange', hush);
+    return () => document.removeEventListener('visibilitychange', hush);
+  }, []);
   const enter = () => {
+    goTo(BLOCKS.hall[0] + 0.05, true);
     if (enabled) {
       void play('gong', 0.35);
       ambience.current ??= createAmbience();
     }
-    goTo(BLOCKS.hall[0] + 0.05, true);
   };
   // Only for a visitor who is already listening to the palace
   const playRef = useRef(play);
@@ -235,6 +252,12 @@ export function Palace() {
     void playRef.current('gong', 0.35);
     thanks.current?.focus({ preventScroll: true });
   }, [sent]);
+
+  const onSent = () => {
+    // The field goes away with the form, without a word
+    writing.current = false;
+    setSent(true);
+  };
 
   const steps = tNow.raw('items') as Step[];
   const section = (id: (typeof STATIONS)[number]['id']) => {
@@ -255,17 +278,19 @@ export function Palace() {
           <img src="/scenes/gate.webp" alt="" className="palace-fallback" />
         ) : (
           mode && (
-            <Scene
-              tier={mode.tier}
-              still={mode.still}
-              target={target}
-              writing={writing}
-              onReady={onReady}
-              onFrame={onFrame}
-              onDark={onDark}
-              onSeated={onSeated}
-              onFail={onFail}
-            />
+            <Guard onFail={onFail}>
+              <Scene
+                tier={mode.tier}
+                still={mode.still}
+                target={target}
+                writing={writing}
+                onReady={onReady}
+                onFrame={onFrame}
+                onDark={onDark}
+                onSeated={onSeated}
+                onFail={onFail}
+              />
+            </Guard>
           )
         )}
         <div className="palace-veil" />
@@ -404,7 +429,7 @@ export function Palace() {
             ) : (
               <>
                 <p>{tFinal('subtitle')}</p>
-                <ContactForm onSent={() => setSent(true)} />
+                <ContactForm onSent={onSent} />
               </>
             )}
           </div>

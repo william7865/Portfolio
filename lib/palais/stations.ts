@@ -54,8 +54,9 @@ export const BLOCKS: Record<BlockId, [from: number, to: number]> = {
   contact: [throne + 1.3, END]
 };
 export const FADE = 0.25;
-/** The title follows the first steps a little longer. */
+/** The title follows the first steps a little longer; the others are gone before the next painting comes. */
 const LEAVES: Partial<Record<BlockId, number>> = { title: 0.53, contact: Infinity };
+const GONE = 0.15;
 
 /** How visible a text is, 0..1. */
 export function shown(id: BlockId, u: number): number {
@@ -65,7 +66,7 @@ export function shown(id: BlockId, u: number): number {
     return k * k * (3 - 2 * k);
   };
   const comes = from === 0 ? 1 : smooth((u - from + FADE) / (FADE - 0.03));
-  const goes = u <= to ? 0 : smooth((u - to - 0.03) / ((LEAVES[id] ?? FADE) - 0.03));
+  const goes = u <= to ? 0 : smooth((u - to - 0.03) / ((LEAVES[id] ?? GONE) - 0.03));
   return comes * (1 - goes);
 }
 

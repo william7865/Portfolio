@@ -1,4 +1,4 @@
-/** SPIKE — night wind, and the groan of the doors, synthesised. Starts on a click only. */
+/** Night wind, and the groan of the doors, synthesised. Starts on a click only. */
 export function createAmbience() {
   const ctx = new AudioContext();
   const len = ctx.sampleRate * 4;
@@ -46,6 +46,10 @@ export function createAmbience() {
       const now = ctx.currentTime;
       wind.g.gain.setTargetAtTime(0.16 - 0.12 * inside, now, 0.4);
       doors.g.gain.setTargetAtTime(Math.min(0.85, motion * 2.4), now, 0.08);
+    },
+    /** The tab is hidden, or back. */
+    rest(hidden: boolean) {
+      void (hidden ? ctx.suspend() : ctx.resume());
     },
     stop() {
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.2);

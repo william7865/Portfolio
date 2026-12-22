@@ -235,8 +235,8 @@ body:has(.palace) .site-header::before {
   transform-origin: 0 50%;
 }
 
-/* ── Upright screens and phones: the view above, the words below ────────── */
-@media (max-aspect-ratio: 1/1), (max-width: 767px) {
+/* ── Upright screens: the view above, the words below (same rule in journey.ts) */
+@media (max-aspect-ratio: 1/1) {
   .palace-hold { justify-content: flex-end; padding: 0 1.4rem calc(4.9rem + env(safe-area-inset-bottom)); }
   .palace-text,
   .palace-stay[data-block='contact'] .palace-text { width: 100%; max-width: 34rem; margin-inline: auto; }
@@ -283,9 +283,16 @@ body:has(.palace) .site-header::before {
   .palace-role, .palace-actions { margin-top: 0.4rem; }
   .palace-big { font-size: 2rem; }
   .palace-families, .palace-steps { grid-template-columns: 1fr 1fr; column-gap: 1.4rem; margin-top: 0.4rem; }
-  .palace-stay[data-block='skills'] .palace-text { max-width: 44vw; }
-  .palace-stay[data-block='path'] .palace-text { max-width: 60vw; }
+  .palace-text { max-width: min(27rem, 42vw); }
+  .palace-stay[data-block='skills'] .palace-text { max-width: max(44vw, 22rem); }
+  .palace-stay[data-block='path'] .palace-text { max-width: max(60vw, 28rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   .palace-veil, .palace-dark { transition-duration: 0.3s; }
+}
+/* The menu is at the bottom of these screens, even lying down; and a link is as tall as a finger */
+@media (max-width: 767px) {
+  .palace-hold,
+  .palace-stay[data-block='title'] .palace-hold { padding-bottom: calc(4.9rem + env(safe-area-inset-bottom)); }
+  .palace-links a { display: inline-flex; align-items: center; min-height: 44px; }
 }

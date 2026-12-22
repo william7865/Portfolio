@@ -1,14 +1,14 @@
 'use client';
 
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { PerformanceMonitor } from '@react-three/drei';
 import { Bloom, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode, type EffectComposer as Composer } from 'postprocessing';
 import * as THREE from 'three';
 import { buildWorld, type Tier, type World } from './world';
 import { breathe, compile, compileMaterials, materialsOf } from './compile';
 import { stillAt } from '@/lib/palais/path';
+import { createSharpness } from '@/lib/palais/sharpness';
 import { BLOCKS, EMPEROR_FROM } from '@/lib/palais/stations';
 import { placeCamera } from './journey';
 
@@ -44,7 +44,7 @@ const DARK_SECONDS = 0.2;
 /** The sheet does not wait for the emperor any longer than this. */
 const SHEET_SECONDS = 1.5;
 
-function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: { current: number } }) {
+function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number) => number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -120,14 +120,16 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
   useFrame((state, dt) => {
     if (!world) return;
     // Changing the sharpness empties the canvas: done here, it is drawn again at once
-    if (state.viewport.dpr !== sharpness.current) state.setDpr(sharpness.current);
+    const sharp = at.current.started ? sharpness(dt) : state.viewport.dpr;
+    if (state.viewport.dpr !== sharp) state.setDpr(sharp);
     const s = at.current;
     const step = Math.min(dt, 0.05);
     const t = state.clock.elapsedTime;
     const { damp } = THREE.MathUtils;
     const wanted = still ? stillAt(target.current) : target.current;
-    // Whoever writes has the emperor before them: nothing moves until they are done
-    const held = writing.current && s.u > BLOCKS.contact[0] - 0.1;
+    // Whoever writes has the emperor before them: nothing moves until they are done, or walk away
+    const letter = BLOCKS.contact[0];
+    const held = writing.current && s.u > letter - 0.03 && wanted > letter - 0.5;
 
     if (s.dark) {
       if (t >= s.dark) {
@@ -185,7 +187,7 @@ export default memo(function Scene(props: Props) {
   const high = props.tier === 'high';
   const max = high ? 1.5 : 1.4;
   const first = high ? 1.5 : 1.25;
-  const sharpness = useRef(first);
+  const sharpness = useMemo(() => createSharpness(first, max), [first, max]);
   const composer = useRef<Composer | null>(null);
 
   return (
@@ -204,18 +206,7 @@ export default memo(function Scene(props: Props) {
         gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
       }}
     >
-      <PerformanceMonitor
-        bounds={() => [50, 59]}
-        flipflops={3}
-        onIncline={() => {
-          sharpness.current = Math.min(max, sharpness.current + 0.25);
-        }}
-        onDecline={() => {
-          sharpness.current = Math.max(0.75, sharpness.current - 0.25);
-        }}
-      >
-        <Walk {...props} composer={composer} sharpness={sharpness} />
-      </PerformanceMonitor>
+      <Walk {...props} composer={composer} sharpness={sharpness} />
       {high ? (
         <EffectComposer ref={composer} multisampling={0}>
           <N8AO halfRes quality="performance" aoRadius={1.6} distanceFalloff={0.8} intensity={2.6} color="#0a0204" />
