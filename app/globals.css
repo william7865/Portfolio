@@ -682,8 +682,8 @@
 }
 
 /* Form written straight on the filmed sheet */
-.contact-paper input,
-.contact-paper textarea {
+:is(.contact-paper, .palace-sheet) input,
+:is(.contact-paper, .palace-sheet) textarea {
   background: transparent;
   border: none;
   border-bottom: 1px solid rgba(74, 10, 14, 0.4);
@@ -696,23 +696,23 @@
   outline: none;
   transition: border-color 0.2s ease;
 }
-.contact-paper textarea { resize: vertical; }
-.contact-paper input::placeholder,
-.contact-paper textarea::placeholder {
+:is(.contact-paper, .palace-sheet) textarea { resize: vertical; }
+:is(.contact-paper, .palace-sheet) input::placeholder,
+:is(.contact-paper, .palace-sheet) textarea::placeholder {
   color: rgba(74, 10, 14, 0.66);
   font-style: italic;
 }
-.contact-paper input:focus-visible,
-.contact-paper textarea:focus-visible {
+:is(.contact-paper, .palace-sheet) input:focus-visible,
+:is(.contact-paper, .palace-sheet) textarea:focus-visible {
   border-bottom: 2px solid var(--color-cinnabar);
 }
-.contact-paper label {
+:is(.contact-paper, .palace-sheet) label {
   display: block;
   font-family: var(--font-display);
   font-size: 1em;
   color: rgba(74, 10, 14, 0.85);
 }
-.contact-paper .field-error {
+:is(.contact-paper, .palace-sheet) .field-error {
   font-family: var(--font-display);
   font-style: italic;
   font-size: 0.9em;

@@ -1,50 +1,27 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { ContactForm } from '@/components/contact/ContactForm';
 import { useSfxContext } from '@/components/providers/SfxProvider';
+import { ParisClock } from '@/components/system/ParisClock';
+import { stopCoasting } from '@/components/system/SmoothScroll';
+import { FAMILIES, PROJECTS } from '@/lib/palais/content';
+import { anchorAt, BLOCKS, depth, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
 import { createAmbience, type Ambience } from './ambience';
+import { Block } from './Block';
+import type { Moment } from './Scene';
 import type { Tier } from './world';
 import './palace.css';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false });
 
-const COPY = {
-  fr: {
-    role: 'Développeur full stack à Paris',
-    enter: 'Entrer dans le palais',
-    projects: 'Projets',
-    contact: 'Contact',
-    cv: 'CV (PDF)',
-    nav: 'Se déplacer dans le palais',
-    places: ['La porte', 'La grande salle', 'Le trône'],
-    hallTitle: 'La grande salle',
-    hall: 'De chaque côté s’ouvriront la galerie des projets et le cabinet du lettré.',
-    endTitle: 'La salle du trône',
-    end: 'L’empereur vous reçoit. Ici, on m’écrira, et le message sera scellé de mon sceau.',
-    back: 'Revenir à la porte',
-    wait: 'On allume les lanternes…',
-    still: 'Votre navigateur ne peut pas afficher la 3D. Voici la porte du palais en image.'
-  },
-  en: {
-    role: 'Full stack developer in Paris',
-    enter: 'Enter the palace',
-    projects: 'Projects',
-    contact: 'Contact',
-    cv: 'CV (PDF)',
-    nav: 'Move around the palace',
-    places: ['The gate', 'The great hall', 'The throne'],
-    hallTitle: 'The great hall',
-    hall: 'The project gallery and the scholar’s study will open on either side.',
-    endTitle: 'The throne room',
-    end: 'The emperor receives you. This is where people will write to me, and the message will be sealed with my stamp.',
-    back: 'Back to the gate',
-    wait: 'Lighting the lanterns…',
-    still: 'Your browser cannot show 3D. Here is the palace gate as a picture.'
-  }
-};
-/** Same order as `places`. Kept here so three.js stays out of the page's first script. */
-const STOPS = [0, 0.58, 1];
+type Mode = { tier: Tier; still: boolean } | 'none' | null;
+type Step = { period: string; org: string; place: string; role: string; points: string[] };
+
+const ANCHORS = STATIONS.flatMap((s) => (s.anchor ? [s.anchor] : []));
+const PROJECT_BLOCKS = ['project1', 'project2', 'project3'] as const;
 
 const ramp = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -59,21 +36,139 @@ function canDraw() {
   }
 }
 
-export function Palace({ lang }: { lang: string }) {
-  const c = lang === 'en' ? COPY.en : COPY.fr;
+/** Where the sections are on the page, and the height of one screen. */
+function measure(root: HTMLElement) {
+  const sections = [...root.querySelectorAll<HTMLElement>('[data-station]')];
+  const top = root.getBoundingClientRect().top + window.scrollY;
+  const tops = sections.map((s) => s.offsetTop + top);
+  return { tops, unit: tops.length > 1 ? (tops[1]! - tops[0]!) / STATIONS[0]!.screens : 0 };
+}
+
+export function Palace() {
+  const t = useTranslations('palace');
+  const tHero = useTranslations('hero');
+  const tNow = useTranslations('now');
+  const tFinal = useTranslations('final');
+  const locale = useLocale() as 'fr' | 'en';
   const { enabled, play } = useSfxContext();
-  const target = useRef(0);
-  const [mode, setMode] = useState<{ tier: Tier; still: boolean } | 'none' | null>(null);
-  const [ready, setReady] = useState(false);
-  const [place, setPlace] = useState(0);
-  const title = useRef<HTMLDivElement | null>(null);
-  const hall = useRef<HTMLDivElement | null>(null);
-  const end = useRef<HTMLDivElement | null>(null);
+
+  const root = useRef<HTMLDivElement | null>(null);
   const line = useRef<HTMLSpanElement | null>(null);
+  const layout = useRef<ReturnType<typeof measure>>({ tops: [], unit: 0 });
+  /** Where the page is, in screens. The 3D walks after it. */
+  const target = useRef(0);
+  const writing = useRef(false);
+  const live = useRef(false);
+  const [mode, setMode] = useState<Mode>(null);
+  const [ready, setReady] = useState(false);
+  const [place, setPlace] = useState<Anchor>('accueil');
+  const [sent, setSent] = useState(false);
+  const thanks = useRef<HTMLParagraphElement | null>(null);
   const ambience = useRef<Ambience | null>(null);
   const last = useRef({ open: 0, t: 0 });
-  const travel = useRef(0);
+  const walk = useRef(0);
 
+  // ── The words follow the walk ─────────────────────────────────────────────
+  const paint = useCallback(({ u, sheet }: Moment) => {
+    const el = root.current;
+    if (!el) return;
+    for (const b of el.querySelectorAll<HTMLElement>('[data-block]')) {
+      const id = b.dataset.block as BlockId;
+      const o = id === 'contact' ? shown(id, u) * Math.min(1, sheet * 3) : shown(id, u);
+      const text = b.querySelector<HTMLElement>('.palace-text')!;
+      text.style.opacity = o.toFixed(3);
+      text.style.transform = o < 1 && id !== 'contact' ? `translate3d(0, ${(18 * (1 - o)).toFixed(1)}px, 0)` : '';
+      b.toggleAttribute('data-on', o > 0.5);
+      if (id === 'contact') b.style.setProperty('--sheet', sheet.toFixed(3));
+      // His path is told one step after the other, and stays
+      if (id === 'path') {
+        const steps = b.querySelectorAll<HTMLElement>('.palace-steps > li');
+        steps.forEach((li, i) => (li.style.opacity = ramp(-0.12, 0.06, u - BLOCKS.path[0] - i * 0.17).toFixed(3)));
+      }
+    }
+    if (line.current) line.current.style.transform = `scaleX(${depthOfVisit(u).toFixed(4)})`;
+    setPlace(anchorAt(u));
+  }, []);
+
+  // ── The page: where it is, and how to go somewhere ────────────────────────
+  useEffect(() => {
+    const el = root.current!;
+    let tall = 0;
+    function read() {
+      // Resized meanwhile: the same pixels are no longer the same place
+      if (el.offsetHeight !== tall) return size();
+      target.current = visitAt(window.scrollY, layout.current.tops, layout.current.unit);
+      // Before the 3D, or without it, the words follow the page itself
+      if (!live.current && !writing.current) paint({ u: target.current, sheet: 1 });
+    }
+    function size() {
+      const before = layout.current;
+      for (const hold of el.querySelectorAll<HTMLElement>('.palace-hold')) hold.style.setProperty('--h', `${hold.offsetHeight}px`);
+      layout.current = measure(el);
+      tall = el.offsetHeight;
+      // A phone turned round, a window resized: the visitor stays where they were
+      if (before.unit > 0 && Math.abs(layout.current.unit - before.unit) > 0.5) {
+        window.scrollTo({ top: scrollFor(target.current, layout.current.tops, layout.current.unit), behavior: 'instant' });
+        if (writing.current) document.activeElement?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+      read();
+    }
+    const stop = () => cancelAnimationFrame(walk.current);
+    size();
+    const watch = new ResizeObserver(size);
+    watch.observe(el);
+    for (const hold of el.querySelectorAll('.palace-hold')) watch.observe(hold);
+    window.addEventListener('scroll', read, { passive: true });
+    for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) window.addEventListener(e, stop, { passive: true });
+    return () => {
+      stop();
+      watch.disconnect();
+      window.removeEventListener('scroll', read);
+      for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) window.removeEventListener(e, stop);
+    };
+  }, [paint]);
+
+  // The language switch, in the header, comes back to the same room
+  useEffect(() => {
+    document.documentElement.dataset.place = place;
+    return () => {
+      delete document.documentElement.dataset.place;
+    };
+  }, [place]);
+
+  const goTo = useCallback((u: number, onFoot = false) => {
+    cancelAnimationFrame(walk.current);
+    stopCoasting();
+    const from = window.scrollY;
+    const to = scrollFor(u, layout.current.tops, layout.current.unit);
+    if (!onFoot || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.scrollTo({ top: to, behavior: 'instant' });
+      return;
+    }
+    const ms = Math.min(7500, 1400 + (Math.abs(to - from) / Math.max(1, layout.current.unit)) * 1700);
+    const start = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
+      if (k < 1) walk.current = requestAnimationFrame(step);
+    };
+    walk.current = requestAnimationFrame(step);
+  }, []);
+
+  /** Reaching a link with the keyboard brings its room along. */
+  const onFocus = (e: FocusEvent) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-block]');
+    const id = b?.dataset.block as BlockId | undefined;
+    if (!b || !id) return;
+    if (id === 'contact' && (e.target as HTMLElement).matches('input, textarea')) writing.current = true;
+    if (shown(id, target.current) < 0.5) goTo(BLOCKS[id][0] + 0.01);
+  };
+  const onBlur = () => {
+    writing.current = false;
+  };
+
+  // ── The 3D ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!canDraw()) {
       setMode('none');
@@ -84,27 +179,34 @@ export function Palace({ lang }: { lang: string }) {
     setMode({ tier: phone ? 'low' : 'high', still });
   }, []);
 
-  const room = () => document.documentElement.scrollHeight - window.innerHeight;
-
-  useEffect(() => {
-    const read = () => {
-      target.current = room() > 0 ? Math.min(1, Math.max(0, window.scrollY / room())) : 0;
-    };
-    const stop = () => cancelAnimationFrame(travel.current);
-    read();
-    window.addEventListener('scroll', read, { passive: true });
-    window.addEventListener('resize', read);
-    window.addEventListener('wheel', stop, { passive: true });
-    window.addEventListener('touchstart', stop, { passive: true });
-    return () => {
-      stop();
-      window.removeEventListener('scroll', read);
-      window.removeEventListener('resize', read);
-      window.removeEventListener('wheel', stop);
-      window.removeEventListener('touchstart', stop);
-    };
+  const onReady = useCallback(() => {
+    live.current = true;
+    setReady(true);
   }, []);
+  const onFail = useCallback(() => {
+    live.current = false;
+    if (root.current) delete root.current.dataset.dark;
+    setMode('none');
+    paint({ u: target.current, sheet: 1 });
+  }, [paint]);
+  const onDark = useCallback((dark: boolean) => {
+    root.current?.toggleAttribute('data-dark', dark);
+  }, []);
+  const onFrame = useCallback(
+    (now: Moment) => {
+      if (!live.current) return;
+      paint(now);
+      const at = performance.now();
+      const p = depth(now.u);
+      const open = ramp(0.15, 0.4, p);
+      const speed = (Math.abs(open - last.current.open) / Math.max(1, at - last.current.t)) * 1000;
+      last.current = { open, t: at };
+      ambience.current?.set(ramp(0.4, 0.56, p), speed);
+    },
+    [paint]
+  );
 
+  // ── Sound ─────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!enabled) {
       ambience.current?.stop();
@@ -112,125 +214,208 @@ export function Palace({ lang }: { lang: string }) {
     }
   }, [enabled]);
   useEffect(() => () => ambience.current?.stop(), []);
-
-  const goTo = useCallback((p: number) => {
-    cancelAnimationFrame(travel.current);
-    const from = window.scrollY;
-    const to = p * room();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      window.scrollTo(0, to);
-      return;
-    }
-    const ms = Math.min(7500, 1400 + (Math.abs(to - from) / Math.max(1, room())) * 9500);
-    const start = performance.now();
-    const step = (now: number) => {
-      const k = Math.min(1, (now - start) / ms);
-      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
-      if (k < 1) travel.current = requestAnimationFrame(step);
-    };
-    travel.current = requestAnimationFrame(step);
-  }, []);
-
   const enter = () => {
     if (enabled) {
       void play('gong', 0.35);
       ambience.current ??= createAmbience();
     }
-    goTo(STOPS[1]!);
+    goTo(BLOCKS.hall[0] + 0.05, true);
   };
-
-  const onFrame = useCallback((p: number, audience: number) => {
-    const show = (el: HTMLElement | null, o: number, dy = 0) => {
-      if (!el) return;
-      el.style.opacity = o.toFixed(3);
-      el.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
-      el.style.visibility = o < 0.01 ? 'hidden' : 'visible';
-    };
-    const away = ramp(0.03, 0.12, p);
-    show(title.current, 1 - away, -40 * away);
-    const h = ramp(0.52, 0.58, p) * (1 - ramp(0.7, 0.77, p));
-    show(hall.current, h, 18 * (1 - h));
-    // He walks in and sits first; the words come after
-    const e = ramp(0.92, 0.985, p) * ramp(0.12, 0.55, audience);
-    show(end.current, e, 18 * (1 - e));
-    if (line.current) line.current.style.transform = `scaleX(${p.toFixed(4)})`;
-    setPlace(p < 0.42 ? 0 : p < 0.86 ? 1 : 2);
-
-    const now = performance.now();
-    const open = ramp(0.15, 0.4, p);
-    const speed = Math.abs(open - last.current.open) / Math.max(1, now - last.current.t) * 1000;
-    last.current = { open, t: now };
-    ambience.current?.set(ramp(0.4, 0.56, p), speed);
+  // Only for a visitor who is already listening to the palace
+  const playRef = useRef(play);
+  useEffect(() => {
+    playRef.current = play;
+  }, [play]);
+  const onSeated = useCallback(() => {
+    if (ambience.current) void playRef.current('gong', 0.28);
   }, []);
 
-  const onReady = useCallback(() => setReady(true), []);
-  // Only for a visitor who is already listening to the palace
-  const onSeated = useCallback(() => {
-    if (ambience.current) void play('gong', 0.28);
-  }, [play]);
+  useEffect(() => {
+    if (!sent) return;
+    void playRef.current('gong', 0.35);
+    thanks.current?.focus({ preventScroll: true });
+  }, [sent]);
+
+  const steps = tNow.raw('items') as Step[];
+  const section = (id: (typeof STATIONS)[number]['id']) => {
+    const s = STATIONS.find((x) => x.id === id)!;
+    return {
+      id: s.anchor,
+      'data-station': id,
+      className: 'palace-station',
+      style: { '--screens': s.screens, '--land': s.land ?? 0 } as CSSProperties
+    };
+  };
 
   return (
-    <div className="palace" data-ready={ready || mode === 'none'}>
+    <div ref={root} className="palace" data-ready={ready || mode === 'none'} onFocus={onFocus} onBlur={onBlur}>
       <div className="palace-view" aria-hidden="true">
         {mode === 'none' ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src="/scenes/gate.webp" alt="" className="palace-fallback" />
         ) : (
-          mode && <Scene tier={mode.tier} still={mode.still} target={target} onReady={onReady} onFrame={onFrame} onSeated={onSeated} />
+          mode && (
+            <Scene
+              tier={mode.tier}
+              still={mode.still}
+              target={target}
+              writing={writing}
+              onReady={onReady}
+              onFrame={onFrame}
+              onDark={onDark}
+              onSeated={onSeated}
+              onFail={onFail}
+            />
+          )
         )}
         <div className="palace-veil" />
+        <div className="palace-dark" />
       </div>
 
       <p className="palace-wait" role="status">
-        {ready || mode === 'none' ? '' : c.wait}
+        {ready || mode === 'none' ? '' : t('wait')}
       </p>
 
-      <nav className="palace-nav" aria-label={c.nav}>
-        <ol>
-          {c.places.map((name, i) => (
-            <li key={name}>
-              <button type="button" aria-current={place === i ? 'location' : undefined} onClick={() => goTo(STOPS[i]!)}>
-                {name}
-              </button>
+      <nav className="palace-nav" aria-label={t('nav')}>
+        <ul>
+          {ANCHORS.map((a) => (
+            <li key={a}>
+              <a href={`#${a}`} aria-current={place === a ? 'location' : undefined} onClick={stopCoasting}>
+                {t(`links.${a}`)}
+              </a>
             </li>
           ))}
-        </ol>
+          <li>
+            <a href="/CV.pdf" target="_blank" rel="noopener noreferrer">
+              {t('links.cv')}
+            </a>
+          </li>
+        </ul>
         <span className="palace-line" aria-hidden="true">
           <span ref={line} />
         </span>
       </nav>
 
-      <div ref={title} className="palace-title">
-        <h1>William Lin</h1>
-        <p className="palace-role">{c.role}</p>
-        <div className="palace-actions">
-          <button type="button" className="palace-enter" onClick={enter}>
-            {c.enter}
-          </button>
-          <p className="palace-links">
-            <a href={`/${lang}#projets`}>{c.projects}</a>
-            <a href={`/${lang}#contact`}>{c.contact}</a>
-            <a href="/CV.pdf" target="_blank" rel="noopener noreferrer">
-              {c.cv}
-            </a>
+      <section {...section('gate')} aria-labelledby="palace-name">
+        <Block id="title">
+          <h1 id="palace-name">William Lin</h1>
+          <p className="palace-role">{tHero('role').replace(/\.$/, '')}</p>
+          <div className="palace-actions">
+            <button type="button" className="palace-enter" onClick={enter}>
+              {t('enter')}
+            </button>
+            <p className="palace-links">
+              <a href="#projets" onClick={stopCoasting}>{tHero('links.projects')}</a>
+              <a href="#contact" onClick={stopCoasting}>{tHero('links.contact')}</a>
+              <a href="/CV.pdf" target="_blank" rel="noopener noreferrer">
+                {tHero('links.cv')}
+              </a>
+            </p>
+          </div>
+          {mode === 'none' && <p className="palace-role">{t('still')}</p>}
+        </Block>
+      </section>
+
+      <section {...section('hall')} aria-labelledby="palace-hall">
+        <Block id="hall">
+          <h2 id="palace-hall" className="palace-big">{t('hall')}</h2>
+          <p>{tHero('lede')}</p>
+        </Block>
+      </section>
+
+      <section {...section('gallery')} aria-labelledby="palace-gallery">
+        {PROJECTS.map((p, i) => (
+          <Block key={p.slug} id={PROJECT_BLOCKS[i]!}>
+            {i === 0 && <h2 id="palace-gallery" className="palace-room">{t('gallery')}</h2>}
+            <h3 className="palace-big">{p.title}</h3>
+            <p>{p.tagline[locale]}</p>
+            <p className="palace-small">
+              {p.year}, {p.role}. {p.tags.join(', ')}.
+            </p>
+            {(p.demo || p.repo) && (
+              <p className="palace-links">
+                {([['demo', p.demo], ['code', p.repo]] as const).map(
+                  ([kind, url]) =>
+                    url && (
+                      <a key={kind} href={url} target="_blank" rel="noopener noreferrer" aria-label={t('newTab', { label: t(kind), name: p.title })}>
+                        {t(kind)}
+                      </a>
+                    )
+                )}
+              </p>
+            )}
+          </Block>
+        ))}
+      </section>
+
+      <div {...section('crossing')} />
+
+      <section {...section('study')} aria-labelledby="palace-study">
+        <Block id="skills">
+          <h2 id="palace-study" className="palace-room">{t('study')}</h2>
+          <h3 className="palace-big">{t('skills')}</h3>
+          <dl className="palace-families">
+            {FAMILIES.map((f) => (
+              <div key={f.id}>
+                <dt>
+                  <span aria-hidden="true">{f.hanzi}</span> {t(`families.${f.id}`)}
+                </dt>
+                <dd>{f.skills.join(', ')}</dd>
+              </div>
+            ))}
+          </dl>
+        </Block>
+        <Block id="path">
+          <h3 className="palace-big">{tNow('title')}</h3>
+          <ol className="palace-steps">
+            {steps.map((s) => (
+              <li key={s.org}>
+                <h4>
+                  {s.org}
+                  {s.place && <span>, {s.place}</span>}
+                </h4>
+                <p>{s.role}</p>
+                <p className="palace-small">
+                  {s.period}
+                  {s.points.length > 0 && <span className="palace-points">. {s.points.join(', ')}.</span>}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <div className="palace-foot">
+            <p className="palace-links">
+              <a href="/CV.pdf" target="_blank" rel="noopener noreferrer">
+                {t('cv')}
+              </a>
+            </p>
+            <ParisClock />
+          </div>
+        </Block>
+      </section>
+
+      <section {...section('throne')} aria-labelledby="palace-letter">
+        <Block id="contact">
+          <div className="palace-sheet">
+            <h2 id="palace-letter">{tFinal('title')}</h2>
+            {sent ? (
+              <p ref={thanks} tabIndex={-1} role="status">
+                {tFinal('success')}
+              </p>
+            ) : (
+              <>
+                <p>{tFinal('subtitle')}</p>
+                <ContactForm onSent={() => setSent(true)} />
+              </>
+            )}
+          </div>
+          <p className="palace-links palace-back">
+            <a href="#accueil" onClick={stopCoasting}>{t('back')}</a>
           </p>
-        </div>
-        {mode === 'none' && <p className="palace-role">{c.still}</p>}
-      </div>
-
-      <div ref={hall} className="palace-caption" style={{ visibility: 'hidden' }}>
-        <h2>{c.hallTitle}</h2>
-        <p>{c.hall}</p>
-      </div>
-
-      <div ref={end} className="palace-caption" style={{ visibility: 'hidden' }}>
-        <h2>{c.endTitle}</h2>
-        <p>{c.end}</p>
-        <button type="button" className="palace-enter" onClick={() => goTo(0)}>
-          {c.back}
-        </button>
-      </div>
+        </Block>
+      </section>
     </div>
   );
 }
+
+/** The thin line under the menu: its ends are the gate and the throne. */
+const depthOfVisit = (u: number) => u / BLOCKS.contact[0] > 1 ? 1 : u / BLOCKS.contact[0];

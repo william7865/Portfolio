@@ -142,5 +142,33 @@
     "body2": "Merci d'être passé.",
     "signature": "— William",
     "back": "← Retour au site"
+  },
+  "palace": {
+    "nav": "Se déplacer dans le palais",
+    "links": {
+      "accueil": "Accueil",
+      "projets": "Projets",
+      "parcours": "Parcours",
+      "contact": "Contact",
+      "cv": "CV"
+    },
+    "enter": "Entrer dans le palais",
+    "wait": "On allume les lanternes…",
+    "still": "Votre appareil n’affiche pas la 3D. Voici le palais en image, avec tout son contenu.",
+    "hall": "La grande salle",
+    "gallery": "La galerie",
+    "study": "Le cabinet du lettré",
+    "skills": "Compétences",
+    "families": {
+      "Frontend": "Front",
+      "Backend": "Back",
+      "Database": "Bases de données",
+      "Tools": "Outils"
+    },
+    "demo": "Voir la démo",
+    "code": "Voir le code",
+    "newTab": "{label}, {name} (nouvel onglet)",
+    "cv": "Mon CV (PDF)",
+    "back": "Revenir à la porte"
   }
 }

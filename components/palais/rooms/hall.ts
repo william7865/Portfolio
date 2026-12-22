@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CANDLES, COLUMN_ROWS, DOOR, DOORS } from '@/lib/palais/rooms';
 import type { Actor } from '../actor';
 import { instances, lathe, mat4, Pile, plain, solo, std } from '../build';
 import * as fx from '../effects';
@@ -17,6 +18,26 @@ const P = TERRACE;
 const HALL_END = -49;
 const H = 9.6; // floor to ceiling
 const LEN = -HALL_END;
+
+/** This one has the study behind it, not the night. */
+const STUDY_WINDOW = -28;
+
+/** A doorway in the side wall: its frame, its lintel, and plain panels up to the columns of the bay. */
+function sideDoor(p: Pile, { lacquer, lacquerDark, gold, goldChased }: Workshop['m'], d: number, z: number) {
+  const { w, h } = DOOR;
+  p.box(lacquerDark, 0.3, H + 0.25 - h, w + 0.2, d * 11.6, P + h + 0.05 + (H + 0.25 - h) / 2, z);
+  for (const e of [-1, 1]) {
+    p.box(lacquer, 0.66, h + 0.3, 0.3, d * 11.6, P + (h + 0.3) / 2, z + e * (w / 2 + 0.15));
+    p.box(gold, 0.7, h, 0.05, d * 11.6, P + h / 2, z + e * (w / 2 + 0.01));
+    const mid = z + e * (w / 2 + 0.3 + 0.4);
+    p.box(lacquer, 0.2, h, 0.74, d * 11.42, P + h / 2, mid);
+    for (const y of [0.3, 1.3, h - 0.35]) p.box(gold, 0.22, 0.04, 0.6, d * 11.4, P + y, mid);
+  }
+  p.box(lacquer, 0.7, 0.42, w + 1.2, d * 11.6, P + h + 0.21, z);
+  p.box(goldChased, 0.74, 0.16, w + 0.9, d * 11.6, P + h + 0.21, z);
+  p.box(lacquer, 0.2, 2, 4.3, d * 11.42, P + h + 1.5, z);
+  for (const y of [0.75, 2.2]) p.box(gold, 0.22, 0.05, 3.9, d * 11.4, P + h + y, z);
+}
 
 export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, actor: Actor, seat: Sculpted, drawDisc: Awaited<ReturnType<typeof tex.throneDisc>>) {
   const { lacquer, lacquerDark, gold, goldChased, goldBand, goldScales, cuff, painted, bronze } = m;
@@ -40,7 +61,7 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
   floor.position.set(0, P + 0.005, -LEN / 2);
   hall.add(floor);
 
-  const rows = Array.from({ length: 8 }, (_, i) => -5.5 - i * 5);
+  const rows = COLUMN_ROWS;
   const colAt = rows.flatMap((z) => [-4.6, 4.6, -9.3, 9.3].map((x) => [x, z] as const));
   const at = (y: number, s: number | [number, number, number] = 1) => colAt.map(([x, z]) => mat4(x, y, z, 0, s));
   hall.add(
@@ -95,15 +116,24 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
   const walls = new Pile(high);
   const wins: { cool: THREE.Matrix4[]; warm: THREE.Matrix4[] } = { cool: [], warm: [] };
   for (const d of [-1, 1]) {
-    walls.box(lacquerDark, 0.3, H + 0.6, LEN, d * 11.6, P + H / 2, -LEN / 2);
+    // The wall runs from one door to the next, and over them
+    let from = 0;
+    const doors = DOORS.filter((o) => o.side === d).sort((a, b) => b.z - a.z);
+    for (const to of [...doors.map((o) => o.z + DOOR.w / 2 + 0.1), -LEN]) {
+      walls.box(lacquerDark, 0.3, H + 0.6, from - to, d * 11.6, P + H / 2, (from + to) / 2);
+      from = to - DOOR.w - 0.2;
+    }
+    for (const { z } of doors) sideDoor(walls, m, d, z);
     for (let i = 0; i < 9; i++) {
       const z = -3 - i * 5;
+      walls.box(lacquer, 0.34, H, 0.4, d * 11.4, P + H / 2, z - 2.5);
+      if (doors.some((o) => o.z === z)) continue;
       walls.box(lacquer, 0.2, 1.4, 4.3, d * 11.4, P + 0.8, z);
       walls.box(gold, 0.22, 0.05, 3.9, d * 11.38, P + 1.3, z);
       walls.box(gold, 0.22, 0.05, 3.9, d * 11.38, P + 0.3, z);
-      walls.box(lacquer, 0.34, H, 0.4, d * 11.4, P + H / 2, z - 2.5);
       walls.box(gold, 0.26, 0.09, 4.4, d * 11.36, P + 6.35, z);
-      wins[d > 0 ? 'cool' : 'warm'].push(mat4(d * 11.42, P + 3.95, z, d > 0 ? -Math.PI / 2 : Math.PI / 2));
+      // Lamplight on the left, moonlight on the right, but for the window of the study
+      wins[d > 0 && z !== STUDY_WINDOW ? 'cool' : 'warm'].push(mat4(d * 11.42, P + 3.95, z, d > 0 ? -Math.PI / 2 : Math.PI / 2));
     }
   }
   // Inner face of the gate wall, and the back wall
@@ -123,8 +153,10 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
   );
   for (let i = 0; i < 8; i++)
     for (const dz of high ? [-0.8, 0.8] : [0]) {
+      const z = -8 - i * 5;
+      if (z === STUDY_WINDOW || DOORS.some((o) => o.side > 0 && o.z === z)) continue;
       const s = fx.shaft('#6f95e8', high ? 0.3 : 0.45);
-      s.position.set(11.2, P + 6.3, -8 - i * 5 + dz);
+      s.position.set(11.2, P + 6.3, z + dz);
       hall.add(s);
     }
 
@@ -167,7 +199,7 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
       { cast: false }
     ),
     candelabra(
-      rows.slice(0, 7).flatMap((z, i) => (high || i % 2 ? [mat4(-3.8, P, z - 2.5, 0, 1.15), mat4(3.8, P, z - 2.5, 0, 1.15)] : [])),
+      CANDLES.filter((_, i) => high || i % 2).map(([x, z]) => mat4(x, P, z, 0, 1.15)),
       gold,
       high
     )

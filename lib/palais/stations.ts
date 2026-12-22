@@ -22,7 +22,7 @@ export const STATIONS: Station[] = [
   { id: 'gallery', anchor: 'projets', screens: 5.5, land: 1.05 },
   { id: 'crossing', screens: 1.5 },
   { id: 'study', anchor: 'parcours', screens: 4, land: 0.8 },
-  { id: 'throne', anchor: 'contact', screens: 2.5, land: 1.5 }
+  { id: 'throne', anchor: 'contact', screens: 2.5, land: 1.3 }
 ];
 
 export const TOTAL = STATIONS.reduce((a, s) => a + s.screens, 0);
@@ -54,6 +54,20 @@ export const BLOCKS: Record<BlockId, [from: number, to: number]> = {
   contact: [throne + 1.3, END]
 };
 export const FADE = 0.25;
+/** The title follows the first steps a little longer. */
+const LEAVES: Partial<Record<BlockId, number>> = { title: 0.53, contact: Infinity };
+
+/** How visible a text is, 0..1. */
+export function shown(id: BlockId, u: number): number {
+  const [from, to] = BLOCKS[id];
+  const smooth = (t: number) => {
+    const k = Math.min(1, Math.max(0, t));
+    return k * k * (3 - 2 * k);
+  };
+  const comes = from === 0 ? 1 : smooth((u - from + FADE) / (FADE - 0.03));
+  const goes = u <= to ? 0 : smooth((u - to - 0.03) / ((LEAVES[id] ?? FADE) - 0.03));
+  return comes * (1 - goes);
+}
 
 export const BLOCK_IDS = Object.keys(BLOCKS) as BlockId[];
 
@@ -74,6 +88,16 @@ export function visitAt(scrollY: number, tops: number[], unit: number): number {
   const height = next === undefined ? s.screens * unit : next - tops[i]!;
   const k = Math.min(1, Math.max(0, (scrollY - tops[i]!) / Math.max(1, height)));
   return Math.min(END, FROM[s.id] + k * s.screens);
+}
+
+/** The other way round: where to scroll to be at `u`. */
+export function scrollFor(u: number, tops: number[], unit: number): number {
+  const i = Math.max(0, STATIONS.findLastIndex((s) => u >= FROM[s.id] - 1e-6));
+  const s = STATIONS[i]!;
+  const top = tops[i] ?? 0;
+  const next = tops[i + 1];
+  const height = next === undefined ? s.screens * unit : next - top;
+  return top + ((u - FROM[s.id]) / s.screens) * height;
 }
 
 export function stationAt(u: number): StationId {

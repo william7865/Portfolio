@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { DESK, PAINTING, PAINTINGS, RACK } from '@/lib/palais/rooms';
+import { BLOCKS, depth, FROM } from '@/lib/palais/stations';
 import { VATS } from './rooms/gate';
 import { TERRACE as P } from './rooms/hall';
 
@@ -8,6 +10,30 @@ import { TERRACE as P } from './rooms/hall';
  */
 
 const ease = THREE.MathUtils.smoothstep;
+/** Comes up between a and b, goes down between c and d. */
+const during = (u: number, a: number, b: number, c: number, d: number) => ease(u, a, b) * (1 - ease(u, c, d));
+
+type Lamp = { at: [number, number, number]; color: string; power: number };
+/** The two lamps of the eaves follow the visitor from room to room. */
+const { gallery, crossing, study, throne } = FROM;
+const GALLERY: Lamp[] = [
+  { at: [-14.6, P + 3.6, -11.8], color: '#ffb066', power: 62 },
+  { at: [-14.6, P + 3.6, -20.2], color: '#ffb066', power: 62 }
+];
+const STUDY: Lamp[] = [
+  { at: [17.4, P + 3.4, -27.4], color: '#ffb469', power: 58 },
+  { at: [15.9, P + 2.7, -32.9], color: '#8fb0ff', power: 30 }
+];
+/** What the spotlight shows, one after the other: it only moves once it is out. */
+const SHOWN = [
+  ...PAINTINGS.map((p, i) => ({
+    block: BLOCKS[(['project1', 'project2', 'project3'] as const)[i]!],
+    from: new THREE.Vector3(p.x + Math.sin(p.ry) * 3, P + 5, p.z + Math.cos(p.ry) * 3),
+    to: new THREE.Vector3(p.x, P + PAINTING.y - 0.2, p.z)
+  })),
+  { block: BLOCKS.skills, from: new THREE.Vector3(RACK.x - 3, P + 5, RACK.z), to: new THREE.Vector3(RACK.x, P + 2, RACK.z) },
+  { block: BLOCKS.path, from: new THREE.Vector3(DESK.x - 0.2, P + 5, DESK.z + 1.6), to: new THREE.Vector3(DESK.x - 0.2, P + DESK.y, DESK.z) }
+];
 
 export function createLights(scene: THREE.Scene, high: boolean, throneTop: number) {
   const fogOut = new THREE.Color('#150d16');
@@ -37,12 +63,20 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
   const nave = [-7, -17].map((z) => lamp('#ffb060', 72, 16, 0, P + 6, z));
   const throneLight = lamp('#ffbe72', 66, 16, 0, P + 6.4, -38.5);
   const spill = new THREE.SpotLight('#ffb155', 0, 34, 0.62, 0.7, 1.3);
-  spill.position.set(0, P + 5, -9);
-  spill.target.position.set(0, 0, 9);
+  const EMPEROR: Lamp[] = [
+    { at: [-1.7, throneTop + 1.9, -39.4], color: '#ffd8ac', power: 44 },
+    { at: [2.6, throneTop + 3.7, -45.6], color: '#8ea9ff', power: 20 }
+  ];
   scene.add(hemi, moon, moon.target, ...fires, ...eaves, ...nave, throneLight, spill, spill.target);
 
-  /** `p`: how deep in the palace, see `depth`. */
-  return function set(t: number, p: number) {
+  const place = (l: THREE.PointLight, { at, color, power }: Lamp, k: number) => {
+    l.position.set(...at);
+    l.color.set(color);
+    l.intensity = power * k;
+  };
+
+  return function set(t: number, u: number) {
+    const p = depth(u);
     const inside = ease(p, 0.34, 0.46);
     const open = ease(p, 0.15, 0.4);
     const flick = (s: number) => 0.86 + 0.14 * Math.sin(t * 9.1 + s) * Math.sin(t * 5.3 + s * 2.7) + 0.06 * Math.sin(t * 23 + s);
@@ -60,24 +94,32 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
         l.intensity = l.userData.base * flick(i * 4) * out;
       }
     });
-    // The lamps of the eaves do the same: one lights the emperor's face, the other his outline
+    // The lamps of the eaves do the same, room after room. In the end one lights the
+    // emperor's face, the other his outline
     eaves.forEach((l, i) => {
-      if (walked) {
-        if (i) l.position.set(2.6, throneTop + 3.7, -45.6);
-        else l.position.set(-1.7, throneTop + 1.9, -39.4);
-        l.color.set(i ? '#8ea9ff' : '#ffd8ac');
-        l.intensity = (i ? 20 : 44) * ease(p, 0.6, 0.85);
-      } else {
-        l.position.set(i ? 4.9 : -4.9, 5.4, 6.2);
-        l.color.set('#ff9444');
-        l.intensity = l.userData.base * out;
-      }
+      if (!walked) place(l, { at: [i ? 4.9 : -4.9, 5.4, 6.2], color: '#ff9444', power: l.userData.base }, out);
+      else if (u < crossing + 0.65) place(l, GALLERY[i]!, during(u, gallery - 0.6, gallery + 0.2, crossing + 0.2, crossing + 0.6));
+      else if (u < throne + 0.32) place(l, STUDY[i]!, during(u, crossing + 0.7, study + 0.1, throne - 0.05, throne + 0.3));
+      else place(l, EMPEROR[i]!, ease(u, throne + 0.35, throne + 1));
     });
     moon.intensity = 2.7 * out;
     const lit = ease(p, 0.13, 0.34);
     for (const l of nave) l.intensity = l.userData.base * lit;
     throneLight.intensity = throneLight.userData.base * lit * (0.6 + 0.4 * ease(p, 0.6, 0.95));
     spill.intensity = 120 * open * (1 - ease(p, 0.3, 0.44));
+    if (walked) {
+      const show = SHOWN.find((s) => u < s.block[1] + 0.29);
+      if (show) {
+        spill.position.copy(show.from);
+        spill.target.position.copy(show.to);
+        spill.color.set('#ffdcae');
+        spill.intensity = 34 * during(u, show.block[0] - 0.28, show.block[0] + 0.05, show.block[1], show.block[1] + 0.28);
+      } else spill.intensity = 0;
+    } else {
+      spill.position.set(0, P + 5, -9);
+      spill.target.position.set(0, 0, 9);
+      spill.color.set('#ffb155');
+    }
     hemi.intensity = 0.7 - 0.35 * inside;
     hemi.color.lerpColors(skyOut, skyIn, inside);
     fog.color.lerpColors(fogOut, fogIn, inside);

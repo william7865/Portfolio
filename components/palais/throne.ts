@@ -289,16 +289,16 @@ export function buildThrone(c: Ctx) {
   shade.renderOrder = 2;
   chair.add(shade);
 
-  let here = false;
   return {
     group,
     emperor,
     top,
-    /** `show`: draw him wherever he is, to have his textures ready. */
-    update(t: number, p: number, gaze: { x: number; y: number }, still: boolean, show: boolean) {
-      if (p > 0.8) here = true;
-      if (p < 0.68) here = false;
-      emperor.update(t, here, gaze, still);
+    /**
+     * `here`: he walks in, and stays. `waiting`: he is already seated when one arrives.
+     * `show`: draw him wherever he is, to have his textures ready.
+     */
+    update(t: number, here: boolean, gaze: { x: number; y: number }, waiting: boolean, show: boolean) {
+      emperor.update(t, here, gaze, waiting);
       if (show) emperor.root.visible = true;
       shade.visible = emperor.root.visible;
       const r = emperor.root.position;

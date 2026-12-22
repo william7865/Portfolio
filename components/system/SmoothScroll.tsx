@@ -3,6 +3,14 @@
 import { useEffect } from 'react';
 import Lenis from 'lenis';
 
+let running: Lenis | null = null;
+
+/** Ends the inertia at once: without it, a wheel still coasting would undo a jump to another place. */
+export function stopCoasting() {
+  running?.stop();
+  running?.start();
+}
+
 /**
  * Wheel/trackpad inertia via Lenis. Mounts once at the root.
  *
@@ -27,6 +35,7 @@ export function SmoothScroll() {
       touchMultiplier: 1.6
     });
 
+    running = lenis;
     let rafId = 0;
     const raf = (time: number) => {
       lenis.raf(time);
@@ -36,6 +45,7 @@ export function SmoothScroll() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      running = null;
       lenis.destroy();
     };
   }, []);

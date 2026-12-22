@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BLOCKS, depth, EMPEROR_FROM, FROM } from '@/lib/palais/stations';
 import { loadActor } from './actor';
 import { breathe } from './compile';
 import { dragonArt, loadDragon } from './dragon';
@@ -7,8 +8,10 @@ import { GlossyFloor } from './GlossyFloor';
 import { createLights } from './lights';
 import { createMaterials, type Workshop } from './materials';
 import { openWorkshop } from './relief';
+import { buildGallery } from './rooms/gallery';
 import { buildGate } from './rooms/gate';
 import { buildHall, TERRACE as P } from './rooms/hall';
+import { buildStudy } from './rooms/study';
 import { loadSculpted } from './sculpted';
 import * as tex from './textures';
 
@@ -101,13 +104,19 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   const gate = await buildGate(shop, plaqueMap);
   await pause();
   const hall = await buildHall(shop, actor, seat, drawDisc);
+  await pause();
+  const gallery = await buildGallery(shop);
+  await pause();
+  const study = await buildStudy(shop);
   workshop.close();
-  scene.add(gate.group, gate.doors, hall.group);
+  scene.add(gate.group, gate.doors, hall.group, gallery, study);
   const lights = createLights(scene, high, hall.throne.top);
 
   // ── Frame update ─────────────────────────────────────────────────────────
   const ease = THREE.MathUtils.smoothstep;
+  const within = (u: number, a: number, b: number) => u > a && u < b;
   let lastOpen = -1;
+  let here = false;
 
   // Rehearsal: before the veil lifts, everything is drawn once, a few pieces per
   // frame, so that nothing has to be prepared while walking.
@@ -161,22 +170,24 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   const photograph = (t: number) => {
     const pm = new THREE.PMREMGenerator(renderer);
     GlossyFloor.rendering = true;
-    gate.group.visible = false;
-    lights(t, 0.95);
+    gate.group.visible = gallery.visible = study.visible = false;
+    lights(t, BLOCKS.contact[0] - 0.25);
     scene.environmentIntensity = 0.3;
     hallEnv = pm.fromScene(scene, 0, 0.1, 80, { position: new THREE.Vector3(0, P + 3.2, -35) }).texture;
     GlossyFloor.rendering = false;
-    gate.group.visible = true;
+    gate.group.visible = gallery.visible = study.visible = true;
     pm.dispose();
   };
 
   const update = (
     t: number,
-    p: number,
+    u: number,
     camera: THREE.PerspectiveCamera,
     gaze: { x: number; y: number },
-    still: boolean
+    /** The emperor does not walk in: he is already seated. */
+    waiting: boolean
   ) => {
+    const p = depth(u);
     fx.time.value = t;
     const open = ease(p, 0.15, 0.4);
     if (open !== lastOpen) {
@@ -185,17 +196,23 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     }
     if (!warm) {
       gate.group.visible = p < 0.53;
-      hall.group.visible = p > 0.14;
+      // From deep inside a side room, its doors are out of sight, and the hall with them
+      const away = within(u, FROM.gallery + 0.98, FROM.gallery + 4.9) || within(u, FROM.study + 0.75, FROM.study + 1.66);
+      hall.group.visible = p > 0.14 && !away;
+      gallery.visible = within(u, FROM.hall - 0.6, FROM.crossing + 0.9);
+      study.visible = within(u, FROM.hall - 0.6, FROM.throne + 0.9);
     }
     gate.court.live = warm || camera.position.z > 6;
     hall.floor.live = warm || p > 0.2;
-    lights(t, p);
+    lights(t, u);
     // Swap reflections while they are turned down
     const indoors = p > 0.4 && hallEnv;
     scene.environment = indoors ? hallEnv : nightEnv;
     scene.environmentIntensity = (indoors ? 0.72 : 0.32) * Math.min(1, Math.abs(p - 0.4) / 0.02);
     gate.update(t, open, 1 - ease(p, 0.26, 0.4), camera);
-    hall.throne.update(t, p, gaze, still, warm);
+    if (u > EMPEROR_FROM + 0.05) here = true;
+    if (u < EMPEROR_FROM) here = false;
+    hall.throne.update(t, here, gaze, waiting, warm);
   };
 
   const dispose = () => {

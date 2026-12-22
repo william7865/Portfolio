@@ -102,6 +102,8 @@ export class GlossyFloor extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshStan
     cam.far = camera.far;
     cam.updateMatrixWorld();
     cam.projectionMatrix.copy(camera.projectionMatrix);
+    // The mirrored picture is upside down: a view shifted upward is shifted downward here
+    cam.projectionMatrix.elements[9]! *= -1;
 
     this.matrixUniform.value
       .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)

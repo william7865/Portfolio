@@ -347,6 +347,7 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
   const q1 = new THREE.Quaternion();
   let started = -1;
   let seatedSaid = false;
+  let quiet = false;
   let rested: { pos: Float32Array } | null = null;
   let frame = 0;
   let look = { x: 0, y: 0 };
@@ -386,9 +387,9 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
     seated: false,
     /**
      * @param present the visitor has reached the throne
-     * @param still   reduced motion: he is simply there, seated
+     * @param waiting he is simply there, seated: without motion, or for someone who came straight to him
      */
-    update(t: number, present: boolean, gaze: { x: number; y: number }, still: boolean) {
+    update(t: number, present: boolean, gaze: { x: number; y: number }, waiting: boolean) {
       if (!present) {
         started = -1;
         seatedSaid = this.seated = false;
@@ -397,7 +398,8 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
         return;
       }
       if (started < 0) {
-        started = still ? t - 60 : t;
+        started = waiting ? t - 60 : t;
+        quiet = waiting;
         lastT = t;
         nextBlink = t + 2.2;
       }
@@ -432,7 +434,7 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
       const ahead = clamp(gaze.x * attentive - look.x, -1, 1) * 0.35 + look.x * 0.12;
       for (const eye of eyes) eye.rotation.set(-look.y * 0.1 - nod * 0.5, ahead, 0);
       if (t > nextBlink + 0.24) nextBlink = t + 2.4 + 3.1 * Math.abs(Math.sin(t * 7.3));
-      blink(still ? 0 : Math.max(nod * 1.6, clamp(1 - Math.abs(t - nextBlink - 0.11) / 0.11, 0, 1)));
+      blink(Math.max(nod * 1.6, clamp(1 - Math.abs(t - nextBlink - 0.11) / 0.11, 0, 1)));
 
       // The bead curtains are pendulums: they swing when the head speeds up or stops
       const c = Math.cos(yaw);
@@ -452,7 +454,7 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
 
       if (e >= SEATED && !seatedSaid) {
         seatedSaid = this.seated = true;
-        if (!still) this.onSeated?.();
+        if (!quiet) this.onSeated?.();
       }
     }
   };

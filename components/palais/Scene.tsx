@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { Bloom, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
@@ -8,30 +8,63 @@ import { ToneMappingMode, type EffectComposer as Composer } from 'postprocessing
 import * as THREE from 'three';
 import { buildWorld, type Tier, type World } from './world';
 import { breathe, compile, compileMaterials, materialsOf } from './compile';
+import { stillAt } from '@/lib/palais/path';
+import { BLOCKS, EMPEROR_FROM } from '@/lib/palais/stations';
 import { placeCamera } from './journey';
+
+export type Moment = {
+  /** Where the visitor is, in screens: the words follow it. */
+  u: number;
+  /** 0 → 1: the sheet unrolls before the throne. */
+  sheet: number;
+};
 
 type Props = {
   tier: Tier;
+  /** Without motion: one fixed view per text. */
   still: boolean;
-  /** Scroll progress wanted by the page, 0..1. */
+  /** Where the page is, in screens (see lib/palais/stations.ts). */
   target: { current: number };
+  /** Someone is writing: nothing moves. */
+  writing: { current: boolean };
   onReady: () => void;
-  /** Called every frame with the eased progress actually shown. */
-  /** `audience` goes from 0 to 1 once the emperor is seated. */
-  onFrame: (p: number, audience: number) => void;
+  onFrame: (now: Moment) => void;
+  /** The palace goes dark for an instant while the visitor changes place. */
+  onDark: (dark: boolean) => void;
   /** The emperor has just taken his seat. */
   onSeated: () => void;
+  /** No 3D after all: the page goes on without it. */
+  onFail: () => void;
 };
 
 const ARRIVAL_SECONDS = 5.2;
+/** Beyond this many screens, one does not run across the palace: one is simply there. */
+const JUMP = 2;
+const DARK_SECONDS = 0.2;
+/** The sheet does not wait for the emperor any longer than this. */
+const SHEET_SECONDS = 1.5;
 
-function Walk({ tier, still, target, onReady, onFrame, onSeated, composer }: Props & { composer: { current: Composer | null } }) {
+function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: { current: number } }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const setFrameloop = useThree((s) => s.setFrameloop);
   const [world, setWorld] = useState<World | null>(null);
-  const at = useRef({ p: 0, started: 0, gx: 0, gy: 0, near: 0, audience: 0 });
+  const at = useRef({
+    u: 0,
+    started: 0,
+    /** Whether the visitor came in from the sky, or straight to another room. */
+    descent: true,
+    dark: 0,
+    gx: 0,
+    gy: 0,
+    near: 0,
+    audience: 0,
+    sheet: 0,
+    /** When they arrived before the throne; whether the emperor was already waiting. */
+    before: 0,
+    waiting: false
+  });
   const pointer = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -53,19 +86,26 @@ function Walk({ tier, still, target, onReady, onFrame, onSeated, composer }: Pro
         built = w;
         if (gone) return w.dispose();
         w.emperor.onSeated = onSeated;
-        at.current.p = target.current;
-        placeCamera(camera, target.current, 0, { x: 0, y: 0 }, 0);
+        const u = still ? stillAt(target.current) : target.current;
+        Object.assign(at.current, { u, descent: u < 0.5, waiting: still || u > EMPEROR_FROM });
+        placeCamera(camera, u, 0, { x: 0, y: 0 }, 0);
         await Promise.all([effects, compile(gl, scene, camera)]);
         if (gone) return;
         setWorld(w);
         setFrameloop('always');
       })
-      .catch((e) => console.error('palais', e));
+      .catch((e) => {
+        console.error('palais', e);
+        if (!gone) onFail();
+      });
+    const canvas = gl.domElement;
+    canvas.addEventListener('webglcontextlost', onFail);
     return () => {
       gone = true;
+      canvas.removeEventListener('webglcontextlost', onFail);
       built?.dispose();
     };
-  }, [gl, scene, camera, tier, target, onSeated, composer, setFrameloop]);
+  }, [gl, scene, camera, tier, still, target, onSeated, onFail, composer, setFrameloop]);
 
   useEffect(() => {
     if (still || window.matchMedia('(pointer: coarse)').matches) return;
@@ -79,42 +119,80 @@ function Walk({ tier, still, target, onReady, onFrame, onSeated, composer }: Pro
 
   useFrame((state, dt) => {
     if (!world) return;
+    // Changing the sharpness empties the canvas: done here, it is drawn again at once
+    if (state.viewport.dpr !== sharpness.current) state.setDpr(sharpness.current);
     const s = at.current;
     const step = Math.min(dt, 0.05);
     const t = state.clock.elapsedTime;
-    s.p = still ? target.current : THREE.MathUtils.damp(s.p, target.current, 3.4, step);
-    s.gx = THREE.MathUtils.damp(s.gx, pointer.current.x, 2.2, step);
-    s.gy = THREE.MathUtils.damp(s.gy, pointer.current.y, 2.2, step);
+    const { damp } = THREE.MathUtils;
+    const wanted = still ? stillAt(target.current) : target.current;
+    // Whoever writes has the emperor before them: nothing moves until they are done
+    const held = writing.current && s.u > BLOCKS.contact[0] - 0.1;
+
+    if (s.dark) {
+      if (t >= s.dark) {
+        s.dark = 0;
+        s.u = wanted;
+        // Whoever leaves in the middle of the descent does not finish it in another room
+        s.descent = false;
+        s.waiting = still || wanted > EMPEROR_FROM;
+        s.near = s.audience = s.sheet = s.before = 0;
+        onDark(false);
+      }
+    } else if (!held && s.started && Math.abs(wanted - s.u) > (still ? 0.01 : JUMP)) {
+      s.dark = t + DARK_SECONDS;
+      onDark(true);
+    } else if (!held && !still) s.u = damp(s.u, wanted, 3.4, step);
+    if (s.u < EMPEROR_FROM) s.waiting = still;
+
+    s.gx = damp(s.gx, held ? 0 : pointer.current.x, 2.2, step);
+    s.gy = damp(s.gy, held ? 0 : pointer.current.y, 2.2, step);
 
     // Behind the veil, everything is drawn once; then the descent starts
     if (!s.started && world.rehearse(t)) {
       s.started = t;
       onReady();
     }
-    const arrival = still ? 1 : !s.started ? 0 : Math.min(1, (t - s.started) / ARRIVAL_SECONDS);
+    const arrival = still || !s.descent ? 1 : !s.started ? 0 : Math.min(1, (t - s.started) / ARRIVAL_SECONDS);
+
+    // The sheet unrolls once he is seated, or after a moment if he is still on his way.
     // The last steps are his to grant: they follow his gesture, not the scroll
-    const granted = world.emperor.seated && s.p > 0.94 ? 1 : 0;
-    s.near = still ? granted : THREE.MathUtils.damp(s.near, granted, 1.1, step);
-    s.audience = still ? granted : THREE.MathUtils.damp(s.audience, s.near, 1.5, step);
-    placeCamera(camera, s.p, arrival, { x: s.gx, y: s.gy }, still ? 0 : t, s.audience);
-    world.update(t, s.p, camera, { x: s.gx, y: s.gy }, still);
-    onFrame(s.p, s.audience);
+    const there = s.u > BLOCKS.contact[0] - 0.12;
+    if (!there) s.before = 0;
+    else if (!s.before) s.before = t;
+    const seated = world.emperor.seated;
+    const open = there && (seated || t - s.before > SHEET_SECONDS) ? 1 : 0;
+    const granted = there && seated ? 1 : 0;
+    if (still) s.near = s.audience = s.sheet = granted;
+    else {
+      s.sheet = open ? Math.min(1, s.sheet + step / 0.7) : Math.max(0, s.sheet - step / 0.4);
+      if (!held) {
+        s.near = damp(s.near, granted, 1.1, step);
+        s.audience = damp(s.audience, s.near, 1.5, step);
+      }
+    }
+    const gaze = { x: s.gx, y: s.gy };
+    placeCamera(camera, s.u, arrival, gaze, still ? 0 : t, s.audience);
+    world.update(t, s.u, camera, gaze, s.waiting);
+    onFrame({ u: still ? target.current : s.u, sheet: s.sheet });
   }, -1);
 
   return null;
 }
 
-export default function Scene(props: Props) {
+/** Memoised: drawing anew the <Canvas> would empty the picture, and the page changes often. */
+export default memo(function Scene(props: Props) {
   const high = props.tier === 'high';
   const max = high ? 1.5 : 1.4;
-  const [dpr, setDpr] = useState(high ? 1.5 : 1.25);
+  const first = high ? 1.5 : 1.25;
+  const sharpness = useRef(first);
   const composer = useRef<Composer | null>(null);
 
   return (
     <Canvas
       flat
       shadows="percentage"
-      dpr={dpr}
+      dpr={first}
       // Not a frame before everything is compiled: drawing would freeze the page
       frameloop="never"
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
@@ -129,10 +207,14 @@ export default function Scene(props: Props) {
       <PerformanceMonitor
         bounds={() => [50, 59]}
         flipflops={3}
-        onIncline={() => setDpr((d) => Math.min(max, d + 0.25))}
-        onDecline={() => setDpr((d) => Math.max(0.75, d - 0.25))}
+        onIncline={() => {
+          sharpness.current = Math.min(max, sharpness.current + 0.25);
+        }}
+        onDecline={() => {
+          sharpness.current = Math.max(0.75, sharpness.current - 0.25);
+        }}
       >
-        <Walk {...props} composer={composer} />
+        <Walk {...props} composer={composer} sharpness={sharpness} />
       </PerformanceMonitor>
       {high ? (
         <EffectComposer ref={composer} multisampling={0}>
@@ -153,4 +235,4 @@ export default function Scene(props: Props) {
       )}
     </Canvas>
   );
-}
+});

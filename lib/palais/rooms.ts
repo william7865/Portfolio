@@ -22,7 +22,7 @@ export const DOOR = { w: 2.4, h: 3.9 };
 /** The three paintings: each one is met face to face. `ry` turns them toward the visitor. */
 export const PAINTINGS = [
   { x: -19.8, z: -8, ry: Math.PI / 2 },
-  { x: -19.8, z: -16, ry: Math.PI / 2 },
+  { x: -19.8, z: -17.4, ry: Math.PI / 2 },
   { x: -15.9, z: -24.9, ry: 0 }
 ];
 /** Middle of the picture above the floor, and size of the picture itself. */

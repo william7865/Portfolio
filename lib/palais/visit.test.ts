@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { stillAt, viewAt } from './path';
 import { CANDLES, standing } from './rooms';
-import { anchorAt, BLOCK_IDS, BLOCKS, depth, END, FROM, stationAt, STATIONS, TOTAL, visitAt } from './stations';
+import { PROJECTS, FAMILIES } from './content';
+import { anchorAt, BLOCK_IDS, BLOCKS, depth, END, FROM, scrollFor, shown, stationAt, STATIONS, TOTAL, visitAt } from './stations';
+import { PAINTINGS } from './rooms';
+import en from '../../messages/en.json';
+import fr from '../../messages/fr.json';
 
 const every = (step: number, from = 0, to = END) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 
@@ -34,6 +38,18 @@ describe('from the scroll to the visit', () => {
       }
       expect(last).toBe(END);
     }
+  });
+
+  it('goes back from a place to the scroll', () => {
+    for (const [unit, tops] of [[800, layout(800)], [640, layout(640, 4, 500)]] as const)
+      for (const u of every(0.3)) expect(visitAt(scrollFor(u, tops, unit), tops, unit)).toBeCloseTo(u);
+  });
+
+  it('shows a text in full where one stops, and never leaves the letter', () => {
+    for (const id of BLOCK_IDS) for (const u of BLOCKS[id]) expect(shown(id, u), id).toBeCloseTo(1);
+    expect(shown('project2', BLOCKS.project1[1])).toBe(0);
+    expect(shown('title', 1)).toBe(0);
+    expect(shown('contact', END + 3)).toBe(1);
   });
 
   it('survives a page that is not laid out yet', () => {
@@ -117,5 +133,22 @@ describe('the walk', () => {
     expect(stillAt(0)).toBe(0);
     expect(stillAt(BLOCKS.project2[1] + 0.1)).toBe(BLOCKS.project2[0]);
     expect(stillAt(END)).toBe(BLOCKS.contact[0]);
+  });
+});
+
+describe('what the rooms show', () => {
+  it('has a painting for every project, the latest first', () => {
+    expect(PROJECTS).toHaveLength(PAINTINGS.length);
+    expect(PROJECTS.map((p) => p.title)).toEqual(['ForkMap', 'MatchFit', 'Restaurant SPA']);
+  });
+
+  it('has a shelf for every skill', () => {
+    expect(FAMILIES.map((f) => f.skills.length)).toEqual([6, 6, 4, 4]);
+  });
+
+  it('speaks both languages', () => {
+    const keys = (o: object, at = ''): string[] =>
+      Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${at}${k}.`) : [`${at}${k}`]));
+    expect(keys(fr.palace)).toEqual(keys(en.palace));
   });
 });
