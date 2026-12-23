@@ -19,8 +19,11 @@ export const HAZE = /* glsl */ `
     return mix(c, mix(vec3(0.0065, 0.018, 0.062), vec3(0.085, 0.165, 0.520), low), f);
   }`;
 
-/** Gives that air to an ordinary material, instead of the fog of the courtyard. */
-export function hazy<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(m: M): M {
+/**
+ * Gives that air to an ordinary material, instead of the fog of the courtyard.
+ * `woven`: more to do to its colour before (GLSL; `vHall` is where one is).
+ */
+export function hazy<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(m: M, woven = { name: '', head: '', body: '' }): M {
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHall;').replace(
       '#include <project_vertex>',
@@ -32,10 +35,10 @@ export function hazy<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMater
       vHall = (modelMatrix * inHall).xyz;`
     );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vHall;\n${HAZE}`)
-      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = haze(gl_FragColor.rgb, vHall);');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vHall;\n${HAZE}${woven.head}`)
+      .replace('#include <fog_fragment>', `${woven.body} gl_FragColor.rgb = haze(gl_FragColor.rgb, vHall);`);
   };
-  m.customProgramCacheKey = () => 'hazy';
+  m.customProgramCacheKey = () => `hazy ${woven.name}`;
   return m;
 }
 

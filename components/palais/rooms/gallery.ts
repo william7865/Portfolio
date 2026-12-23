@@ -15,7 +15,7 @@ const PAINTED: Record<string, { file: string; at: [x: number, y: number] }> = {
   restaurant: { file: 'painting-feast', at: [0.47, 0.13] }
 };
 
-/** The gallery: a painting for each project, between windows open on the night. */
+/** The gallery: a gilded screen for each project, between cloths lit from their feet and windows open on the night. */
 export async function buildGallery({ high, m, glow }: Workshop, furnish: Furnish) {
   const room = await furnish('gallery', {});
   const { group, own, lit, part } = room;
@@ -35,35 +35,35 @@ export async function buildGallery({ high, m, glow }: Workshop, furnish: Furnish
       const [x, y] = [at[0] * w, at[1] * h];
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillStyle = 'rgba(30, 20, 16, 0.92)';
+      c.fillStyle = 'rgba(10, 12, 24, 0.94)';
       c.font = brush;
       c.fillText(project.hanzi, x, y);
       const s = w * 0.03;
-      c.fillStyle = '#a92417';
+      c.fillStyle = '#a32a14';
       c.fillRect(x - s / 2, y + w * 0.062, s, s);
-      c.fillStyle = '#f0dfba';
+      c.fillStyle = '#f6dca0';
       c.font = small;
       c.fillText('林', x, y + w * 0.062 + s * 0.54);
     });
     silk.dispose();
-    group.add(solo(part(`picture${i + 1}`), lit({ map, roughness: 0.9 })));
+    group.add(solo(part(`picture${i + 1}`), lit({ map, roughness: 0.62, metalness: 0 })));
   }
 
-  // Tiles waxed by three centuries of slippers: they mirror the lanterns and the moon
-  const tiles = { map: m.stone[0].clone(), normalMap: m.stone[1].clone(), roughnessMap: m.stone[2].clone() };
-  for (const t of Object.values(tiles)) t.repeat.set(1, 1);
-  const stone = lit({ ...tiles, color: '#5b5654', roughness: 0.42, normalScale: new THREE.Vector2(0.5, 0.5) });
-  const floor = new GlossyFloor(part('floor'), stone, { resolution: high ? 540 : 270, strength: 1.5, ripple: 0.02, blur: 0.02 });
+  // The black mirror of the great hall: the screens and the cloths burn in it a second time
+  const slate = { map: m.stone[0].clone(), normalMap: m.stone[1].clone(), roughnessMap: m.stone[2].clone() };
+  for (const t of Object.values(slate)) t.repeat.set(1, 1);
+  const stone = lit({ ...slate, color: '#0b0f18', roughness: 0.2, normalScale: new THREE.Vector2(0.35, 0.35) }, null);
+  const floor = new GlossyFloor(part('floor'), stone, { resolution: high ? 540 : 270, strength: 0.8, ripple: 0.03, blur: 0.03, dull: true });
   group.add(floor);
 
-  // Moonlight through the two great windows, dust in the lamplight
-  for (const z of [-11.6, -13.9, -21.3, -23.6]) {
-    const s = fx.shaft('#6f95e8', high ? 0.075 : 0.1);
-    s.scale.set(-0.62, 0.5, 0.62);
-    s.position.set(-19.85, 4.3, z);
+  // Moonlight through the two great windows, and the same few sparks as in the hall
+  for (const z of [-11.8, -13.6, -21.4, -23.2]) {
+    const s = fx.shaft('#4f7be8', high ? 0.06 : 0.08);
+    s.scale.set(-0.62, 0.62, 0.62);
+    s.position.set(-19.85, 5.6, z);
     group.add(s);
   }
-  group.add(fx.drift({ count: high ? 90 : 40, box: [7, 4, 18], center: [-15.9, 2.4, -15.5], velocity: [0.02, 0.015, 0.03], sway: 0.25, size: 0.022, color: [1, 0.72, 0.42], opacity: 0.55, sprite: glow }));
+  group.add(fx.drift({ count: high ? 80 : 36, box: [7, 5, 18], center: [-15.9, 2.8, -15.5], velocity: [0.05, -0.06, 0.04], sway: 0.3, size: 0.026, color: [0.75, 0.95, 1.5], opacity: 0.7, sprite: glow }));
   return {
     ...room,
     update(camera: THREE.Camera, u: number) {

@@ -1,40 +1,38 @@
-"""The scholar's study: his seals in their cabinet, a round gate of cracked ice, his writing table before the moon. Args: trial | bake size samples"""
+"""The scholar's study: his gilded seals in a cabinet of black lacquer, a round gate of cracked ice, his writing table before the moon. Args: trial | bake size samples"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pieces; from pieces import *
-X0, X1, Z0, Z1, H = 11.9, 19.9, -34.5, -21.5, 5.4; CX, CZ = (X0 + X1) / 2, (Z0 + Z1) / 2; IN, OUTER, GATE = 90, -90, -28.
+X0, X1, Z0, Z1, H = 11.9, 19.9, -34.5, -21.5, 8.6; TOP = 6.4; CX, CZ = (X0 + X1) / 2, (Z0 + Z1) / 2; IN, OUTER, GATE = 90, -90, -28.
 RACK, DESK, MOON = (19.62, -23.2), (15.9, -29.6), (15.9, 2.72, 1.28)
 FAMILIES = ('Frontend', 'Backend', 'Database', 'Tools'); SKILLS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../content/data/skills.json'))); ROWS = [[s['name'] for s in SKILLS if s['category'] == f] for f in FAMILIES]
 R = Room('study'); pieces.use(R); r = random.Random(5)
 
-def paper(L, x, z, ry, y0=.99, y1=4.42):
-    """Oiled paper on the walls, in frames of dark wood"""
-    R.add('plaster', place(plate(L, H - y0).at(0, (y0 + H) / 2, .002), x, z, ry)); R.add('wood', place(frame(L - .16, y1 - y0 - .16, [(0, 0), (0, .018), (.012, .028), (.05, .03), (.08, .03), (.08, 0)]).at(0, (y0 + y1) / 2), x, z, ry), light=.8)
+def dark(L, x, z, ry, y0=0., y1=H): R.add('wood', place(plate(L, y1 - y0).at(0, (y0 + y1) / 2, .001), x, z, ry), light=.35)
 
-# ── Walls ──
-dado(Z1 - GATE - .1, X1, (Z1 + GATE) / 2, OUTER, rich=False); paper(Z1 - GATE, X1, (Z1 + GATE) / 2, OUTER); dado(GATE - Z0, X1, (GATE + Z0) / 2, OUTER, rich=False); paper(GATE - Z0, X1, (GATE + Z0) / 2, OUTER)
-for a, b in ((-24.45, -27.9), (-28.1, -31.55)): dado(a - b, X0, (a + b) / 2, IN); paper(a - b, X0, (a + b) / 2, IN)
+# ── Walls: black lacquer, and the cloths of the great hall ──
+dark(Z1 - Z0, X1, CZ, OUTER); dark(8, CX, Z1, 180); dark(3.5, X0, (-24.45 - 27.95) / 2, IN); dark(3.6, X0, (-28.05 - 31.65) / 2, IN)
+cloth(2.7, X1, -26.45, OUTER, seed=31, off=.06, spread=.24); step(2.9, X1, -26.45, OUTER, deep=.42, power=8.)
+cloth(6.0, 16.15, Z1, 180, seed=33); step(6.1, 16.15, Z1, 180, power=7.)
+for a, b, sd, pw in ((-24.5, -27.85, 35, 7.), (-28.15, -31.0, 38, 3.2)): cloth(a - b, X0, (a + b) / 2, IN, seed=sd); step(a - b, X0, (a + b) / 2, IN, power=pw)
 for z in (-23., -33.):
-    R.add('wood', place(frame(2.44, 3.92 * 2, CASING, sides='trl'), X0, z, IN)); R.add('plain:gold', place(join(frame(2.40, 3.90 * 2, BEAD, sides='trl').at(0, 0, .03), ruyi(.5).at(0, 4.10, .02), *[scrolls(.9, .22, 2, .02, d).at(d * .8, 4.2, .02) for d in (-1, 1)]), X0, z, IN), light=.4, flat=IN)
-R.add('plaster', *[place(plate(L, y1 - y0).at(0, (y0 + y1) / 2, .001), X0, z, IN) for L, y0, y1, z in ((2.44, 3.92, H, -23.), (2.44, 3.92, H, -33.), (.3, 0, H, -21.63), (.3, 0, H, -34.37))])
-dado(8, CX, Z1, 180, rich=False); paper(8, CX, Z1, 180)
+    R.add('wood', place(frame(2.44, 3.92 * 2, CASING, sides='trl'), X0, z, IN)); R.add('plain:gold', place(join(frame(2.40, 3.90 * 2, BEAD, sides='trl').at(0, 0, .03), ruyi(.5).at(0, 4.10, .02), *[scrolls(.9, .22, 2, .02, d).at(d * .8, 4.2, .02) for d in (-1, 1)]), X0, z, IN), light=.4, flat=IN); dark(2.44, X0, z, IN, 3.92)
+dark(.4, X0, -21.6, IN); dark(.4, X0, -34.4, IN)
 # The far wall, pierced by the moon
 mx, my, mr = MOON
 a = np.radians(np.linspace(0, 360, 97)); edge = lambda t: 1 / max(abs(math.cos(t)) / 4, abs(math.sin(t)) / (H - my if math.sin(t) > 0 else my)); ring_in = np.column_stack([np.cos(a), np.sin(a)]) * mr; ring_out = np.array([(math.cos(t) * edge(t), math.sin(t) * edge(t)) for t in a]); from kit import _grid, _outward
-p = np.concatenate([ring_in, ring_out]); wall = _outward(M(np.column_stack([p, p[:, 0] * 0]), np.tile([0, 0, 1.], (len(p), 1)), p, _grid(2, len(a)))); R.add('plaster', wall.at(CX, my, Z0 + .002))
+p = np.concatenate([ring_in, ring_out]); wall = _outward(M(np.column_stack([p, p[:, 0] * 0]), np.tile([0, 0, 1.], (len(p), 1)), p, _grid(2, len(a)))); R.add('wood', wall.at(CX, my, Z0 + .002), light=.6)
 R.add('wood', hoop(mr - .01, [(0, -.30), (0, .07), (.02, .10), (.05, .11), (.075, .095), (.10, .085), (.17, .10), (.20, .12), (.235, .12), (.26, .09), (.26, 0)], seg=72).at(mx, my, Z0)); R.add('plain:gold', join(hoop(mr + .06, [(0, .09), (.004, .112), (.016, .112), (.022, .09)], seg=72), hoop(mr + .272, BEAD, seg=72), *[ruyi(.26).at(0, mr + .30).at(rz=90 * i) for i in range(4)]).at(mx, my, Z0), light=.4, flat=0)
-for d in (-1, 1): dado(2.35, CX + d * 2.82, Z0, 0); R.add('wood', place(frame(2.0, 3.2, [(0, 0), (0, .018), (.012, .028), (.05, .03), (.06, .03), (.06, 0)]).at(CX + d * 2.85, 2.70), 0, Z0, 0), light=.7)
-R.add('wood', rail(3.4, FOOT).at(CX, 0, Z0), light=.6)
-# Two long scrolls beside it: 千里之行，始于足下
+for d in (-1, 1): cloth(2.1, CX + d * 2.72, Z0, 0, seed=41 + d, off=.08)
+step(7.6, CX, Z0, 0, gap=3.4, power=13.)
+# Two long boards of black lacquer beside it, gold letters: 千里之行，始于足下
 for d in (-1, 1):
-    x = CX + d * 2.45; m = plate(.50, 2.5); m.t = np.column_stack([(m.t[:, 0] / .50 + (d < 0)) / 2, m.t[:, 1] / 2.5]); R.add('couplet', m.at(x, 2.62, Z0 + .05)); R.add('wood', *[lathe([(.0, -.30), (.022, -.30), (.022, .30), (0, .30)], 10).at(rz=90).at(x, 2.62 + e * 1.26, Z0 + .055) for e in (-1, 1)], light=.5); R.add('plain:jade', *[lathe([(.0, 0), (.032, .004), (.034, .035), (.02, .05), (0, .052)], 10).at(rz=-90 * f).at(x + f * .30, 2.62 - 1.26, Z0 + .055) for f in (-1, 1)], light=.4); R.add('plain:cord', tube([(x - .2, 3.89, Z0 + .04), (x, 4.10, Z0 + .03), (x + .2, 3.89, Z0 + .04)], .006, 4), light=.3)
-for x, z in ((X0 + .10, Z0 + .15), (X1 - .10, Z0 + .15), (X0 + .10, Z1 - .15), (X1 - .10, Z1 - .15), (X0 + .10, GATE), (X1 - .10, GATE)): column(x, z)
-for x, s in ((X0, 1), (X1, -1)): R.add('painted', painted(Z1 - Z0, .44, .16, 'yYxX').at(x + s * .05, 4.64, CZ, 90), light=.7)
-for z, s in ((Z0, 1), (Z1, -1)): R.add('painted', painted(8, .44, .16, 'yYxX').at(CX, 4.64, z + s * .05), light=.7)
-for z in (GATE, -24.6, -31.4): R.add('painted', painted(7.9, .42, .34, 'xX').at(CX, 4.93, z))
-for z in (-24.6, -31.4): [R.add('chased', wing(.8, .42).at(x + d * .05, 4.71, z, k=(d, 1, 1.3)), light=.4, flat=0) for x, d in ((X0, 1), (X1, -1))]
-# Ceiling of plain boards between battens
-R.add('wood', plate(8, Z1 - Z0).at(rx=90).at(CX, H - .06, CZ), *[box(.07, .09, Z1 - Z0, .008, 'YzZ').at(X0 + i, H - .1, CZ) for i in range(1, 8)], *[box(8, .08, .07, .008, 'YxX').at(CX, H - .1, Z0 + .5 + i) for i in range(13)], light=.35)
-R.add('planks', plate(8.45, Z1 - Z0).at(rx=-90).at(CX - .225, 0, CZ))
+    x = CX + d * 2.45; q = lambda m: m.at(x, 2.62, Z0 + .36); m = plate(.50, 2.5); m.t = np.column_stack([(m.t[:, 0] / .50 + (d < 0)) / 2, m.t[:, 1] / 2.5]); R.add('couplet', q(m.at(0, 0, .022))); R.add('wood', q(box(.56, 2.56, .04, .008, 'z'))); R.add('plain:gold', q(frame(.52, 2.52, [(0, .02), (.004, .034), (.014, .034), (.02, .02)])), *[q(ruyi(.20).at(rz=0 if e > 0 else 180).at(0, e * 1.36, .02)) for e in (-1, 1)], light=.4, flat=0); R.add('plain:cord', *[q(tube([(e * .18, 1.28, 0), (e * .18, TOP - 2.3, -.02)], .006, 4)) for e in (-1, 1)], light=.3)
+for x, z in ((X0 + .36, Z0 + .36), (X1 - .36, Z0 + .36), (X0 + .36, GATE), (X1 - .36, GATE), (CX - 1.62, Z0 + .36), (CX + 1.62, Z0 + .36), (X1 - .30, -24.98)): post(x, z, .42 if x == X1 - .30 else .46)
+# Black beams far above, a thread of gold on each
+for z in (GATE, -24.6, -31.4): R.add('wood', box(8, .5, .36, .02, 'xX').at(CX, TOP + .5, z), light=.4); R.add('plain:gold', *[box(8, .02, .37, .002, 'xX').at(CX, TOP + .5 + e * .17, z) for e in (-1, 1)], light=.3)
+for x, s in ((X0, 1), (X1, -1)): R.add('wood', box(.30, .5, Z1 - Z0, .02, 'zZ').at(x + s * .15, TOP + .5, CZ), light=.4); R.add('plain:gold', *[box(.31, .02, Z1 - Z0, .002, 'zZ').at(x + s * .155, TOP + .5 + e * .17, CZ) for e in (-1, 1)], light=.3)
+for z, s in ((Z0, 1), (Z1, -1)): R.add('wood', box(8, .5, .30, .02, 'xX').at(CX, TOP + .5, z + s * .15), light=.4); R.add('plain:gold', *[box(8, .02, .31, .002, 'xX').at(CX, TOP + .5 + e * .17, z + s * .155) for e in (-1, 1)], light=.3)
+R.add('wood', plate(8, Z1 - Z0).at(rx=90).at(CX, H, CZ), light=.2)
+R.add('floor', plate(8.45, Z1 - Z0).at(rx=-90).at(CX - .225, 0, CZ))
 
 # ── The cabinet of seals ──
 zc = RACK[1]; W, D = 3.24, .52; xf = X1 - D; y0, ROW = 1.12, .575; top = y0 + 4 * ROW; put = lambda *ms: [m.at(X1, 0, zc, OUTER) for m in ms]   # built facing z, its back on the wall
@@ -44,7 +42,7 @@ for i in range(4):
 wood += [box(W, .98, D - .03, 0, 'zyYZ').at(0, .58, D / 2 - .02), *[box(.10, top - y0 + .02, D, .012, 'zyY').at(d * (W / 2 - .05), (y0 + top) / 2, D / 2) for d in (-1, 1)], *[box(W - .2, .040, D - .03, .008, 'zxX').at(0, y0 + i * ROW, D / 2 - .01) for i in range(1, 4)]]
 wood += [box(W + .02, .09, D + .02, .01, 'z').at(0, top + .045, D / 2), rail(W + .10, [(D - .06, 0), (D + .02, 0), (D + .05, .03), (D + .05, .05), (D + .09, .08), (D + .09, .12), (D - .06, .12)]).at(0, top + .09)]
 wood += [box(.02, .12, D, .004, 'zy').at(d * (W / 2 + .045), top + .15, D / 2) for d in (-1, 1)]
-R.add('wood', *put(*wood)); R.add('brocade', *put(plate(W - .2, top - y0).at(0, (top + y0) / 2, .02)))
+R.add('wood', *put(*wood)); R.add('gilt', *put(plate(W - .2, top - y0).at(0, (top + y0) / 2, .02)))
 gold_ = [join(ruyi(.20).at(x, .50, 0), *[scrolls(.24, .16, 1, .012, d).at(x + d * .17, .62) for d in (-1, 1)]).at(0, 0, D - .02) for x in np.linspace(-W * .375, W * .375, 4)] + [rail(W - .2, [(0, 0), (.008, 0), (.012, .006), (.008, .012), (0, .012)]).at(0, y0 + i * ROW - .006, D - .025) for i in range(1, 4)] + [scrolls(1.3, .09, 5, .013, d).at(d * .85, top + .046, D + .012) for d in (-1, 1)] + [ruyi(.13).at(0, top + .005, D + .012)]
 R.add('plain:gold', *put(*gold_), light=.4, flat=OUTER)
 crest = join(*[wing(1.35, .42).at(0, 0, 0, k=(d, -1, 1.2)).at(d * .16, 0) for d in (-1, 1)], ruyi(.44).at(0, .04)); R.add('chased', *put(crest.at(0, top + .215, D - .05)), light=.4, flat=OUTER)
@@ -57,8 +55,8 @@ for f, row in enumerate(ROWS):
     for i, _ in enumerate(row):
         x = (i - (n - 1) / 2) * step; t = r.uniform(-5, 5); go = lambda m: m.at(0, 0, 0, t).at(x, y, D - .24); R.add('wood', *put(go(box(.40, .035, .36, .006, 'y').at(0, .0175, 0))), light=.7); R.add(f'plain:{STONES[f]}', *put(go(join(box(.365, .355, .32, .022, 'y').at(0, .035 + .1775, 0), box(.24, .022, .20, .008, 'y').at(0, .401, 0), BEAST.at(0, .410, 0, 0, .84))))); m = plate(.315, .305); m.t = np.column_stack([(i + .02 + m.t[:, 0] / .315 * .96) / COLS_, 1 - (f + .98 - m.t[:, 1] / .305 * .96) / 4]); R.add('seals', *put(go(m.at(0, .035 + .1775, .1615))))
     if n <= 4: [R.add('props', *put(BLUE.at(d * 1.32, y, .26, 30, .62)), light=.6) if f % 2 == 0 else R.add('plain:celadon', *put(lathe(YUHU, 16).at(d * 1.32, y, .26, 0, .62)), light=.6) for d in (-1, 1)]
-    m = plate(.085, .20); m.t = np.column_stack([(f + m.t[:, 0] / .085) / 4, m.t[:, 1] / .20]); R.add('tags', *put(m.at(-W / 2 + .05, y + .27, D + .004))); R.lamp('AREA', (X1 - .30, y + ROW - .075, zc), 5.5, (1, .74, .42), (.10, 2.8), (X1 - .20, y, zc))
-R.lamp('AREA', (X1 - 1.4, 4.5, zc), 34, (1, .72, .42), (.5, 2.2), (X1 - .4, 1.6, zc))
+    m = plate(.085, .20); m.t = np.column_stack([(f + m.t[:, 0] / .085) / 4, m.t[:, 1] / .20]); R.add('tags', *put(m.at(-W / 2 + .05, y + .27, D + .004))); R.lamp('AREA', (X1 - .30, y + ROW - .075, zc), 7., (1, .74, .40), (2.9, .10), (X1 - .20, y, zc))
+R.lamp('AREA', (X1 - 1.7, 4.3, zc), 20, (1, .80, .54), (.5, 2.2), (X1 - .4, 1.9, zc), hidden=True)
 
 # ── The round gate of cracked ice ──
 gx, gy, gr = 14.8, 2.0, 2.5; low = -math.degrees(math.asin(gy / gr)); ring = [(0, -.10), (0, .06), (.02, .085), (.06, .09), (.085, .075), (.11, .07), (.12, .045), (.12, -.10)]
@@ -93,11 +91,12 @@ def volumes(x, y, z, n, ry=0., k=1.):
 y = volumes(dx - 1.40, h, dz - .34, 5, 8); R.add('plain:jade', lathe([(0, 0), (.045, 0), (.05, .012), (.03, .03), (.034, .05), (.018, .07), (0, .074)], 14).at(dx - 1.40, y, dz - .34), light=.5)
 R.add('plain:oxblood', box(.07, .07, .07, .008, 'y').at(dx + .80, h + .035, dz + .42, 20), light=.4); R.add('plain:white', lathe([(0, 0), (.05, 0), (.055, .015), (.055, .035), (.048, .042), (0, .046)], 18).at(dx + .95, h, dz + .47), light=.5)
 # A gauze lamp
-lx, lz = dx - 1.02, dz - .44; R.add('wood', box(.21, .025, .21, .006, 'y').at(lx, h + .0125, lz), box(.21, .022, .21, .006).at(lx, h + .335, lz), *[box(.016, .30, .016, .003, 'yY').at(lx + a_ * .092, h + .175, lz + b * .092) for a_ in (-1, 1) for b in (-1, 1)], light=.5); R.add('shade', *[picture(.17, .30).at(0, h + .175, .088).at(ry=a_).at(lx, 0, lz) for a_ in (0, 90, 180, 270)], light=0); R.lamp('POINT', (lx, h + .62, lz + .05), 26, (1, .60, .26), .06)
+lx, lz = dx - 1.02, dz - .44; R.add('wood', box(.21, .025, .21, .006, 'y').at(lx, h + .0125, lz), box(.21, .022, .21, .006).at(lx, h + .335, lz), *[box(.016, .30, .016, .003, 'yY').at(lx + a_ * .092, h + .175, lz + b * .092) for a_ in (-1, 1) for b in (-1, 1)], light=.5); R.add('shade', *[picture(.17, .30).at(0, h + .175, .088).at(ry=a_).at(lx, 0, lz) for a_ in (0, 90, 180, 270)], light=0); R.lamp('POINT', (lx, h + .62, lz + .05), 24, (1, .72, .40), .06)
 CHAIR = prop('chinese_armchair'); CAB = prop('chinese_cabinet', .5); STOOL = prop('chinese_stool'); TEA = prop('chinese_tea_table'); BIRDS = prop('chinese_screen_panels')
 for m in (CHAIR, CAB, STOOL, TEA, BIRDS): lo, hi = m.p.min(0), m.p.max(0); m.p -= [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
 R.add('props', CHAIR.at(dx + .10, 0, dz - 1.22, 0))
-m = plate(4.6, 3.3).at(rx=-90).at(dx, .012, dz - .15); m.t = m.t / [4.6, 3.3]; R.add('carpet', m)
+R.add('runner', plate(4.8, 3.4).at(rx=-90).at(dx, .012, dz - .1), light=.6); m, n = plate(.17, 3.74), plate(.17, 5.14); m.t = m.t / [.17, .68]; n.t = n.t / [.17, .68]   # blue felt, braided all around
+R.add('braid', *[m.at(rx=-90).at(dx + e * 2.485, .015, dz - .1) for e in (-1, 1)], *[n.at(rx=-90).at(ry=90).at(dx, .016, dz - .1 + e * 1.785) for e in (-1, 1)], light=.6)
 
 # ── Shelves of books and rolls ──
 def library(L, x, z, ry, h_=3.7, d_=.44, units=3, seed=1):
@@ -132,26 +131,26 @@ def volumes_at(g, x, y, z, q, t): a_ = q.uniform(-3, 3); R.add('plain:page', g(b
 library(5.3, X1, -31.35, OUTER, seed=4)
 
 # ── Around ──
-hz = -29.95; m = picture(1.0, 2.05); R.add('hanging', place(m.at(0, 2.72, .034), X0, hz, IN)); R.add('brocade', place(plate(1.16, 2.62).at(0, 2.72, .028), X0, hz, IN)); R.add('wood', *[place(lathe([(0, -.68), (.026, -.68), (.026, .68), (0, .68)], 10).at(rz=90).at(0, 2.72 + e * 1.32, .04), X0, hz, IN) for e in (-1, 1)], light=.5); R.add('plain:jade', *[place(lathe([(0, 0), (.036, .004), (.038, .04), (.022, .06), (0, .062)], 10).at(rz=-90 * f).at(f * .68, 1.40, .04), X0, hz, IN) for f in (-1, 1)], light=.4); R.add('plain:cord', place(tube([(-.3, 4.05, .03), (0, 4.30, .02), (.3, 4.05, .03)], .007, 4), X0, hz, IN), light=.3)
-R.add('props', CAB.at(X1 - .38, 0, -26.35, OUTER, 1.0))
-shelf = lambda m: m.at(X1 - .38, 0, -26.35, OUTER); R.add('props', shelf(BLUE.at(-.30, 1.49, 0, 40, .85)), light=.6); R.add('plain:celadon', shelf(lathe(YUHU, 18).at(.02, 1.49, .02, 0, .72)), light=.6); R.add('plain:jade', shelf(lathe([(0, 0), (.09, 0), (.095, .015), (.15, .07), (.16, .10), (.15, .10), (.10, .05), (0, .04)], 20).at(-.22, 2.15, 0)), light=.5); R.add('plain:oxblood', shelf(lathe(MEIPING, 18).at(.27, 2.15, 0, 0, .78)), light=.6)
+hz = -29.85; q = lambda m: place(m, X0 + .36, hz, IN, 2.72); R.add('hanging', q(picture(1.0, 2.05).at(0, 0, .024))); R.add('wood', q(box(1.10, 2.15, .04, .008, 'z'))); R.add('plain:gold', q(frame(1.03, 2.08, [(0, .02), (.005, .036), (.018, .036), (.024, .02)])), *[q(ruyi(.30).at(rz=0 if e > 0 else 180).at(0, e * 1.19, .02)) for e in (-1, 1)], light=.4, flat=IN); R.add('plain:cord', *[q(tube([(e * .36, 1.07, 0), (e * .36, TOP - 2.4, -.02)], .007, 4)) for e in (-1, 1)], light=.3)
+R.add('props', CAB.at(X1 - .78, 0, -26.35, OUTER, 1.0))
+shelf = lambda m: m.at(X1 - .78, 0, -26.35, OUTER); R.add('props', shelf(BLUE.at(-.30, 1.49, 0, 40, .85)), light=.6); R.add('plain:celadon', shelf(lathe(YUHU, 18).at(.02, 1.49, .02, 0, .72)), light=.6); R.add('plain:jade', shelf(lathe([(0, 0), (.09, 0), (.095, .015), (.15, .07), (.16, .10), (.15, .10), (.10, .05), (0, .04)], 20).at(-.22, 2.15, 0)), light=.5); R.add('plain:oxblood', shelf(lathe(MEIPING, 18).at(.27, 2.15, 0, 0, .78)), light=.6)
 q_ = random.Random(3); [volumes_at(shelf, .33, 1.49 + y_, .02, q_, t_) for y_, t_ in stack(q_, 7, .5)]
 R.add('props', TEA.at(17.75, 0, -26.5, 20, 1.05), STOOL.at(17.1, 0, -25.8, 40), STOOL.at(18.2, 0, -27.3, 200)); burner(17.75, .525, -26.5, .42)
-lantern(18.3, 4.05, -25.4, ry=20, drop=.7); lantern(13.75, 3.72, -31.4, 1.0, 10, 1.0); lantern(18.15, 3.72, -31.4, 1.0, 35, 1.0); lantern(13.4, 4.05, -25.6, ry=0, drop=.7)
-hh = stand(18.75, -33.95, .66, .22); R.add('plain:oxblood', lathe(MEIPING, 22).at(18.75, hh, -33.95, k=1.05)); flowers(18.75, hh + .58, -33.95, 1.5, 5, 200, 60)
+hh = stand(18.75, -33.45, .66, .22); R.add('plain:celadon', lathe(MEIPING, 22).at(18.75, hh, -33.45, k=1.05)); flowers(18.75, hh + .58, -33.45, 1.5, 5, 200, 60)
 
 # ── The garden under the moon ──
 cane, blades = [], []
 for i, (x, z, hgt, rad, lx_) in enumerate(((14.95, -35.3, 5.2, .042, .05), (15.25, -35.8, 5.6, .048, -.02), (16.75, -35.4, 4.9, .038, -.10), (17.1, -35.9, 5.5, .046, -.06), (14.6, -36.0, 5.0, .040, .10), (16.95, -35.15, 3.6, .026, -.16))): c, b = bamboo(hgt, rad, (lx_, .02), 40 + i, 30); cane.append(c.at(x, -.4, z)); blades.append(b.at(x, -.4, z))
 R.add('plain:bamboo', *cane, light=.35, flat=0); R.add('plain:leaf', *blades, light=.35, flat=0); m = plate(9, 7).at(16.4, 2.9, -39.); m.t = np.column_stack([(m.p[:, 0] + .75) / 48, (m.p[:, 1] + 2.2 + 1.5) / 11]); R.add('garden', m, light=0)
-R.add('mask', box(.02, 7, 14, 0).at(X1 + .22, 3, CZ), box(.02, 7, 14, 0).at(X0 - .45, 3, CZ), box(9, .02, 14, 0).at(CX, H + .02, CZ), box(9, 7, .02, 0).at(CX, 3, Z1 + .22), wall.at(CX, my, Z0 - .28), light=0)
-R.lamp('SUN', (0, 0, 0), 5, (.42, .60, 1.), .010, (-1.4, -5.0, 13.)); R.lamp('AREA', (mx, my, Z0 - .4), 26, (.36, .56, 1.), (2.2, 2.2), (mx, 1.2, -28))
-for z in (-23., -33.): R.lamp('AREA', (X0 + .02, 1.9, z), 60, (1, .52, .24), (2.2, 3.6), (X1, 1.2, z))
+R.add('mask', box(.02, 10, 14, 0).at(X1 + .22, 4.4, CZ), box(.02, 10, 14, 0).at(X0 - .45, 4.4, CZ), box(9, .02, 14, 0).at(CX, H + .02, CZ), box(9, 10, .02, 0).at(CX, 4.4, Z1 + .22), wall.at(CX, my, Z0 - .28), light=0)
+R.lamp('SUN', (0, 0, 0), 2.6, (.42, .60, 1.), .010, (-1.4, -5.0, 13.)); R.lamp('AREA', (mx, my, Z0 - .4), 18, (.36, .56, 1.), (2.2, 2.2), (mx, 1.2, -28))
+for z in (-23., -33.): R.lamp('AREA', (X0 + .02, 1.9, z), 24, (.30, .5, 1.), (2.2, 3.6), (X1, 1.2, z), hidden=True)
+R.lamp('AREA', (CX, H - .3, CZ), 60, (.16, .34, 1.), (6, 11), (CX, 0, CZ), hidden=True)
 
 if __name__ == '__main__':
-    a = sys.argv[sys.argv.index('--') + 1:] + ['trial']; world = bpy.data.worlds.new('w'); bpy.context.scene.world = world; world.use_nodes = True; bg = world.node_tree.nodes['Background']; bg.inputs[0].default_value = (.035, .075, .20, 1); bg.inputs[1].default_value = .3
-    R.build(matters(dict(glow=((1, .60, .27), 170.), garden=((1, 1, 1), 1.6), shade=((1, .58, .24), 9.), wood=(.60, .46, .44), planks=(.50, .36, .28)), dict(garden=OUT + 'night.png')))
+    a = sys.argv[sys.argv.index('--') + 1:] + ['trial']; world = bpy.data.worlds.new('w'); bpy.context.scene.world = world; world.use_nodes = True; bg = world.node_tree.nodes['Background']; bg.inputs[0].default_value = (.03, .075, .22, 1); bg.inputs[1].default_value = .25
+    R.build(matters(dict(garden=((.5, .68, 1.), 1.), shade=((1, .66, .30), 9.), wood=(.075, .085, .12), floor=(.045, .055, .085)), dict(garden=OUT + 'night.png')))
     if a[0] == 'trial':
         V = dict(seals=dict(x=14.4, z=-23.18, yaw=-90), desk=dict(x=15.65, z=-26.6, yaw=0, y=2.55, pitch=-12.5), turn=dict(x=14.9, z=-24.4, yaw=-48), out=dict(x=13.4, z=-29., yaw=26, pitch=-1)); names = a[1].split(',') if len(a) > 2 else list(V)
         for n in names: view(OUT + f's-{n}.jpg', samples=int(a[2]) if len(a) > 3 else 32, **V[n])
-    else: R.unwrap(); R.write(lanterns=pieces.LAMPS, flames=pieces.FLAMES, smoke=pieces.SMOKE); R.bake(int(a[1]), int(a[2]))
+    else: R.unwrap(); R.write(posts=pieces.POSTS, flames=pieces.FLAMES, smoke=pieces.SMOKE); R.bake(int(a[1]), int(a[2]))

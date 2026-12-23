@@ -1,5 +1,3 @@
-import type { SideRoom } from './rooms';
-
 /** Reads the furniture packed by tools/palais/rooms/publish.mjs. No 3D in here: it runs in a worker. */
 
 type Kind = 'i2' | 'u2' | 'i1' | 'u4';
@@ -12,9 +10,10 @@ export type Meta = {
   light?: number;
   /** The plain matters: colour as seen, roughness, metal. */
   plain: [number, number, number, number, number][];
-  lanterns?: [x: number, y: number, z: number, ry: number, size: number][];
   flames?: [number, number, number][];
   smoke?: [x: number, y: number, z: number, size: number][];
+  /** Where the columns of the great hall stand, and how much smaller. */
+  posts?: [x: number, z: number, size: number][];
 };
 
 /** One matter: metres, normals out of 127, its picture, its light out of 65535. */
@@ -26,7 +25,6 @@ export type Part = {
   index: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>;
 };
 export type Pack = { meta: Meta; parts: Record<string, Part> };
-export type PackName = SideRoom | 'lantern';
 
 /** Every value is a step from the one before, its bytes laid out apart. */
 export async function unpack(packed: ReadableStream<Uint8Array<ArrayBuffer>>): Promise<Pack> {

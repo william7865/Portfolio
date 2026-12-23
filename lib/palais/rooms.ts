@@ -24,8 +24,8 @@ type Room = { x: [number, number]; z: [number, number]; height: number };
 
 export const ROOMS = {
   hall: { x: [-11.45, 11.45], z: [-49, 0], height: 19 },
-  gallery: { x: [-19.9, -11.9], z: [-25, -6], height: 5.4 },
-  study: { x: [11.9, 19.9], z: [-34.5, -21.5], height: 5.4 }
+  gallery: { x: [-19.9, -11.9], z: [-25, -6], height: 8.6 },
+  study: { x: [11.9, 19.9], z: [-34.5, -21.5], height: 8.6 }
 } satisfies Record<string, Room>;
 
 export type SideRoom = 'gallery' | 'study';
@@ -40,9 +40,9 @@ export const DOOR = { w: 2.4, h: 3.9 };
 
 /** The three paintings: each one is met face to face. `ry` turns them toward the visitor. */
 export const PAINTINGS = [
-  { x: -19.86, z: -17.4, ry: Math.PI / 2 },
-  { x: -19.86, z: -8.3, ry: Math.PI / 2 },
-  { x: -15.9, z: -24.96, ry: 0 }
+  { x: -19.54, z: -17.4, ry: Math.PI / 2 },
+  { x: -19.54, z: -8.3, ry: Math.PI / 2 },
+  { x: -15.9, z: -24.64, ry: 0 }
 ];
 /** Middle of the picture above the floor, and size of the picture itself. */
 export const PAINTING = { y: 2.55, w: 3.2, h: 2 };
@@ -59,11 +59,11 @@ export const COLUMNS = { x: 9.7, rows: [-3.5, -11.5, -19.5, -27.5, -35.5, -43.5,
 const SCREEN = { z: -28, x: 14.8, w: 3 };
 /** What stands on the floor of the side rooms (tools/palais/rooms), seen from above: middle, then size. */
 const FURNITURE: [x: number, z: number, w: number, d: number][] = [
-  // Gallery: tables under the paintings, vases and incense before the windows
-  [-19.55, -8.3, 0.7, 2.2], [-19.55, -17.4, 0.7, 2.2], [-15.9, -24.65, 5.6, 0.75], [-19.1, -12.6, 1.4, 2.4], [-19.3, -22.5, 0.7, 2.8], [-19.15, -6.6, 0.6, 0.6],
+  // Gallery: tables under the paintings, vases and incense before the windows (the step along the walls is behind them)
+  [-19.25, -8.3, 1.3, 2.2], [-19.25, -17.4, 1.3, 2.2], [-15.9, -24.35, 5.6, 1.3], [-19.15, -12.6, 1.5, 2.4], [-19.2, -22.3, 1.4, 2.6],
   // Study: cabinets, tea table and stools, writing table and its chair, bookshelves, vase
-  [RACK.x, RACK.z, 0.65, RACK.w], [19.52, -26.35, 0.6, 1.3], [17.7, -26.55, 1.7, 2],
-  [DESK.x, DESK.z, DESK.w, DESK.d], [16, -30.82, 0.8, 0.7], [19.65, -31.35, 0.5, 5.4], [18.75, -33.95, 0.5, 0.5]
+  [RACK.x, RACK.z, 0.65, RACK.w], [19.35, -26.4, 1.1, 2.9], [17.7, -26.55, 1.7, 2],
+  [DESK.x, DESK.z, DESK.w, DESK.d], [16, -30.82, 0.8, 0.7], [19.65, -31.35, 0.5, 5.4], [18.75, -33.45, 0.5, 0.5]
 ];
 
 export type Place = 'court' | 'hall' | 'gallery' | 'study' | 'door';

@@ -36,11 +36,8 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
     normalScale: new THREE.Vector2(0.7, 0.7)
   });
   const painted = carved(tex.paintedBeam(art));
-  const rug = carved(tex.rug(art), 0.8);
-  /** The marble dragon in the middle of the stairs; the long blue carpet of the emperor's own rooms. */
+  /** The marble dragon in the middle of the stairs. */
   const slab = carved(tex.ramp(art), 1.4);
-  const runner = tex.runner(art);
-  for (const t of [runner.map, runner.normal, runner.orm]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const jade = std({ color: '#0f5a4c', roughness: 0.5 });
   const azure = std({ color: '#123f6e', roughness: 0.5 });
 
@@ -68,7 +65,7 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
 
   return {
     stone: c.stone,
-    lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, tile, under, marble, bronze, painted, rug, jade, azure, slab, runner,
+    lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, tile, under, marble, bronze, painted, jade, azure, slab,
     warmWindow, warmPaper, redLantern, paperLantern,
     lattice, tassel, tasselMat
   };

@@ -157,15 +157,6 @@ def bars(segs, w, d, wood=True):
         if L < 1e-4: continue
         out.append(box(L, w, d, 0, 'zxX', 'x').at((x0 + x1) / 2, (y0 + y1) / 2, d / 2, rz=math.degrees(math.atan2(y1 - y0, x1 - x0))))
     return join(*out)
-def lantern_lattice(w, h, step=.105):
-    """Nested frames tied together, with an open heart: the lantern pattern"""
-    segs = []; n = int(min(w, h) * .5 / step) - 1; f = lambda m: ((-w / 2 + m, -h / 2 + m), (w / 2 - m, h / 2 - m))
-    for k in range(1, n + 1):
-        (x0, y0), (x1, y1) = f(k * step); segs += [(x0, y0, x1, y0), (x0, y1, x1, y1), (x0, y0, x0, y1), (x1, y0, x1, y1)]
-        ties = lambda a, b, c: [a + (b - a) * (i + .5) / c for i in range(c)]; cx, cy = max(1, round((x1 - x0) / .36)), max(1, round((y1 - y0) / .36)); off = .5 if k % 2 else 0
-        for i in range(cx + (k % 2 == 0)): x = x0 + (x1 - x0) * (i + off) / cx; segs += [(x, y0 - step, x, y0), (x, y1, x, y1 + step)]
-        for i in range(cy + (k % 2 == 0)): y = y0 + (y1 - y0) * (i + off) / cy; segs += [(x0 - step, y, x0, y), (x1, y, x1 + step, y)]
-    return segs
 def ice(w, h, seed=3, size=.42):
     """Cracked ice: every shard breaks again until it is small"""
     r = random.Random(seed); segs = []

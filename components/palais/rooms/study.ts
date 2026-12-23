@@ -3,22 +3,25 @@ import { FAMILIES } from '@/lib/palais/content';
 import { BLOCKS } from '@/lib/palais/stations';
 import { solo } from '../build';
 import * as fx from '../effects';
+import { GlossyFloor } from '../GlossyFloor';
 import type { Workshop } from '../materials';
 import * as tex from '../textures';
 import type { Furnish } from './furnish';
 import { drawn, FONTS } from './lettering';
 
 const ease = THREE.MathUtils.smoothstep;
-const PASTE = '#a92417';
-const PAPER = '#d6c08f';
+/** What he seals with, what he writes on, and the gold of his letters. */
+const PASTE = '#14305f';
+const PAPER = '#dcc493';
+const GILT = '#e3b25c';
 const COLS = Math.max(...FAMILIES.map((f) => f.skills.length));
 
-/** The engraved faces of the seals: a skill each, a row for each family. Cream letters sunk in red paste. */
+/** The faces of the seals: a skill each, a row for each family. Dark letters cut in gold leaf. */
 function engraved(cell: number) {
   const face = (size: number) => `700 ${size}px ${FONTS.latin()}`;
   return drawn(COLS * cell, FAMILIES.length * cell, [face(60)], (c) => {
     const px = cell / 256;
-    c.fillStyle = '#7d1710';
+    c.fillStyle = '#b57f33';
     c.fillRect(0, 0, c.canvas.width, c.canvas.height);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -26,8 +29,8 @@ function engraved(cell: number) {
       f.skills.forEach((name, i) => {
         const [x, y] = [i * cell, r * cell];
         const g = c.createRadialGradient(x + cell / 2, y + cell / 2, cell * 0.1, x + cell / 2, y + cell / 2, cell * 0.72);
-        g.addColorStop(0, '#8f1d14');
-        g.addColorStop(1, '#5f0f0a');
+        g.addColorStop(0, '#e6b45c');
+        g.addColorStop(1, '#b27a2e');
         c.fillStyle = g;
         c.fillRect(x, y, cell, cell);
         // Two words stand one above the other: the letters can be larger
@@ -41,8 +44,8 @@ function engraved(cell: number) {
           c.strokeRect(x + 11 * px + dx, y + 11 * px + dy, cell - 22 * px, cell - 22 * px);
           lines.forEach((l, k) => c.fillText(l, x + cell / 2 + dx, y + cell * 0.52 + (k - (lines.length - 1) / 2) * size * 0.92 + dy));
         };
-        cut(-1.6 * px, -2.2 * px, '#4a0906');
-        cut(0, 0, '#dcc596');
+        cut(1.4 * px, 2 * px, '#ffe2a0');
+        cut(0, 0, '#120f16');
       })
     );
   });
@@ -52,12 +55,12 @@ function engraved(cell: number) {
 const tags = () => {
   const font = `400 84px ${FONTS.brush()}`;
   return drawn(440, 256, [font], (c) => {
-    c.fillStyle = '#1d0d08';
+    c.fillStyle = '#0b0d16';
     c.fillRect(0, 0, 440, 256);
     c.font = font;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.strokeStyle = c.fillStyle = '#e0ac55';
+    c.strokeStyle = c.fillStyle = GILT;
     c.lineWidth = 5;
     FAMILIES.forEach((f, i) => {
       c.strokeRect(i * 110 + 9, 9, 92, 238);
@@ -86,9 +89,22 @@ function aged(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 function seal(c: CanvasRenderingContext2D, x: number, y: number, s: number, word: string) {
   c.fillStyle = PASTE;
   c.fillRect(x - s / 2, y - s / 2, s, s);
-  c.fillStyle = '#f0dfba';
+  c.fillStyle = '#f3d79a';
   c.font = `400 ${s * 0.82}px ${FONTS.brush()}`;
   c.fillText(word, x, y + s * 0.05);
+}
+
+/** Black lacquer, a thread of gold along its edge. */
+function board(c: CanvasRenderingContext2D, x: number, w: number, h: number) {
+  const g = c.createLinearGradient(x, 0, x + w, 0);
+  g.addColorStop(0, '#0a0d18');
+  g.addColorStop(0.4, '#141a2e');
+  g.addColorStop(1, '#080a12');
+  c.fillStyle = g;
+  c.fillRect(x, 0, w, h);
+  c.strokeStyle = GILT;
+  c.lineWidth = 3;
+  c.strokeRect(x + 17, 17, w - 34, h - 34);
 }
 
 /** Beside the window, read from the right: a journey of a thousand li begins under one's feet. */
@@ -98,11 +114,11 @@ const couplet = () => {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     ['千里之行', '始于足下'].forEach((line, i) => {
-      aged(c, i * 256, 0, 256, 1280, 7 + i);
-      c.fillStyle = 'rgba(26, 18, 14, 0.93)';
+      board(c, i * 256, 256, 1280);
+      c.fillStyle = GILT;
       c.font = font;
       [...line].forEach((x, k) => c.fillText(x, i * 256 + 128, 205 + k * 275));
-      if (i) seal(c, 384, 1190, 52, '林');
+      if (i) seal(c, 384, 1186, 52, '林');
     });
   });
 };
@@ -111,10 +127,10 @@ const couplet = () => {
 const hanging = () => {
   const font = `400 430px ${FONTS.brush()}`;
   return drawn(512, 1050, [font], (c) => {
-    aged(c, 0, 0, 512, 1050, 11);
+    board(c, 0, 512, 1050);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(26, 18, 14, 0.94)';
+    c.fillStyle = GILT;
     c.font = font;
     c.fillText('道', 256, 330);
     c.font = `400 70px ${FONTS.brush()}`;
@@ -143,8 +159,8 @@ async function scrolls(W: number) {
     for (const [k, [x, w, h]] of ([[0.05, 0.11, 0.42], [0.25, 0.15, 0.5], [0.33, 0.09, 0.32], [0.5, 0.13, 0.44], [0.72, 0.16, 0.52], [0.8, 0.09, 0.34], [0.96, 0.1, 0.42]] as const).entries()) {
       const top = H * (0.62 - h);
       const g = c.createLinearGradient(0, top, 0, H * 0.6);
-      g.addColorStop(0, k % 2 ? 'rgba(40, 52, 60, 0.6)' : 'rgba(46, 70, 66, 0.55)');
-      g.addColorStop(1, 'rgba(60, 74, 76, 0)');
+      g.addColorStop(0, k % 2 ? 'rgba(24, 48, 98, 0.66)' : 'rgba(30, 70, 104, 0.58)');
+      g.addColorStop(1, 'rgba(40, 66, 104, 0)');
       c.fillStyle = g;
       c.beginPath();
       c.moveTo((x - w) * W, H * 0.62);
@@ -153,7 +169,7 @@ async function scrolls(W: number) {
       c.fill();
     }
     // The road, one stroke that swells and thins
-    c.fillStyle = 'rgba(20, 14, 12, 0.94)';
+    c.fillStyle = 'rgba(10, 12, 22, 0.95)';
     for (let i = 0; i <= 1400; i++) {
       const x = 0.02 + (0.96 * i) / 1400;
       const r = W * (0.0048 + 0.0026 * Math.sin(x * 31) + 0.0016 * Math.sin(x * 83));
@@ -187,8 +203,11 @@ function pivot(mesh: THREE.Mesh, at?: THREE.Vector3) {
   return c;
 }
 
-/** The scholar's study: his skills engraved in stone seals, then the table where his path is told, before the moon. */
-export async function buildStudy({ high, glow }: Workshop, furnish: Furnish) {
+/** Gold letters are seen in the dark too. */
+const shines = (map: THREE.Texture, emissiveIntensity: number) => ({ emissive: '#ffffff', emissiveMap: map, emissiveIntensity });
+
+/** The scholar's study: his skills cut in gilded seals, then the table where his path is told, before the moon. */
+export async function buildStudy({ high, m, glow }: Workshop, furnish: Furnish) {
   // One after the other, a frame each: the visitor is walking meanwhile
   const faces = await engraved(high ? 256 : 160);
   const names = await tags();
@@ -196,13 +215,20 @@ export async function buildStudy({ high, glow }: Workshop, furnish: Furnish) {
   const way = await hanging();
   const [blank, inked] = await scrolls(high ? 2048 : 1024);
   const room = await furnish('study', {
-    seals: { map: faces, roughness: 0.5 },
-    tags: { map: names, roughness: 0.6 },
-    couplet: { map: verses, roughness: 0.9 },
-    hanging: { map: way, roughness: 0.9 }
+    seals: { map: faces, roughness: 0.42 },
+    tags: { map: names, ...shines(names, 0.35), roughness: 0.5 },
+    couplet: { map: verses, ...shines(verses, 0.22), roughness: 0.4 },
+    hanging: { map: way, ...shines(way, 0.1), roughness: 0.4 }
   });
   const { group, part, lit } = room;
   group.add(solo(part('shade'), new THREE.MeshBasicMaterial({ map: tex.paper('#ffe0a4', '#e08334'), color: new THREE.Color(2.3, 1.9, 1.5) })));
+
+  // The same black mirror as in the hall
+  const slate = { map: m.stone[0].clone(), normalMap: m.stone[1].clone(), roughnessMap: m.stone[2].clone() };
+  for (const t of Object.values(slate)) t.repeat.set(1, 1);
+  const stone = lit({ ...slate, color: '#0b0f18', roughness: 0.2, normalScale: new THREE.Vector2(0.35, 0.35) }, null);
+  const floor = new GlossyFloor(part('floor'), stone, { resolution: high ? 400 : 200, strength: 0.8, ripple: 0.03, blur: 0.03, dull: true, every: 2 });
+  group.add(floor);
 
   // ── The scroll, its right roller, the brush that writes by itself ────────
   const sheet = byColumn(part('scroll'));
@@ -230,13 +256,13 @@ export async function buildStudy({ high, glow }: Workshop, furnish: Furnish) {
 
   // Moonlight through the round window, dust in it
   for (const [x, k] of [[15.35, 1], [16.4, 0.8]] as const) {
-    const s = fx.shaft('#6f95e8', (high ? 0.07 : 0.09) * k);
+    const s = fx.shaft('#4f7be8', (high ? 0.07 : 0.09) * k);
     s.rotation.y = Math.PI / 2;
     s.scale.set(0.62, 0.42, 1);
     s.position.set(x, 3.85, -34.4);
     group.add(s);
   }
-  group.add(fx.drift({ count: high ? 80 : 36, box: [6.5, 3.6, 11], center: [15.9, 2.3, -28.4], velocity: [0.015, 0.02, 0.02], sway: 0.22, size: 0.02, color: [1, 0.76, 0.48], opacity: 0.5, sprite: glow }));
+  group.add(fx.drift({ count: high ? 80 : 36, box: [6.5, 3.6, 11], center: [15.9, 2.3, -28.4], velocity: [0.015, 0.02, 0.02], sway: 0.22, size: 0.022, color: [0.75, 0.95, 1.5], opacity: 0.6, sprite: glow }));
 
   let last = -1;
   return {

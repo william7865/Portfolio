@@ -112,7 +112,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   const court = createCourt(courtiers, high, P, shop.glow);
   hall.group.add(emperor.root);
   await pause();
-  const furnish = createFurnish(shop);
+  const furnish = createFurnish(shop, hall.kin);
   workshop.close();
   scene.add(court.group, gate.group, gate.doors, hall.group);
   const lights = createLights(scene, high);
@@ -226,7 +226,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     const env = portrait(room.group, u, 0, at);
     for (const x of room.shiny) {
       x.envMap = env;
-      x.envMapIntensity = 0.9;
+      x.envMapIntensity *= 0.9;
     }
     busy = false;
   };

@@ -1,19 +1,21 @@
 import { createReadStream, readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { ROOMS } from './rooms';
-import { unpack, type PackName } from './unpack';
+import { PAINTING, PAINTINGS, ROOMS, type SideRoom } from './rooms';
+import { unpack } from './unpack';
 
-const open = (name: PackName) =>
+const open = (name: SideRoom) =>
   unpack(Readable.toWeb(createReadStream(`public/palais/rooms/${name}.bin`)) as unknown as ReadableStream<Uint8Array<ArrayBuffer>>);
 
 describe('the packed furniture', () => {
   it.each(['gallery', 'study'] as const)('%s: whole, inside its walls, lit', async (name) => {
     const { meta, parts } = await open(name);
     const { x, z, height } = ROOMS[name];
-    expect(Object.keys(parts)).toEqual(expect.arrayContaining(['wood', 'plain', 'props', 'painted', 'chased']));
+    expect(Object.keys(parts)).toEqual(expect.arrayContaining(['wood', 'plain', 'props', 'cloth', 'braid', 'runner', 'floor']));
     expect(meta.light).toBeGreaterThan(0);
-    expect(meta.lanterns!.length).toBeGreaterThan(3);
+    // The columns of the great hall stand in it too, against its walls
+    expect(meta.posts!.length).toBeGreaterThan(5);
+    for (const [px, pz] of meta.posts!) expect(px > x[0] && px < x[1] && pz > z[0] && pz < z[1], `${px} ${pz}`).toBe(true);
     for (const [k, p] of Object.entries(parts)) {
       const n = p.position.length / 3;
       expect([p.normal.length / 3, p.uv.length / 2, p.light.length / 2], k).toEqual([n, n, n]);
@@ -29,8 +31,21 @@ describe('the packed furniture', () => {
     }
   });
 
+  it('hangs each painting where its project is told', async () => {
+    const { parts } = await open('gallery');
+    PAINTINGS.forEach((at, i) => {
+      const { position } = parts[`picture${i + 1}`]!;
+      const middle = (k: number) => {
+        const v = position.filter((_, j) => j % 3 === k);
+        return (Math.min(...v) + Math.max(...v)) / 2;
+      };
+      expect(Math.hypot(middle(0) - at.x, middle(2) - at.z), `painting ${i + 1}`).toBeLessThan(0.1);
+      expect(middle(1)).toBeCloseTo(PAINTING.y, 1);
+    });
+  });
+
   it('stays light enough to come down while one walks', () => {
-    const weight = (['gallery', 'study', 'lantern'] as const).reduce((a, n) => a + readFileSync(`public/palais/rooms/${n}.bin`).length, 0);
+    const weight = (['gallery', 'study'] as const).reduce((a, n) => a + readFileSync(`public/palais/rooms/${n}.bin`).length, 0);
     expect(weight / 1024).toBeLessThan(1500);
   });
 });

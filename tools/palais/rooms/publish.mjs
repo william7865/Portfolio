@@ -1,5 +1,5 @@
 // From the workshop to public/palais/rooms: geometry packed tight, light and pictures as webp, a smaller set for phones.
-// node publish.mjs [gallery] [study] [lantern] [pictures]
+// node publish.mjs [gallery] [study] [pictures]
 import { createRequire } from 'module';
 import fs from 'fs';
 import zlib from 'zlib';
@@ -78,7 +78,6 @@ async function picture(from, to, w, quality, low, opts = {}) {
 }
 
 for (const room of ['gallery', 'study']) if ((all || what.includes(room)) && fs.existsSync(`${S}out/${room}-light.npy`)) { const l = await light(room); console.log(l.said, '|', pack(room, { light: l.top })); }
-if (all || what.includes('lantern')) console.log(pack('lantern', {}));
 if (all || what.includes('pictures')) {
   const fine = { smartSubsample: true };
   const wood = `${S}wood/dark_wood_`;

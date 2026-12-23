@@ -316,34 +316,6 @@ export function paintedBeam(art: DragonArt) {
   );
 }
 
-/** One ceiling coffer: a gold dragon curled in a blue round, clouds in the corners. */
-export function coffer(art: DragonArt, repeat: [number, number]) {
-  return embroidery(
-    512,
-    512,
-    (c) => {
-      c.fillStyle = '#0b3a2f';
-      c.fillRect(0, 0, 512, 512);
-      c.fillStyle = '#0d3f5e';
-      c.beginPath();
-      c.arc(256, 256, 170, 0, 7);
-      c.fill();
-    },
-    (c) => {
-      c.lineWidth = 14;
-      c.strokeRect(22, 22, 468, 468);
-      c.lineWidth = 9;
-      c.beginPath();
-      c.arc(256, 256, 172, 0, 7);
-      c.stroke();
-      stamp(c, art.round, 256, 256, 326, 326);
-      for (const [x, y, a] of [[76, 76, -1], [436, 76, 1], [436, 436, 3], [76, 436, -3]] as const) curl(stamp, c, art, x, y, 84, (a * Math.PI) / 4);
-    },
-    2.2,
-    repeat
-  );
-}
-
 /** Window lattice. `glow` is what shines through, `bars` the wood in front. */
 export function lattice(glow: [string, string], bars = '#1c0604', repeat: [number, number] = [1, 1]) {
   const S = 512;
@@ -708,71 +680,6 @@ export function fan(art: DragonArt) {
       }
       stamp(c, art.round, S / 2, S / 2, 500, 500);
     }
-  );
-}
-
-/** The rug in front of the throne. */
-export function rug(art: DragonArt) {
-  const W = 1024;
-  const H = 768;
-  return embroidery(
-    W,
-    H,
-    (c) => {
-      damask(c, W, H, '#6f110c', '#861a12', 100);
-      c.lineWidth = 74;
-      c.strokeStyle = '#10264a';
-      c.strokeRect(37, 37, W - 74, H - 74);
-      c.fillStyle = '#10264a';
-      c.beginPath();
-      c.ellipse(W / 2, H / 2, 260, 260, 0, 0, 7);
-      c.fill();
-    },
-    (c) => {
-      c.lineWidth = 8;
-      c.strokeRect(8, 8, W - 16, H - 16);
-      c.strokeRect(76, 76, W - 152, H - 152);
-      c.beginPath();
-      c.arc(W / 2, H / 2, 260, 0, 7);
-      c.stroke();
-      border(stamp, c, art, W, H, 42, 54);
-      stamp(c, art.round, W / 2, H / 2, 490, 490);
-      for (const d of [-1, 1]) for (const [x, y] of [[332, 160], [368, 384], [332, 608]] as const) drift(stamp, c, art, W / 2 + d * x, y, 190);
-    },
-    1.4
-  );
-}
-
-/** The long carpet of the gallery: dragons in medallions, one after the other. Tiles along its length. */
-export function runner(art: DragonArt, [ground, weave, edge] = ['#14284c', '#1c3563', '#5c120e']) {
-  const W = 768;
-  const H = 1290;
-  return embroidery(
-    W,
-    H,
-    (c) => {
-      damask(c, W, H, ground!, weave!, 96);
-      c.fillStyle = edge!;
-      c.fillRect(0, 0, 92, H);
-      c.fillRect(W - 92, 0, 92, H);
-      c.beginPath();
-      c.arc(W / 2, H / 2, 214, 0, 7);
-      c.fill();
-    },
-    (c) => {
-      for (const x of [10, 92, 104, W - 104, W - 92, W - 10]) c.fillRect(x - (x === 10 || x === W - 10 ? 4 : 2), 0, x === 10 || x === W - 10 ? 8 : 4, H);
-      c.lineWidth = 7;
-      for (const r of [214, 232]) {
-        c.beginPath();
-        c.arc(W / 2, H / 2, r, 0, 7);
-        c.stroke();
-      }
-      const n = 15;
-      for (let i = 0; i < n; i++) for (const d of [0, 1]) curl(stamp, c, art, d ? W - 51 : 51, ((i + 0.5) * H) / n, 58, d ? Math.PI / 2 : -Math.PI / 2);
-      stamp(c, art.round, W / 2, H / 2, 396, 396);
-      for (const [x, y] of [[W / 2, 190], [W / 2, H - 190], [206, 30], [W - 206, 30], [206, H - 30], [W - 206, H - 30]] as const) drift(stamp, c, art, x, y, 210);
-    },
-    1.3
   );
 }
 

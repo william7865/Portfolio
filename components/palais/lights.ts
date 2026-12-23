@@ -20,11 +20,11 @@ type Lamp = { at: [number, number, number]; color: string; power: number };
  */
 const { gallery, crossing, study, throne } = FROM;
 const GALLERY: Lamp[] = [
-  { at: [-14.2, P + 3.4, -11.8], color: '#ffb066', power: 13 },
-  { at: [-14.2, P + 3.4, -20.6], color: '#ffb066', power: 13 }
+  { at: [-14.2, P + 3.8, -11.8], color: '#6f97ff', power: 7 },
+  { at: [-14.2, P + 3.8, -20.6], color: '#6f97ff', power: 7 }
 ];
 const STUDY: Lamp[] = [
-  { at: [17.2, P + 3.4, -26.6], color: '#ffb469', power: 13 },
+  { at: [17.2, P + 3.8, -26.6], color: '#6f97ff', power: 7 },
   { at: [15.9, P + 2.7, -32.9], color: '#8fb0ff', power: 2.5 }
 ];
 /** What the narrow lamp shows, one after the other: it only moves once it is out. */

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
+import { NIGHT } from '@/lib/palais/night';
 import type { SideRoom } from '@/lib/palais/rooms';
-import { download, type Meta, type Pack, type PackName } from '@/lib/palais/unpack';
+import { download, type Meta, type Pack } from '@/lib/palais/unpack';
 import { breathe } from '../compile';
 import { instances, mat4, solo, std } from '../build';
 import * as fx from '../effects';
 import type { Workshop } from '../materials';
 import { matterProps, sculpt } from '../relief';
-import * as tex from '../textures';
+import { hazy } from './air';
 import { TERRACE as P } from '@/lib/palais/rooms';
 
 /**
@@ -41,15 +42,15 @@ function read(url: string) {
   });
 }
 
-async function open(name: PackName) {
+async function open(name: SideRoom) {
   const { meta, parts } = await read(`${HOME}${name}.bin`);
-  const part = (k: string, lit: boolean) => {
+  const part = (k: string) => {
     const { position, normal, uv, light, index } = parts[k]!;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    if (lit) g.setAttribute('uv1', new THREE.BufferAttribute(light, 2, true));
+    g.setAttribute('uv1', new THREE.BufferAttribute(light, 2, true));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     return g;
   };
@@ -84,18 +85,40 @@ function swatches(plain: Meta['plain']) {
   return { map, orm: make((c) => [255, c[3] * 255, c[4] * 255]) };
 }
 
-/** What can only be drawn while the workshop is open: silks, wall paper, carpet, ceiling. */
-function sideMatters({ art, m }: Workshop) {
-  const silk = (low: [number, number, number], high: [number, number, number], depth: number) =>
-    sculpt(art.clouds, { depth, soft: 2.5, low, high, rough: [0.72, 0.4], metal: 0 });
-  return {
-    silk: silk([22, 62, 60], [34, 82, 76], 0.45),
-    brocade: silk([116, 78, 34], [206, 160, 84], 0.8),
-    plaster: silk([158, 112, 60], [178, 130, 74], 0.25),
-    runner: m.runner,
-    coffer: tex.coffer(art, [1, 1])
-  };
+/** What can only be drawn while the workshop is open: clouds of gold thread on midnight silk, and clouds in gold leaf. */
+function sideMatters({ art }: Workshop) {
+  const clouds = (low: [number, number, number], high: [number, number, number]) => sculpt(art.clouds, { depth: 0.8, soft: 2.5, low, high, rough: [0.72, 0.4], metal: 0 });
+  return { brocade: clouds([13, 22, 52], [128, 96, 54]), gilt: clouds([150, 98, 38], [206, 152, 74]) };
 }
+
+/**
+ * The cloths of the great hall again: the lamps at their feet only find the
+ * lips of their folds, and a braid of silver thread runs along their edges.
+ * Their picture coordinates are metres: to the nearest edge, and to the hem.
+ */
+const CLOTH = {
+  name: 'cloth',
+  head: /* glsl */ `
+    ${fx.NOISE}
+    vec3 woven(vec3 c, vec3 n, vec2 own, vec3 at){
+      float along = abs(n.x) > abs(n.z) ? n.z : n.x, run = at.x + at.z;
+      float lip = smoothstep(-0.6, 0.35, along);
+      float foot = exp(-own.y * 0.8);
+      c *= mix(0.14 + 0.95 * lip * lip, 0.30 + 0.85 * lip, foot);
+      // Golden at the lamps, cream above them; further up silk takes the colour of the night
+      c *= mix(vec3(0.13, 0.17, 0.36), vec3(1.55, 1.12, 0.68), exp(-own.y * 0.95));
+      c *= 0.88 + 0.24 * noise(vec2(run * 9.0, own.y * 0.8));
+      float rim = min(own.x, own.y);
+      if (rim < 0.15) {
+        float t = rim / 0.15, k = (own.x < own.y ? own.y : run) * 23.0;
+        float braid = max(smoothstep(0.17, 0.05, abs(t - 0.5 - 0.3 * sin(k))), smoothstep(0.17, 0.05, abs(t - 0.5 + 0.3 * sin(k))));
+        braid = max(braid, smoothstep(0.12, 0.04, abs(abs(t - 0.5) - 0.44)));
+        c *= mix(0.22, 1.25 + 0.5 * noise(vec2(k * 2.0, t * 9.0)), braid);
+      }
+      return c;
+    }`,
+  body: 'gl_FragColor.rgb = woven(gl_FragColor.rgb, inverseTransformDirection(normal, viewMatrix), vMapUv, vHall);'
+};
 
 export type Furnished = {
   group: THREE.Group;
@@ -108,15 +131,17 @@ export type Furnished = {
 type Room = Omit<Furnished, 'update'> & {
   update: (camera: THREE.Camera) => void;
   own: (name: string, color?: boolean) => Promise<THREE.Texture>;
-  lit: (p: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial;
+  lit: (p: THREE.MeshStandardMaterialParameters, air?: Parameters<typeof hazy>[1] | null) => THREE.MeshStandardMaterial;
   part: (name: string) => THREE.BufferGeometry;
 };
 
 type Looks = Record<string, THREE.MeshStandardMaterialParameters>;
+/** What the great hall lends to the rooms beside it. */
+export type Kin = { trunk: THREE.BufferGeometry; crown: THREE.BufferGeometry } & Record<'cast' | 'worn' | 'carpet' | 'braided', THREE.Material>;
 export type Furnish = ReturnType<typeof createFurnish>;
 
 /** To be called while the workshop is open; what it returns can wait for a quiet moment. */
-export function createFurnish(shop: Workshop) {
+export function createFurnish(shop: Workshop, kin: Kin) {
   const { high, m } = shop;
   const drawn = sideMatters(shop);
   /** props-map, or props-low-map on a phone. */
@@ -124,35 +149,21 @@ export function createFurnish(shop: Workshop) {
   const worn = (x: THREE.MeshStandardMaterial) => ({ map: x.map, normalMap: x.normalMap, roughnessMap: x.roughnessMap, metalnessMap: x.metalnessMap, metalness: 1 });
 
   const share = async () => {
-    const board = (name: string, color = false) =>
-      picture(`/palais/dark_wooden_planks_${name}.jpg`, color).then((t) => {
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        return t;
-      });
-    const [lantern, night, propsC, propsN, propsO, woodC, woodN, woodO, boardC, boardN, boardA] = await Promise.all([
-      open('lantern'),
+    const [night, propsC, propsN, propsO, woodC, woodN, woodO] = await Promise.all([
       own('night-map', true),
       own('props-map', true),
       own('props-n'),
       own('props-orm'),
       own('wood-map', true),
       own('wood-n'),
-      own('wood-orm'),
-      board('diffuse', true),
-      board('nor_gl'),
-      board('arm')
+      own('wood-orm')
     ]);
-    const { map, orm } = swatches(lantern.meta.plain);
-    const props = { map: propsC, normalMap: propsN, roughnessMap: propsO, metalnessMap: propsO, metalness: 1 };
-    const [frame, silk] = (['props', 'glow'] as const).map((k) => lantern.part(k, false));
+    const props = { color: '#5a6480', map: propsC, normalMap: propsN, roughnessMap: propsO, metalnessMap: propsO, metalness: 1 };
     return {
-      night: new THREE.MeshBasicMaterial({ map: night, color: new THREE.Color(1.25, 1.25, 1.35) }),
-      lantern: { frame: frame!, silk: silk!, wood: std({ ...props, roughness: 1 }), light: new THREE.MeshBasicMaterial({ map: propsC, color: new THREE.Color(4.6, 2.0, 0.55) }) },
+      night: new THREE.MeshBasicMaterial({ map: night, color: new THREE.Color(0.40, 0.56, 0.86) }),
       looks: {
         props,
-        wood: { map: woodC, normalMap: woodN, roughnessMap: woodO, roughness: 0.62, color: '#a08078' },
-        planks: { map: boardC, normalMap: boardN, roughnessMap: boardA, roughness: 0.62, color: '#8a6a58' },
-        plain: { map, roughnessMap: orm, metalnessMap: orm, metalness: 1 }
+        wood: { map: woodC, normalMap: woodN, roughnessMap: woodO, roughness: 0.55, color: '#4a5168' }
       } satisfies Looks
     };
   };
@@ -166,31 +177,30 @@ export function createFurnish(shop: Workshop) {
     light.wrapS = light.wrapT = THREE.ClampToEdgeWrapping;
     light.anisotropy = 1;
     const shiny: THREE.MeshStandardMaterial[] = [];
-    const lit = (p: THREE.MeshStandardMaterialParameters) => {
+    const lit: Room['lit'] = (p, air) => {
       const material = std({ roughness: 1, ...p, lightMap: light, lightMapIntensity: Math.PI * (pack.meta.light ?? 1) });
       shiny.push(material);
-      return material;
+      return air === null ? material : hazy(material, air);
     };
+    const { map, orm } = swatches(pack.meta.plain);
+    const plain = { map, roughnessMap: orm, metalnessMap: orm, metalness: 1 };
     const known: Looks = {
       ...shared.looks,
-      silk: matterProps(drawn.silk),
+      plain,
+      cloth: { color: '#d8c4a6', envMapIntensity: 0 },
       brocade: matterProps(drawn.brocade),
-      runner: matterProps(drawn.runner),
-      coffer: matterProps(drawn.coffer),
+      gilt: matterProps(drawn.gilt),
       chased: worn(m.goldChased),
-      painted: { ...worn(m.painted), color: '#a89c94' },
-      plaster: matterProps(drawn.plaster),
-      carpet: { ...worn(m.rug), metalness: m.rug.metalness },
-      brush: shared.looks.plain,
+      brush: plain,
       roller: shared.looks.wood,
       ...looks
     };
     const group = new THREE.Group();
     group.position.y = P;
-    const part = (k: string) => pack.part(k, true);
+    const { part } = pack;
     for (const k of Object.keys(pack.meta.matters)) {
       // The night shines by itself, behind the windows of both rooms
-      const material = k === 'night' || k === 'garden' ? shared.night : known[k] && lit(known[k]);
+      const material = k === 'night' || k === 'garden' ? shared.night : k === 'runner' ? kin.carpet : k === 'braid' ? kin.braided : known[k] && lit(known[k], k === 'cloth' ? CLOTH : undefined);
       if (!material) continue;
       const mesh = solo(part(k), material);
       mesh.name = k;
@@ -198,10 +208,13 @@ export function createFurnish(shop: Workshop) {
       await breathe();
     }
 
-    const { lanterns = [], flames = [], smoke = [] } = pack.meta;
-    const { frame, silk, wood, light: glowing } = shared.lantern;
-    const hung = lanterns.map(([x, y, z, ry, k]) => mat4(x, y, z, (ry * Math.PI) / 180, k));
-    if (hung.length) group.add(instances(frame, wood, hung, { cast: false }), instances(silk, glowing, hung, { cast: false }));
+    const { posts = [], flames = [], smoke = [] } = pack.meta;
+    if (posts.length) {
+      // The columns of the great hall, smaller
+      const top = NIGHT.height - 1.4;
+      const stood = (y: number) => posts.map(([x, z, k], i) => mat4(x, y * k, z, i * 1.7, k));
+      group.add(instances(kin.trunk, kin.cast, stood(0), { cast: false }), instances(kin.crown, kin.worn, stood(top), { cast: false }));
+    }
     const turning: THREE.Object3D[] = [];
     for (const [x, y, z] of flames) {
       const f = fx.flame();

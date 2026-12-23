@@ -9,14 +9,14 @@ UP = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0))).to_4x4()   # site (x, y, z) -> b
 
 # ── Plain matters share one small picture: a square of colour each ──
 #            colour (as seen)  roughness metal
-PLAIN = dict(gold=((222, 164, 72), .30, 1), oldgold=((150, 98, 38), .48, 1), bronze=((74, 66, 44), .46, .9), iron=((26, 24, 24), .6, .4), jade=((96, 142, 112), .22, 0), celadon=((150, 178, 160), .12, 0), white=((226, 222, 210), .14, 0), oxblood=((92, 14, 12), .10, 0),
-             bark=((46, 30, 24), .85, 0), petal=((236, 168, 176), .7, 0), petal2=((244, 214, 214), .7, 0), heart=((206, 160, 60), .7, 0), leaf=((52, 84, 40), .55, 0), paper=((228, 212, 176), .9, 0), wax=((214, 60, 40), .4, 0), ink=((10, 9, 10), .25, 0),
-             red=((130, 18, 14), .7, 0), blue=((28, 44, 82), .8, 0), page=((198, 178, 138), .9, 0), stone=((112, 108, 102), .7, 0), bamboo=((150, 116, 62), .4, 0), hair=((38, 28, 24), .8, 0), cord=((160, 24, 18), .8, 0), black=((14, 10, 9), .18, 0),
-             tian=((196, 138, 48), .24, 0), rose=((158, 72, 66), .26, 0), moss=((86, 110, 84), .24, 0), milk=((206, 196, 172), .24, 0))
+PLAIN = dict(gold=((222, 164, 72), .30, 1), oldgold=((150, 98, 38), .48, 1), bronze=((58, 52, 44), .42, .9), iron=((22, 23, 28), .6, .4), jade=((62, 104, 128), .2, 0), celadon=((20, 42, 100), .10, 0), white=((206, 214, 230), .12, 0), oxblood=((9, 13, 30), .08, 0),
+             bark=((32, 27, 32), .85, 0), petal=((206, 218, 248), .7, 0), petal2=((236, 239, 252), .7, 0), heart=((214, 168, 66), .7, 0), leaf=((30, 52, 60), .55, 0), paper=((222, 206, 168), .9, 0), wax=((224, 208, 172), .4, 0), ink=((8, 9, 14), .25, 0),
+             red=((26, 56, 120), .7, 0), blue=((20, 38, 86), .8, 0), page=((186, 170, 136), .9, 0), stone=((28, 32, 44), .5, 0), bamboo=((138, 104, 54), .4, 0), hair=((30, 26, 28), .8, 0), cord=((190, 140, 60), .6, 0), black=((9, 10, 16), .16, 0),
+             tian=((158, 106, 42), .30, .7), rose=((20, 23, 36), .16, 0), moss=((24, 54, 128), .2, 0), milk=((164, 178, 206), .2, 0))
 CELLS = 8
 def plain(name): i = list(PLAIN).index(name); return ((i % CELLS + .5) / CELLS, 1 - (i // CELLS + .5) / CELLS)
 # Metres covered by one drawing of each repeated matter
-SIZE = dict(wood=1.15, floor=3.2, silk=.62, plaster=1.3, chased=.62, planks=2.1)
+SIZE = dict(wood=1.15, floor=3.2, brocade=.62, gilt=.62, chased=.62)
 # Places in the shared picture of the furniture, in quarters: x, y from the top, w, h
 ATLAS = dict(chinese_console_table=(0, 0, 2, 2), chinese_chandelier=(2, 0, 2, 2), chinese_cabinet=(0, 2, 1, 2), chinese_armchair=(1, 2, 1, 2), chinese_screen_panels=(2, 2, 1, 1), antique_ceramic_vase_01=(3, 2, 1, 1), chinese_stool=(2, 3, 1, 1), chinese_tea_table=(3, 3, 1, 1))
 
@@ -32,12 +32,6 @@ def prop(name, ratio=1.):
         v = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3) @ W[:3, :3].T + W[:3, 3]; lv = np.empty(n, int); me.loops.foreach_get('vertex_index', lv); nn = np.empty(n * 3); me.corner_normals.foreach_get('vector', nn); nn = nn.reshape(-1, 3) @ np.linalg.inv(W[:3, :3]); nn /= np.linalg.norm(nn, axis=1)[:, None] + 1e-12
         t = np.empty(n * 2); me.uv_layers.active.data.foreach_get('uv', t); f = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get('loops', f); out.append(M(v[lv], nn, t.reshape(-1, 2), f))
     [bpy.data.objects.remove(o) for o in new]; m = join(*out); x, y, w, h = ATLAS[name]; m.t = np.clip(m.t, .001, .999); m.t = np.column_stack([(x + m.t[:, 0] * w) / 4, 1 - (y + h - m.t[:, 1] * h) / 4]); return m
-
-def pale(m, name):
-    """Splits a model in two: its pale silk, which light goes through, and the rest"""
-    im = bpy.data.images.load(f'{MODELS}{name}/textures/{name}_diff_2k.jpg'); W, H = im.size; px = np.empty(W * H * 4, np.float32); im.pixels.foreach_get(px); px = px.reshape(H, W, 4)[..., :3]; x, y, w, h = ATLAS[name]
-    c = m.t[m.f].mean(1); u = (c[:, 0] * 4 - x) / w; v = ((c[:, 1] - 1) * 4 + y + h) / h; q = px[np.clip((v * H).astype(int), 0, H - 1), np.clip((u * W).astype(int), 0, W - 1)]; on = (q.min(1) > .40) & (q.max(1) - q.min(1) < .10)
-    return M(m.p, m.n, m.t, m.f[on]), M(m.p, m.n, m.t, m.f[~on])
 
 class Room:
     def __init__(s, name): s.name, s.parts, s.lamps = name, [], []
@@ -65,6 +59,7 @@ class Room:
             if kind == 'SUN': l.angle = size
             elif kind == 'AREA': l.shape = 'RECTANGLE'; l.size, l.size_y = size
             else: l.shadow_soft_size = size
+            if k.pop('hidden', 0): ob.visible_camera = ob.visible_glossy = False
             for a, b in k.items(): setattr(l, a, b)
             if aim: ob.rotation_euler = ((UP @ Vector(aim)) - ob.location).to_track_quat('-Z', 'Y').to_euler()
 
@@ -120,10 +115,9 @@ def matters(strength, pictures={}):
         def tex(im, to, interp='Linear', out='Color'): n = nt.nodes.new('ShaderNodeTexImage'); n.image = im; n.interpolation = interp; nt.links.new(uv.outputs[0], n.inputs[0]); [nt.links.new(n.outputs[out], t) for t in to]; return n
         def tint(im, colour):
             n = tex(im, []); x = nt.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; nt.links.new(n.outputs[0], x.inputs[6]); x.inputs[7].default_value = (*colour, 1); nt.links.new(x.outputs[2], b.inputs['Base Color'])
-        flat = dict(silk=((30, 92, 96), .6, 0), plaster=((196, 176, 140), .9, 0), chased=((196, 138, 54), .4, 1), painted=((58, 54, 44), .5, .3), coffer=((70, 66, 44), .5, .4), runner=((24, 30, 66), .9, 0), carpet=((88, 22, 18), .9, 0), brocade=((150, 104, 52), .6, 0), seals=((130, 26, 18), .6, 0), tags=((30, 20, 14), .4, 0), couplet=((206, 184, 140), .9, 0), scroll=((214, 194, 150), .9, 0), mask=((8, 6, 6), 1, 0))
-        if k == 'wood': tint(img(WORK + 'wood/dark_wood_Diffuse.jpg'), strength.get('wood', (.62, .5, .5))); b.inputs['Roughness'].default_value = .36
+        flat = dict(cloth=((212, 190, 158), 1, 0), chased=((196, 138, 54), .4, 1), runner=((24, 52, 110), .9, 0), brocade=((26, 40, 84), .6, 0), gilt=((176, 122, 50), .6, 0), seals=((206, 150, 66), .6, 0), tags=((14, 16, 26), .4, 0), couplet=((16, 20, 36), .5, 0), scroll=((214, 194, 150), .9, 0), mask=((8, 6, 6), 1, 0))
+        if k == 'wood': tint(img(WORK + 'wood/dark_wood_Diffuse.jpg'), strength.get('wood', (.62, .5, .5))); b.inputs['Roughness'].default_value = .30
         elif k == 'floor': tint(img(SITE + 'large_floor_tiles_02_diffuse.jpg'), strength.get('floor', (.34, .33, .34))); b.inputs['Roughness'].default_value = .24
-        elif k == 'planks': tint(img(SITE + 'dark_wooden_planks_diffuse.jpg'), strength.get('planks', (.6, .42, .32))); b.inputs['Roughness'].default_value = .35
         elif k == 'plain':
             im = bpy.data.images.new('plain', CELLS, CELLS); im2 = bpy.data.images.new('plain2', CELLS, CELLS); im2.colorspace_settings.name = 'Non-Color'; a = np.ones((CELLS, CELLS, 4), np.float32); c = a.copy()
             for i, (rgb, r, me) in enumerate(PLAIN.values()): y, x = CELLS - 1 - i // CELLS, i % CELLS; a[y, x, :3] = np.array(rgb) / 255; c[y, x, :3] = (1, r, me)
@@ -131,11 +125,10 @@ def matters(strength, pictures={}):
         elif k == 'props': tex(img(WORK + 'out/props-map.png'), [b.inputs['Base Color']]); n = tex(img(WORK + 'out/props-orm.png', True), []); sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(n.outputs[0], sp.inputs[0]); nt.links.new(sp.outputs[1], b.inputs['Roughness']); nt.links.new(sp.outputs[2], b.inputs['Metallic'])
         elif len(strength.get(k, ())) == 2:
             nt.nodes.remove(b); e = nt.nodes.new('ShaderNodeEmission'); nt.links.new(e.outputs[0], nt.nodes['Material Output'].inputs[0]); c, e.inputs[1].default_value = strength[k]
-            if k in pictures or k == 'glow':
-                n = tex(img(pictures.get(k, WORK + 'out/props-map.png')), []); x = nt.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; nt.links.new(n.outputs[0], x.inputs[6]); x.inputs[7].default_value = (*c, 1); nt.links.new(x.outputs[2], e.inputs[0])
+            if k in pictures:
+                n = tex(img(pictures[k]), []); x = nt.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; nt.links.new(n.outputs[0], x.inputs[6]); x.inputs[7].default_value = (*c, 1); nt.links.new(x.outputs[2], e.inputs[0])
             else: e.inputs[0].default_value = (*c, 1)
             lp = nt.nodes.new('ShaderNodeLightPath')
-            if k == 'glow': f = nt.nodes.new('ShaderNodeMapRange'); nt.links.new(lp.outputs['Is Camera Ray'], f.inputs[0]); f.inputs[3].default_value = e.inputs[1].default_value; f.inputs[4].default_value = 4; nt.links.new(f.outputs[0], e.inputs[1])
             if k in ('night', 'garden'): t = nt.nodes.new('ShaderNodeBsdfTransparent'); x = nt.nodes.new('ShaderNodeMixShader'); nt.links.new(lp.outputs['Is Shadow Ray'], x.inputs[0]); nt.links.new(e.outputs[0], x.inputs[1]); nt.links.new(t.outputs[0], x.inputs[2]); nt.links.new(x.outputs[0], nt.nodes['Material Output'].inputs[0])
         elif k in pictures: tex(img(pictures[k]), [b.inputs['Base Color']]); b.inputs['Roughness'].default_value = .8
         else: c, r, me = flat.get(k, ((190, 170, 130), .8, 0)); b.inputs['Base Color'].default_value = (*lin(c), 1); b.inputs['Roughness'].default_value = r; b.inputs['Metallic'].default_value = me
