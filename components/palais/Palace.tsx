@@ -8,8 +8,9 @@ import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
 import { stopCoasting } from '@/components/system/SmoothScroll';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
-import { voiceAt, type Line } from '@/lib/palais/night';
-import { anchorAt, BLOCKS, depth, END, opening, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
+import { FILM_FROM, FILM_LEADS, LINES, type Line } from '@/lib/palais/film';
+import { viewAt } from '@/lib/palais/path';
+import { anchorAt, BLOCKS, END, FROM, opening, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
 import { createAmbience, type Ambience } from './ambience';
 import { Block } from './Block';
 import { Guard } from './Guard';
@@ -24,7 +25,7 @@ type Step = { period: string; org: string; place: string; role: string; points: 
 
 const ANCHORS = STATIONS.flatMap((s) => (s.anchor ? [s.anchor] : []));
 /** What the emperor says, as he says it; what it means is in the messages. */
-const VOICE: [Line, string][] = [['who', '来者何人'], ['speak', '准你进言']];
+const VOICE = Object.entries(LINES) as [Line, string][];
 const PROJECT_BLOCKS = ['project1', 'project2', 'project3'] as const;
 
 const ramp = (a: number, b: number, x: number) => {
@@ -72,18 +73,17 @@ export function Palace() {
   const thanks = useRef<HTMLParagraphElement | null>(null);
   const ambience = useRef<Ambience | null>(null);
   const last = useRef({ open: 0, t: 0 });
-  /** The emperor's entrance plays like a film; `skip` tells the 3D not to wait for its end. */
+  /** In the great hall a scene plays, like a film; `skip` tells the 3D not to wait for its end. */
   const [film, setFilm] = useState(false);
   const filming = useRef(false);
   const skip = useRef(false);
   const walk = useRef(0);
 
   // ── The words follow the walk ─────────────────────────────────────────────
-  const paint = useCallback(({ u, sheet, bars, film: e, steps }: Moment) => {
+  const paint = useCallback(({ u, sheet, bars, said }: Moment) => {
     const el = root.current;
     if (!el) return;
     el.style.setProperty('--bars', bars.toFixed(3));
-    const said = steps && e >= 0 ? voiceAt(e, steps) : null;
     for (const v of el.querySelectorAll<HTMLElement>('[data-voice]')) v.style.opacity = said?.line === v.dataset.voice ? said!.force.toFixed(3) : '0';
     for (const b of el.querySelectorAll<HTMLElement>('[data-block]')) {
       const id = b.dataset.block as BlockId;
@@ -116,9 +116,7 @@ export function Palace() {
       target.current = visitAt(window.scrollY, tops, unit);
       past = Math.max(0, window.scrollY - scrollFor(END, tops, unit));
       // Before the 3D, or without it, the words follow the page itself
-      if (!live.current) paint({ u: target.current, sheet: 1, bars: 0, film: -1, steps: null });
-      // The film plays over the end of the visit, not over the foot of the page
-      if (filming.current && past > 1) window.scrollTo({ top: scrollFor(END, tops, unit), behavior: 'instant' });
+      if (!live.current) paint({ u: target.current, sheet: 1, bars: 0, film: -1, said: null });
     }
     function size() {
       const before = layout.current;
@@ -184,8 +182,6 @@ export function Palace() {
     const id = b?.dataset.block as BlockId | undefined;
     if (!b || !id) return;
     if (id === 'contact' && (e.target as HTMLElement).matches('input, textarea')) writing.current = true;
-    // Reaching for the letter during the film: it is wanted now
-    if (id === 'contact' && filming.current) skip.current = true;
     if (!back && shown(id, target.current) < 0.5) goTo(BLOCKS[id][0] + 0.01);
   };
   const onBlur = (e: FocusEvent) => {
@@ -214,7 +210,7 @@ export function Palace() {
     setMode('none');
     filming.current = false;
     setFilm(false);
-    paint({ u: target.current, sheet: 1, bars: 0, film: -1, steps: null });
+    paint({ u: target.current, sheet: 1, bars: 0, film: -1, said: null });
   }, [paint]);
   const onDark = useCallback((dark: boolean) => {
     root.current?.toggleAttribute('data-dark', dark);
@@ -224,17 +220,11 @@ export function Palace() {
       if (!live.current) return;
       paint(now);
       const at = performance.now();
-      const p = depth(now.u);
       const open = opening(now.u);
       const speed = (Math.abs(open - last.current.open) / Math.max(1, at - last.current.t)) * 1000;
       last.current = { open, t: at };
-      ambience.current?.set(ramp(0.4, 0.56, p), speed);
-      ambience.current?.film(now.film, now.steps);
-      // The bars have opened on the letter: there is nothing left to skip, and the menu is back
-      if (filming.current && now.film > 2 && now.bars < 0.01) {
-        filming.current = false;
-        setFilm(false);
-      }
+      ambience.current?.set(ramp(-1, 6, -viewAt(now.u).z), speed, 1 - ramp(BLOCKS.hall[1], FROM.gallery + 0.5, now.u) + ramp(FROM.throne + 0.2, BLOCKS.contact[0], now.u));
+      ambience.current?.film(now.film);
     },
     [paint]
   );
@@ -254,7 +244,8 @@ export function Palace() {
     return () => document.removeEventListener('visibilitychange', hush);
   }, []);
   const enter = () => {
-    goTo(BLOCKS.hall[0] + 0.05, true);
+    // A few steps inside, the scene of the hall takes over
+    goTo(FILM_FROM + 0.05, true);
     if (enabled) {
       void play('gong', 0.35);
       ambience.current ??= createAmbience();
@@ -265,17 +256,14 @@ export function Palace() {
   useEffect(() => {
     playRef.current = play;
   }, [play]);
-  const onSeated = useCallback(() => {
-    if (ambience.current) void playRef.current('gong', 0.28);
-  }, []);
 
   // ── The film ──────────────────────────────────────────────────────────────
   const onFilm = useCallback(
     (playing: boolean) => {
       filming.current = playing;
       setFilm(playing);
-      // The page goes where the film leads: before the throne, at the letter
-      if (playing) goTo(BLOCKS.contact[0] + 0.05);
+      // The page goes where the film leads: to the words of the hall
+      if (playing) goTo(FILM_LEADS);
     },
     [goTo]
   );
@@ -286,7 +274,7 @@ export function Palace() {
   }, []);
   useEffect(() => {
     if (!film) return;
-    // Walking on makes no sense here, walking back leaves the film
+    // The wheel turns on by itself for a while: only walking back leaves the film
     const wheel = (e: WheelEvent) => {
       if (e.deltaY <= 0 || e.ctrlKey) return;
       e.preventDefault();
@@ -343,7 +331,6 @@ export function Palace() {
                 onReady={onReady}
                 onFrame={onFrame}
                 onDark={onDark}
-                onSeated={onSeated}
                 onFilm={onFilm}
                 skipped={skipped}
                 onFail={onFail}

@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { TERRACE as P, type SideRoom } from '@/lib/palais/rooms';
-import { FILM_FROM } from '@/lib/palais/film';
-import { DAY, NIGHT_FROM, REST, type Night } from '@/lib/palais/night';
-import { BLOCKS, depth, EMPEROR_FROM, FROM, opening } from '@/lib/palais/stations';
-import { loadActor } from './actor';
+import { AFTER, type Night } from '@/lib/palais/night';
+import { viewAt } from '@/lib/palais/path';
+import { BLOCKS, FROM, opening } from '@/lib/palais/stations';
 import { breathe, compile, nextFrame } from './compile';
+import { loadBowed } from './bowed';
 import { createCourt, loadCourt } from './court';
 import { dragonArt, loadDragon } from './dragon';
+import { createEmperor, loadGiant } from './emperor';
 import * as fx from './effects';
 import { GlossyFloor } from './GlossyFloor';
-import { blowOut } from './lanterns';
-import { veil } from './lens';
+import { torn, veil } from './lens';
 import { createLights } from './lights';
 import { createMaterials, type Workshop } from './materials';
 import { openWorkshop } from './relief';
@@ -18,9 +18,7 @@ import { createFurnish, type Furnished } from './rooms/furnish';
 import { buildGallery } from './rooms/gallery';
 import { buildGate } from './rooms/gate';
 import { buildHall } from './rooms/hall';
-import { buildNight, type NightHall } from './rooms/night';
 import { buildStudy } from './rooms/study';
-import { loadSculpted } from './sculpted';
 import * as tex from './textures';
 
 /**
@@ -29,9 +27,6 @@ import * as tex from './textures';
  */
 
 export type Tier = 'high' | 'low';
-
-/** As on a set: how much light is let in, shot after shot. */
-const EXPOSURE = [1.12, 0.96, 1.2, 0.94, 0.84, 1, 1, 1.05, 1.1, 1];
 
 function load(url: string, { color = false, repeat = [1, 1] as [number, number] } = {}) {
   return new Promise<THREE.Texture>((ok, no) =>
@@ -78,22 +73,18 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   const high = tier === 'high';
   const base = '/palais/';
 
-  const [stoneC, stoneN, stoneA, woodC, woodN, woodA, lacN, plaqueMap, drawDisc, workshop, kit, art, actor, seat, courtiers] = await Promise.all([
+  const [stoneC, stoneN, stoneA, lacN, plaqueMap, workshop, kit, art, giant, courtiers, bowed] = await Promise.all([
     load(`${base}large_floor_tiles_02_diffuse.jpg`, { color: true, repeat: [22, 14] }),
     load(`${base}large_floor_tiles_02_nor_gl.jpg`, { repeat: [22, 14] }),
     load(`${base}large_floor_tiles_02_arm.jpg`, { repeat: [22, 14] }),
-    load(`${base}dark_wooden_planks_diffuse.jpg`, { color: true, repeat: [5, 11] }),
-    load(`${base}dark_wooden_planks_nor_gl.jpg`, { repeat: [5, 11] }),
-    load(`${base}dark_wooden_planks_arm.jpg`, { repeat: [5, 11] }),
     load(`${base}lacquered_cherry_wood_nor_gl.jpg`, { repeat: [1, 2] }),
     tex.plaque(),
-    tex.throneDisc(),
     openWorkshop(renderer),
     loadDragon(base, high),
     dragonArt(base),
-    loadActor(base),
-    loadSculpted(base, 'throne', !high),
-    loadCourt(base, high)
+    loadGiant(base),
+    loadCourt(base, high),
+    loadBowed(base)
   ]);
 
   const nightEnv = environment(renderer);
@@ -110,25 +101,25 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     art,
     kit,
     glow: tex.glowSprite(),
-    m: createMaterials({ high, art, kit, lacN, stone: [stoneC, stoneN, stoneA], wood: [woodC, woodN, woodA] }),
+    m: createMaterials({ high, art, kit, lacN, stone: [stoneC, stoneN, stoneA] }),
     pause
   };
   const gate = await buildGate(shop, plaqueMap);
   await pause();
-  const hall = await buildHall(shop, actor, seat, drawDisc);
+  const hall = await buildHall(shop, bowed);
   await pause();
+  const emperor = createEmperor(giant, high);
   const court = createCourt(courtiers, high, P, shop.glow);
+  hall.group.add(emperor.root);
   await pause();
   const furnish = createFurnish(shop);
   workshop.close();
   scene.add(court.group, gate.group, gate.doors, hall.group);
-  const lights = createLights(scene, high, hall.throne.top);
+  const lights = createLights(scene, high);
 
   // ── Frame update ─────────────────────────────────────────────────────────
-  const ease = THREE.MathUtils.smoothstep;
   const within = (u: number, a: number, b: number) => u > a && u < b;
   let lastOpen = -1;
-  let here = false;
 
   // Rehearsal: before the veil lifts, everything is drawn once, a few pieces per
   // frame, so that nothing has to be prepared while walking.
@@ -179,13 +170,13 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   };
 
   /** What things reflect is the place itself, photographed once from its middle. */
-  const portrait = (of: THREE.Object3D, u: number, t: number, at: [number, number, number], night: Night = DAY) => {
+  const portrait = (of: THREE.Object3D, u: number, t: number, at: [number, number, number]) => {
     const pm = new THREE.PMREMGenerator(renderer);
     GlossyFloor.rendering = true;
-    const others = [gate.group, gate.doors, hall.group, ...Object.values(rooms).map((r) => r.group), ...(dusk ? [dusk.group] : [])].filter((o) => o !== of);
+    const others = [gate.group, gate.doors, hall.group, court.group, ...Object.values(rooms).map((r) => r.group)].filter((o) => o !== of);
     const were = others.map((o) => o.visible);
     others.forEach((o) => (o.visible = false));
-    lights(t, u, undefined, undefined, undefined, -1, night);
+    lights(t, u, viewAt(u).z, AFTER);
     scene.environmentIntensity = 0.3;
     const { texture } = pm.fromScene(scene, 0, 0.1, 80, { position: new THREE.Vector3(...at) });
     GlossyFloor.rendering = false;
@@ -194,7 +185,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     return texture;
   };
   const photograph = (t: number) => {
-    hallEnv = portrait(hall.group, BLOCKS.contact[0] - 0.25, t, [0, P + 3.2, -35]);
+    hallEnv = portrait(hall.group, BLOCKS.hall[0], t, [0, P + 4, -26]);
   };
 
   // ── The side rooms, brought in once the palace is open ───────────────────
@@ -239,33 +230,12 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     }
     busy = false;
   };
-  // ── The hall under the sky, where the film ends ──────────────────────────
-  let dusk: NightHall | null = null;
-  let duskEnv: THREE.Texture | null = null;
-  const fall = async () => {
-    const made = await buildNight(shop, new THREE.Vector3(0, hall.throne.top, -44));
-    await install(made.group);
-    if (gone) return;
-    dusk = made;
-    made.group.visible = true;
-    made.update(REST, 0);
-    duskEnv = portrait(made.group, BLOCKS.contact[0], 0, [0, P + 5.5, -41], REST);
-    made.group.visible = false;
-    busy = false;
-  };
-  let falling: Promise<void> | undefined;
-  const fetchNight = () => (falling ??= fall());
-
   /** The room one is in, or about to be in, at `u`. */
   const roomAt = (u: number): SideRoom | null =>
     within(u, FROM.hall + 0.95, FROM.crossing + 0.6) ? 'gallery' : within(u, FROM.crossing + 0.6, FROM.throne + 0.5) ? 'study' : null;
   const fetchRoom = (name: SideRoom) => (coming[name] ??= bring(name));
   /** Whether everything one would see at `u` is there. If not, it is sent for at once. */
   const ready = (u: number) => {
-    if (u > NIGHT_FROM && !dusk) {
-      fetchNight().catch(() => undefined);
-      return false;
-    }
     const name = roomAt(u);
     if (!name || rooms[name]) return true;
     fetchRoom(name).catch(() => undefined); // `complete` meets the same failure, and tells
@@ -275,75 +245,56 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   const complete = async (u: number, only = false) => {
     const first = roomAt(u);
     if (first) await fetchRoom(first);
-    if (u > NIGHT_FROM) await fetchNight();
     if (only) return;
     await fetchRoom('gallery');
     await fetchRoom('study');
-    await fetchNight();
   };
 
-  const update = (
-    t: number,
-    u: number,
-    camera: THREE.PerspectiveCamera,
-    gaze: { x: number; y: number },
-    /** The emperor does not walk in: he is already seated. */
-    waiting: boolean,
-    /** The shot of the film being played, or -1. */
-    shot = -1,
-    /** What the night has become. */
-    night: Night = DAY
-  ) => {
-    const p = depth(u);
+  /**
+   * @param now.night what happens in the great hall
+   * @param now.here  0..1: the visitor's double is still there
+   * @param now.close 0..1: one stands at the emperor's feet
+   */
+  const update = (t: number, u: number, camera: THREE.PerspectiveCamera, gaze: { x: number; y: number }, now: { night: Night; here: number; close: number }) => {
     fx.time.value = t;
+    const { night } = now;
+    const eye = camera.position;
+    const { z } = viewAt(u);
     const open = opening(u);
     if (open !== lastOpen) {
       renderer.shadowMap.needsUpdate = true;
       lastOpen = open;
     }
+    const outside = z > -0.6;
     if (!warm) {
-      // Once through the gate, one no longer sees it: nor its roofs, which would show under the high ceiling
-      gate.group.visible = camera.position.z > -0.6;
+      // Once through the gate, one no longer sees it
+      gate.group.visible = eye.z > -0.6;
+      gate.doors.visible = eye.z > -3;
+      // The hall has no roof: it is only there for whoever can see into it
+      const seen = open > 0;
+      gate.beyond.visible = !seen;
       // From deep inside a side room, its doors are out of sight, and the hall with them
       const inGallery = within(u, FROM.gallery + 0.98, FROM.gallery + 4.9);
-      hall.group.visible = p > 0.14 && !inGallery && !within(u, FROM.study + 0.75, FROM.study + 1.66);
-      if (rooms.gallery) rooms.gallery.group.visible = within(u, FROM.hall - 0.6, FROM.crossing + 0.9);
-      if (rooms.study) rooms.study.group.visible = within(u, FROM.hall - 0.6, FROM.throne + 0.9) && !inGallery;
-      gate.doors.visible = !night.on;
-      if (night.on) for (const g of [gate.group, hall.group, ...Object.values(rooms).map((r) => r.group)]) g.visible = false;
-      if (dusk) dusk.group.visible = night.on;
+      hall.group.visible = seen && !inGallery && !within(u, FROM.study + 0.75, FROM.study + 1.66);
+      if (rooms.gallery) rooms.gallery.group.visible = within(u, FROM.hall + 0.5, FROM.crossing + 0.9);
+      if (rooms.study) rooms.study.group.visible = within(u, FROM.hall + 0.5, FROM.throne + 0.9) && !inGallery;
     }
-    hall.throne.seatIn(night.on && dusk ? dusk.seat : null);
-    blowOut(night.out);
-    gate.court.live = warm || camera.position.z > 6;
-    hall.floor.live = warm || p > 0.2;
+    hall.narrow(outside && !warm);
+    gate.court.live = warm || eye.z > 6;
+    hall.floor.live = warm || (hall.group.visible && eye.z < 14);
     for (const r of Object.values(rooms)) if (r.group.visible) r.update(camera, u);
-    // Already seated, he is seen from the door of the study; otherwise he waits for the visitor to be in the hall
-    const from = waiting ? EMPEROR_FROM : FILM_FROM;
-    if (u > from + 0.03) here = true;
-    if (u < from - 0.02) here = false;
-    const cues = hall.throne.update(t, here, gaze, waiting, warm, ease(night.out, -48, -44));
-    court.update(t, hall.throne.emperor.seconds, actor.meta, waiting, still, camera.position, { hall: hall.group.visible, avenue: gate.group.visible }, night);
-    if (night.on) dusk?.update(night, t);
-    // From behind the throne, its pearl would hide the hall: a set is made to be moved
-    hall.throne.pearl.visible = shot !== 2;
-    hall.throne.bare(shot === 8);
-    if (lights(t, u, cues, hall.throne.at, night.on && dusk ? dusk.dragon : hall.throne.dragon, shot, night)) renderer.shadowMap.needsUpdate = true;
-    const hush = cues.hush * ease(u, FROM.throne + 0.05, FROM.throne + 0.5);
-    renderer.toneMappingExposure = (night.on ? 1 : 1 - 0.22 * hush) * (EXPOSURE[shot] ?? 1) * (1 - night.black);
-    veil.value = night.on ? 0.12 : 1 - night.black;
-    if (night.on) {
-      scene.environment = duskEnv ?? hallEnv;
-      scene.environmentIntensity = 0.5 * night.glow;
-      return;
-    }
-    // Swap reflections while they are turned down
-    const indoors = p > 0.4 && hallEnv;
-    scene.environment = indoors ? hallEnv : nightEnv;
-    // Nor do they reflect lanterns that are out
-    const burning = 0.12 + 0.88 * ease(night.out, -44, 2);
-    scene.environmentIntensity = (indoors ? 0.72 - 0.46 * hush : 0.32) * Math.min(1, Math.abs(p - 0.4) / 0.02) * burning;
-    gate.update(t, open, 1 - ease(p, 0.26, 0.4), camera);
+    hall.update(night, t, eye, now.here, warm);
+    emperor.update(t, now.close, gaze);
+    court.group.visible = warm || gate.group.visible;
+    if (court.group.visible) court.update(t, still, eye);
+    if (lights(t, u, z, night)) renderer.shadowMap.needsUpdate = true;
+    // Swap reflections while they are turned down, on the doorstep
+    const inside = z < -1.6 && hallEnv;
+    scene.environment = inside ? hallEnv : nightEnv;
+    scene.environmentIntensity = (inside ? 0.6 : 0.32) * Math.min(1, Math.abs(z + 1.6) / 0.6);
+    torn.value = night.split;
+    veil.value = 1 - 0.88 * THREE.MathUtils.smoothstep(-z, -1.6, 3.2);
+    gate.update(t, open, 1 - THREE.MathUtils.smoothstep(-z, -3.4, -0.4), camera);
   };
 
   const dispose = () => {
@@ -356,8 +307,6 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     });
     nightEnv.dispose();
     hallEnv?.dispose();
-    duskEnv?.dispose();
-    dusk?.floor.dispose();
     gate.court.dispose();
     hall.floor.dispose();
     scene.clear();
@@ -370,16 +319,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     ready,
     complete,
     /** Furnishing a room: a slow frame then says nothing about the device. */
-    busy: () => busy,
-    emperor: hall.throne.emperor,
-    emperorAt: hall.throne.at,
-    /** How long he walks, stands, and takes to sit down. */
-    steps: actor.meta,
-    /** He is gone: he comes back, or is found seated, at the next picture. */
-    dismiss() {
-      here = false;
-      hall.throne.emperor.leave();
-    }
+    busy: () => busy
   };
 }
 

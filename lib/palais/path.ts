@@ -1,3 +1,4 @@
+import { AUDIENCE, OPENS, RESTS, type Frame } from './film';
 import { BLOCK_IDS, BLOCKS, END, FROM } from './stations';
 
 /** The walk: `u` (see stations.ts) → where the visitor stands and looks. */
@@ -23,7 +24,7 @@ const LENS = 43;
 type Key = [u: number, view: View];
 
 const deg = Math.PI / 180;
-/** Looking at a point, as composed in the trial. */
+/** Looking at a point. */
 const toward = (u: number, pos: [number, number, number], look: [number, number, number], aside = 0, fov = LENS): Key => {
   const [dx, dy, dz] = [look[0] - pos[0], look[1] - pos[1], look[2] - pos[2]];
   return [
@@ -31,6 +32,8 @@ const toward = (u: number, pos: [number, number, number], look: [number, number,
     { x: pos[0], y: pos[1], z: pos[2], yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), aside, back: 0, fov }
   ];
 };
+/** What the film shows, at the moment it starts or stops. */
+const framed = (u: number, { pos, look, fov }: Frame, aside = 0) => toward(u, pos, look, aside, fov);
 /** Walking, looking `yaw` degrees to the left and `pitch` degrees up. */
 const step = (u: number, x: number, z: number, yaw: number, { y = 3.45, pitch = 1, aside = 0, back = 0, fov = LENS } = {}): Key => [
   u,
@@ -48,42 +51,43 @@ const KEYS: Key[] = [
   toward(1.94, [0, 1.95, 10.2], [0, 7.2, -8]),
   toward(2.34, [0, 3.05, 5.4], [0, 5.9, -14]),
   toward(hall - 0.28, [0, 3.1, 0.2], [0, 6.2, -14], 0, 50),
-  // The great hall: the eyes come down from its ceiling to the throne, a pause on the threshold
-  toward(hall - 0.08, [0, 3.1, -2.1], [0, 9.4, -20], 0, 58),
-  toward(hall + 0.12, [0, 3.0, -3.3], [0, 7.2, -34], 1, 58),
-  toward(hall + 0.9, [0, 3.1, -4.0], [0, 7.0, -34], 1, 56),
-  // Into the gallery, by the first door on the left
-  step(gallery, -1.6, -6.8, 42, { fov: 50 }),
-  step(gallery + 0.32, -6.2, -8, 90),
-  step(gallery + 0.65, -11.2, -8.1, 90, { aside: 0.5 }),
-  step(gallery + 0.95, -13.0, -8.3, 90, { aside: 1 }),
-  step(gallery + 1.75, -13.4, -8.35, 90, { aside: 1 }),
-  step(gallery + 2.12, -13.5, -12.4, 58, { aside: 0.5 }),
-  step(gallery + 2.55, -13.0, -17.35, 90, { aside: 1 }),
-  step(gallery + 3.35, -13.4, -17.45, 90, { aside: 1 }),
-  step(gallery + 3.75, -14.6, -17.7, 42, { aside: 0.5 }),
+  // The great hall: in the middle of it, one follows someone who has come before the giant
+  step(hall + 0.15, 0.2, -8.4, 0, { y: 3.2, pitch: 5, fov: 47.5 }),
+  framed(hall + 0.6, OPENS),
+  framed(hall + 0.9, RESTS, 1),
+  framed(hall + 1.7, RESTS, 1),
+  // Into the gallery, between the cloths on the left
+  step(gallery, -1.0, -21.9, 40),
+  step(gallery + 0.34, -5.9, -22.8, 84),
+  step(gallery + 0.65, -11.8, -23, 90),
+  step(gallery + 0.95, -13.0, -17.35, 90, { aside: 1 }),
+  step(gallery + 1.75, -13.4, -17.45, 90, { aside: 1 }),
+  step(gallery + 2.12, -13.5, -13.1, 118, { aside: 0.5 }),
+  step(gallery + 2.55, -13.0, -8.3, 90, { aside: 1 }),
+  step(gallery + 3.35, -13.4, -8.35, 90, { aside: 1 }),
+  step(gallery + 3.75, -14.6, -12.6, 42, { aside: 0.5 }),
   step(gallery + 4.15, -15.9, -17.9, 0, { aside: 1 }),
   step(gallery + 4.95, -15.9, -18.4, 0, { aside: 1 }),
-  // Out by the second door, across the nave: the throne passes by on the left
-  step(gallery + 5.3, -15.0, -22.2, -48),
-  step(crossing + 0.12, -12.3, -23, -84),
-  step(crossing + 0.4, -8.6, -23, -78),
-  step(crossing + 0.9, -1.2, -23, -50, { pitch: 3 }),
-  step(crossing + 1.4, 6.2, -23, -72),
+  // Out by the same way, across the hall: the giant passes by on the left
+  step(gallery + 5.25, -15.0, -22.0, -48),
+  step(crossing + 0.1, -12.3, -23, -84),
+  step(crossing + 0.32, -8.6, -23, -76),
+  step(crossing + 0.7, -1.2, -23, -46, { pitch: 5 }),
+  step(crossing + 1.1, 6.2, -23, -72),
   step(study + 0.35, 12.0, -23, -90),
   // The study: the seals, then the writing table
   step(study + 0.75, 14.6, -23.15, -90, { aside: 1, back: 0.6 }),
   step(study + 1.65, 15.0, -23.2, -90, { aside: 1, back: 1 }),
   step(study + 2.25, 15.7, -26.2, 0, { y: 3.75, pitch: -12, aside: 1, back: 1.2 }),
   step(study + 3.25, 15.6, -26.55, 0, { y: 3.8, pitch: -14, aside: 1, back: 1.2 }),
-  // Out again, and straight to the throne
+  // Out again, and to the foot of the stairs
   step(throne - 0.45, 13.4, -29.0, 26, { pitch: -1 }),
   step(throne - 0.12, 12.7, -32.1, 66),
-  step(throne + 0.2, 10.4, -33, 84),
-  step(throne + 0.6, 5.2, -33, 66),
-  step(throne + 0.95, 1.4, -33.8, 20),
-  toward(throne + 1.3, [0, 3.6, -34.9], [0, 5.05, -44], 1),
-  toward(END, [0, 3.6, -34.95], [0, 5.05, -44], 1)
+  step(throne + 0.15, 10.4, -33, 84),
+  step(throne + 0.45, 5.2, -33, 62, { pitch: 4 }),
+  step(throne + 0.72, 1.6, -33.5, 18, { y: 3.2, pitch: 10 }),
+  framed(throne + 1, AUDIENCE, 1),
+  framed(END, AUDIENCE, 1)
 ];
 
 /** Monotone cubic (Fritsch–Carlson): it never swings past a key, so never through a wall. */

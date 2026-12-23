@@ -8,6 +8,8 @@ type Options = {
   ripple: number;
   /** Extra blur: added to the floor's own roughness. */
   blur: number;
+  /** Lamps leave no glare on it: it only mirrors what one sees. */
+  dull?: boolean;
   /** Refresh the reflection every n frames. */
   every?: number;
 };
@@ -40,6 +42,8 @@ export class GlossyFloor extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshStan
     this.strengthUniform = { value: o.strength };
     this.every = o.every ?? 1;
 
+    // What follows depends on these: two floors never share a program by mistake
+    material.customProgramCacheKey = () => `glossy ${o.ripple} ${o.blur} ${o.dull ?? false}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uReflection = { value: this.target.texture };
       shader.uniforms.uReflectionMatrix = this.matrixUniform;
@@ -72,6 +76,7 @@ export class GlossyFloor extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshStan
             }
             float facing = saturate(dot(normalize(vNormal), normalize(vViewPosition)));
             float fresnel = 0.06 + 0.94 * pow(1.0 - facing, 4.0);
+            ${o.dull ? 'outgoingLight -= reflectedLight.directSpecular;' : ''}
             outgoingLight += min(refl, vec3(2.4)) * fresnel * uStrength * (1.0 - roughnessFactor * 0.75);
           }
           #include <opaque_fragment>`

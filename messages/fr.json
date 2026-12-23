@@ -172,7 +172,12 @@
     "back": "Revenir à la porte",
     "skip": "Passer la scène",
     "voice": {
-      "who": "Qui ose se présenter devant moi ?",
+      "edicts": "J’ai envoyé trois édits.",
+      "absent": "Et celui que j’appelle n’est pas venu.",
+      "laughs": "Ha, ha, ha.",
+      "silent": "Lin ne répond pas à mon appel.",
+      "wants": "Que veut-il…",
+      "revolt": "…se révolter ?",
       "speak": "Parle. Je t’écoute."
     }
   }

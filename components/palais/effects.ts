@@ -11,6 +11,15 @@ float noise(vec2 p){
 float fbm(vec2 p){ float a = 0.5, s = 0.0; for(int i=0;i<5;i++){ s += a*noise(p); p = p*2.03 + 17.1; a *= 0.5; } return s; }
 `;
 
+/** Light added to what is behind it. How opaque it is stays out of the sum: the lens would take that for more light. */
+export const ADDED = {
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor
+} as const;
+
 export const time = { value: 0 };
 
 export const MOON = new THREE.Vector3(-0.5, 0.53, -1).normalize();
@@ -117,7 +126,7 @@ export function flame() {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
+    ...ADDED,
     uniforms: { uTime: time, uSeed: { value: Math.random() * 20 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
     fragmentShader: /* glsl */ `
@@ -163,13 +172,13 @@ export function smoke() {
   return m;
 }
 
-/** Golden light pushing through the gap between the doors. */
+/** The blue of the great hall, pushing through the gap between the doors. */
 export function doorGlow() {
   const uniforms = { uTime: time, uOpen: { value: 0 }, uFade: { value: 1 } };
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...ADDED,
     uniforms,
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
     fragmentShader: /* glsl */ `
@@ -183,7 +192,7 @@ export function doorGlow() {
         float dust = 0.75+0.5*fbm(vec2(vUv.x*8.0, y*5.0-uTime*0.12));
         float k = smoothstep(0.0,0.05,uOpen);
         float i = (line*mix(1.3,0.16,smoothstep(0.05,0.7,uOpen)) + halo*0.6) * body * dust * k * uFade;
-        gl_FragColor = vec4(vec3(1.0,0.62,0.26)*i*1.6, i);
+        gl_FragColor = vec4(vec3(0.30,0.55,1.25)*i*1.5, i);
       }`
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(15, 7.4), mat);
@@ -206,7 +215,7 @@ export function shaft(color: string, strength: number, { tall = 4, drop = 8.6, f
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
+    ...ADDED,
     uniforms: { uTime: time, uColor: { value: new THREE.Color(color).multiplyScalar(strength) } },
     vertexShader: `varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;} `,
     fragmentShader: /* glsl */ `
@@ -223,55 +232,6 @@ export function shaft(color: string, strength: number, { tall = 4, drop = 8.6, f
   m.layers.set(1);
   m.renderOrder = 6;
   return m;
-}
-
-/** Radial glow with slow rays, behind the throne disc. `glory`: the rays reach out. */
-export function aureole(size: number) {
-  const glory = { value: 0 };
-  const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uGlory: glory },
-    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform float uTime, uGlory; ${NOISE}
-      void main(){
-        vec2 p=(vUv-0.5)*2.0; float r=length(p); float a=atan(p.y,p.x);
-        float rays=0.65+0.6*noise(vec2(a*7.0+uTime*0.05, 3.0))*noise(vec2(a*17.0-uTime*0.04, 9.0));
-        float i=exp(-r*3.0)*rays*smoothstep(1.0,0.55,r);
-        // The seam behind the disc, where the angle turns over, is met by the same ray
-        float b=abs(a);
-        float beams=pow(noise(vec2(b*9.0+uTime*0.11, 1.0)),2.0)*noise(vec2(b*23.0-uTime*0.16, 7.0))*3.2;
-        i+=uGlory*exp(-r*2.1)*(0.12+beams)*0.6*smoothstep(1.0,0.5,r);
-        gl_FragColor=vec4(mix(vec3(1.0,0.42,0.1),vec3(1.0,0.45,0.12),uGlory)*i*2.0, i);
-      }`
-  });
-  return { mesh: new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat), glory };
-}
-
-/** Light standing behind something: a soft glow, brighter near the ground. */
-export function dawn(w: number, h: number) {
-  const power = { value: 0 };
-  const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uPower: power },
-    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform float uTime, uPower; ${NOISE}
-      void main(){
-        vec2 p=(vUv-vec2(0.5,0.38))*vec2(2.0,1.7); float r=length(p);
-        float haze=0.6+0.6*fbm(vUv*vec2(3.0,2.2)+vec2(uTime*0.07,-uTime*0.11));
-        float i=exp(-r*r*3.2)*smoothstep(1.0,0.6,r)*haze*smoothstep(0.0,0.06,vUv.y)*uPower;
-        gl_FragColor=vec4(vec3(1.0,0.52,0.19)*i*0.9, i);
-      }`
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-  mesh.layers.set(1);
-  mesh.renderOrder = 4;
-  return { mesh, power };
 }
 
 /** Embers that rise around someone, turning, and are blown away from them when they sit. */
@@ -293,7 +253,7 @@ export function embers(count: number, sprite: THREE.Texture) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...ADDED,
     uniforms,
     vertexShader: /* glsl */ `
       attribute vec4 seed; uniform float uTime, uPower, uSat; uniform vec3 uAt; varying vec2 vUv; varying float vA;
@@ -325,7 +285,7 @@ export function wave(size: number) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...ADDED,
     uniforms,
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
     fragmentShader: /* glsl */ `
@@ -376,7 +336,7 @@ export function drift(o: Drift) {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: o.petals ? THREE.NormalBlending : THREE.AdditiveBlending,
+    ...(o.petals ? { blending: THREE.NormalBlending } : ADDED),
     uniforms: {
       uTime: time,
       uBox: { value: new THREE.Vector3(...o.box) },

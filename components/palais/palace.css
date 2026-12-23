@@ -30,15 +30,12 @@ body:has(.palace) .site-header::before {
   .palace-veil { background-image: url('/palais/arrival-tall.webp'); }
 }
 .palace[data-ready='true'] .palace-veil { opacity: 0; }
-/* The black bars of the film: the picture between them is 2.39 times as wide as it is tall, or as much of the screen as an upright one deserves */
-.palace-bars { --bar: clamp(9svh, calc((100svh - 100vw / 2.39) / 2), 20svh); position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* Black bars, as at the opening of a film, while one comes down from the sky. Their edge falls between the name and what one can press */
+.palace-bars { --bar: calc(clamp(1.1rem, 3.6vh, 2.4rem) + 4rem); position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 @media (max-aspect-ratio: 1/1) {
-  .palace-bars { --bar: 11svh; }
-}
-/* On arrival their edge falls between the name and what one can press */
-.palace:not([data-film]) .palace-bars { --bar: calc(clamp(1.1rem, 3.6vh, 2.4rem) + 4rem); }
-@media (max-aspect-ratio: 1/1) {
-  .palace:not([data-film]) .palace-bars { --bar: 9svh; }
+  .palace-bars { --bar: 9svh; }
+  /* Above what lets one skip the scene */
+  .palace-voice { bottom: calc(5.4rem + env(safe-area-inset-bottom)) !important; }
 }
 .palace-bars::before,
 .palace-bars::after { content: ''; position: absolute; inset-inline: 0; height: var(--bar); background: #000; }
@@ -49,10 +46,10 @@ body:has(.palace) .site-header::before {
   position: absolute;
   z-index: 1;
   inset-inline: 1rem;
-  bottom: calc(var(--bar) + 2.4svh);
+  bottom: calc(3.4svh + env(safe-area-inset-bottom));
   text-align: center;
   font-family: var(--font-display);
-  font-size: clamp(1.2rem, 1.75vw, 1.7rem);
+  font-size: clamp(1.15rem, 1.45vw, 1.5rem);
   line-height: 1.25;
   color: #fff8e8;
   text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 12px #000;
@@ -61,10 +58,10 @@ body:has(.palace) .site-header::before {
 .palace-voice span {
   display: block;
   font-family: var(--font-display-hanzi);
-  font-size: clamp(2.4rem, 5vw, 4.4rem);
-  margin-bottom: 0.12em;
+  font-size: clamp(2.1rem, 3vw, 3.2rem);
+  margin-bottom: 0.1em;
   line-height: 1.1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   color: #fff;
   -webkit-text-stroke: 5px #000;
   paint-order: stroke fill;
@@ -85,7 +82,8 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
   font-family: var(--font-display);
   font-size: 1.1rem;
   color: var(--color-ivory);
-  opacity: 0.78;
+  text-shadow: 0 1px 3px rgba(4, 5, 14, 0.95), 0 0 14px rgba(4, 5, 14, 0.9);
+  opacity: 0.86;
   cursor: pointer;
   animation: palace-skip 0.8s 1.1s ease backwards;
 }

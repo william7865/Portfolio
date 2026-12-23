@@ -1,134 +1,106 @@
 import { describe, expect, it } from 'vitest';
-import { COURT } from './court';
-import { AUDIENCE, bars, cuts, filmAt, filmLength, FILM_FROM, score } from './film';
-import { NIGHT, NIGHT_COURT, nightAt, nightfall } from './night';
-import { CANDLES, COLUMN_ROWS, NAVE, TERRACE } from './rooms';
-import { BLOCKS, EMPEROR_FROM } from './stations';
+import en from '../../messages/en.json';
+import fr from '../../messages/fr.json';
+import { filmAt, FILM_FROM, FILM_LEADS, grantedAt, LENGTH, LINES, OPENS, RESTS, SCORE, voiceAt, type Line } from './film';
+import { DOUBLE, NIGHT, nightAt } from './night';
+import { viewAt } from './path';
+import { TERRACE as P } from './rooms';
+import { BLOCKS, FROM } from './stations';
 
-const steps = { walk: 10.11, pause: 1.7, sitting: 2.2 };
-const length = filmLength(steps);
-/** Roughly his way: from behind the screen, forward, then across to his throne. */
-const him = (e: number) => {
-  const way: [number, number, number][] = [[0, -4.6, -48], [2, -3, -47.4], [4, -2.35, -45.2], [5.5, -2.15, -43.5], [7, -0.7, -42.75], [8.5, 0, -42.9], [10, 0, -43.16]];
-  const i = Math.max(0, way.findLastIndex(([t]) => e >= t));
-  const [a, b] = [way[i]!, way[Math.min(way.length - 1, i + 1)]!];
-  const k = b[0] > a[0] ? Math.min(1, (e - a[0]) / (b[0] - a[0])) : 0;
-  return { x: a[1] + (b[1] - a[1]) * k, y: 2.4, z: a[2] + (b[2] - a[2]) * k };
+const every = (dt = 1 / 30) => Array.from({ length: Math.ceil(LENGTH / dt) + 1 }, (_, i) => Math.min(LENGTH, i * dt));
+const deg = 180 / Math.PI;
+/** Which way it looks: degrees to the left, degrees up. */
+const way = ({ pos, look }: ReturnType<typeof filmAt>) => {
+  const [x, y, z] = [look[0] - pos[0], look[1] - pos[1], look[2] - pos[2]];
+  return { left: Math.atan2(-x, -z) * deg, up: Math.atan2(y, Math.hypot(x, z)) * deg };
 };
-/** The hall gives way to the night at the end of this shot. */
-const HALL = 5;
-const every = (dt = 1 / 30) => Array.from({ length: Math.ceil(length / dt) + 1 }, (_, i) => i * dt);
 
-describe('the film of his entrance', () => {
-  it('is short, and starts once the visitor is in the hall', () => {
-    // Two scenes: he sits down, then the night. Whoever has seen enough can skip it
-    expect(length).toBeLessThanOrEqual(35);
-    expect(cuts(steps)[HALL]).toBeLessThanOrEqual(16);
-    expect(FILM_FROM).toBeGreaterThan(EMPEROR_FROM);
-    expect(FILM_FROM).toBeLessThan(BLOCKS.contact[0] - 0.4);
+describe('the film of the great hall', () => {
+  it('starts as one comes in, and ends where one can read', () => {
+    expect(FILM_FROM).toBeGreaterThan(FROM.hall);
+    expect(FILM_FROM).toBeLessThan(BLOCKS.hall[0]);
+    expect(FILM_LEADS).toBeGreaterThan(BLOCKS.hall[0]);
+    expect(FILM_LEADS).toBeLessThan(BLOCKS.hall[1]);
+    expect(LENGTH).toBeLessThan(35);
   });
 
-  it('moves without a jump, but for its cuts', () => {
-    const at = cuts(steps);
-    expect(at).toHaveLength(10);
-    let last = filmAt(0, steps, him(0));
+  it('is one single shot: it never jumps, nor turns too fast to follow', () => {
+    let last = filmAt(0);
     for (const e of every().slice(1)) {
-      const now = filmAt(e, steps, him(e));
-      if (now.shot === last.shot) {
-        now.pos.forEach((v, d) => expect(Math.abs(v - last.pos[d]!), `at ${e.toFixed(2)}`).toBeLessThan(0.36));
-        expect(Math.abs(now.fov - last.fov)).toBeLessThan(0.2);
-      } else expect(at.some((c) => Math.abs(c - e) < 0.05), `a cut at ${e.toFixed(2)}`).toBe(true);
+      const now = filmAt(e);
+      now.pos.forEach((v, d) => expect(Math.abs(v - last.pos[d]!), `at ${e.toFixed(2)}`).toBeLessThan(0.08));
+      const [a, b] = [way(last), way(now)];
+      expect(Math.abs(a.left - b.left), `at ${e.toFixed(2)}`).toBeLessThan(1.3);
+      expect(Math.abs(a.up - b.up), `at ${e.toFixed(2)}`).toBeLessThan(0.7);
       last = now;
     }
   });
 
-  it('never goes through a column, a candle stand or one of the court', () => {
+  it('follows the visitor from behind, over the carpet', () => {
     for (const e of every()) {
-      const { pos: [x, y, z], shot } = filmAt(e, steps, him(e));
-      expect(y).toBeGreaterThan(1.9);
-      if (shot > HALL) continue;
-      expect(z, 'behind the back wall').toBeGreaterThan(-48.5);
-      for (const cz of COLUMN_ROWS) expect(Math.hypot(Math.abs(x) - NAVE.x, z - cz)).toBeGreaterThan(0.9);
-      if (y > 4) continue;
-      for (const [cx, cz] of CANDLES) expect(Math.hypot(x - cx, z - cz)).toBeGreaterThan(0.6);
-      for (const c of COURT) expect(Math.hypot(x - c.x, z - c.z), `shot ${shot} at ${e.toFixed(2)}: ${c.x} ${c.z}`).toBeGreaterThan(0.9);
+      const { pos: [x, y, z] } = filmAt(e);
+      const away = Math.hypot(x - DOUBLE.x, z - (DOUBLE.z - nightAt(e).walked));
+      expect(away, `at ${e.toFixed(2)}`).toBeGreaterThan(2.4);
+      expect(away, `at ${e.toFixed(2)}`).toBeLessThan(3);
+      expect(Math.abs(x)).toBeLessThan(NIGHT.mirror - 1);
+      expect(y - P).toBeGreaterThan(1.4);
+      expect(y - P).toBeLessThan(2);
     }
   });
 
-  it('stands clear of the cloths, the court and the visitor in the night', () => {
-    for (const e of every()) {
-      const { pos: [x, y, z], shot } = filmAt(e, steps, him(e));
-      if (shot <= HALL) continue;
-      expect(Math.abs(x), `shot ${shot}`).toBeLessThan(NIGHT.mirror + 1.4);
-      expect(y).toBeGreaterThan(TERRACE + 0.6);
-      if (y > 5) continue;
-      expect(z, 'in the stairs').toBeGreaterThan(NIGHT.stairs.from + 2);
-      expect(Math.hypot(x - NIGHT.visitor.x, z - NIGHT.visitor.z), `shot ${shot} at ${e.toFixed(2)}`).toBeGreaterThan(1.2);
-      for (const c of NIGHT_COURT) expect(Math.hypot(x - c.x, z - c.z), `shot ${shot} at ${e.toFixed(2)}: ${c.x} ${c.z}`).toBeGreaterThan(1.4);
-    }
-  });
-
-  it('changes place in the dark, and only then', () => {
-    let on = false;
-    for (const e of every()) {
-      const night = nightAt(e, steps);
-      const { shot } = filmAt(e, steps, him(e));
-      expect(night.on && shot < HALL).toBe(false);
-      if (shot > HALL) expect(night.on, `shot ${shot}`).toBe(true);
-      if (night.on !== on) expect(night.black).toBe(1);
-      on = night.on;
-    }
-    expect(nightfall(steps).ends).toBeCloseTo(length);
-    expect(nightfall(steps).lanterns).toBeCloseTo(cuts(steps)[HALL]!);
-  });
-
-  it('keeps him in the picture from the moment he comes out', () => {
-    for (const e of every(0.1).filter((t) => t > 3)) {
-      const f = filmAt(e, steps, him(e));
-      if (f.shot > HALL) continue; // the night has its own giant
-      const { x, y, z } = him(e);
-      const angle = (a: number[], b: number[]) => {
-        const dot = a.reduce((s, v, i) => s + v * b[i]!, 0);
-        return (Math.acos(dot / (Math.hypot(...a) * Math.hypot(...b))) * 180) / Math.PI;
-      };
-      const off = angle([f.look[0] - f.pos[0], f.look[1] - f.pos[1], f.look[2] - f.pos[2]], [x - f.pos[0], y + 2.2 - f.pos[1], z - f.pos[2]]);
-      // Half the width of a wide screen is about 0.8 times its lens
-      expect(off, `shot ${f.shot} at ${e.toFixed(1)}`).toBeLessThan(f.fov * 0.8);
-    }
-  });
-
-  it('keeps the giant in the picture, whichever way the screen is turned', () => {
-    // Middle of his chest
-    const chest = [0, NIGHT.throne.y + 5.4, NIGHT.throne.z];
+  it('never loses sight of the giant', () => {
+    const chest = [0, NIGHT.throne.y + 6, NIGHT.throne.z] as [number, number, number];
     for (const e of every(0.1)) {
-      const f = filmAt(e, steps, him(e));
-      if (f.shot <= HALL || f.shot === 8) continue; // from behind him, one sees his shoulder
-      const flat = (p: readonly number[]) => Math.atan2(p[0]! - f.pos[0], -(p[2]! - f.pos[2]));
-      expect((Math.abs(flat(chest) - flat(f.look)) * 180) / Math.PI, `shot ${f.shot} at ${e.toFixed(1)}`).toBeLessThan(6);
+      const f = filmAt(e);
+      const [seen, at] = [way(f), way({ ...f, look: chest })];
+      // A wide screen takes in about 45° on either side, a square one 24°
+      expect(Math.abs(seen.left - at.left), `at ${e.toFixed(1)}`).toBeLessThan(26);
+      expect(Math.abs(seen.up - at.up), `at ${e.toFixed(1)}`).toBeLessThan(f.fov / 2 - 6);
     }
   });
 
-  it('puts the visitor down exactly where the letter waits', () => {
-    const f = filmAt(length, steps, him(length));
-    AUDIENCE.pos.forEach((v, d) => expect(f.pos[d]).toBeCloseTo(v));
-    AUDIENCE.look.forEach((v, d) => expect(f.look[d]).toBeCloseTo(v));
-    expect(f.fov).toBeCloseTo(AUDIENCE.fov);
-    expect(f.aside).toBeCloseTo(1);
-    expect(f.soft).toBeCloseTo(0);
-    expect(f.roll).toBeCloseTo(0);
+  it('opens on what the visitor sees as they walk in, and leaves them where the walk goes on', () => {
+    for (const [u, f] of [[FILM_FROM, OPENS], [FILM_LEADS, RESTS], [BLOCKS.hall[1], RESTS]] as const) {
+      const v = viewAt(u);
+      const { left, up } = way(f);
+      expect(v.x).toBeCloseTo(f.pos[0]);
+      expect(v.y).toBeCloseTo(f.pos[1]);
+      expect(v.z).toBeCloseTo(f.pos[2]);
+      expect(v.yaw * deg).toBeCloseTo(left);
+      expect(v.pitch * deg).toBeCloseTo(up);
+      expect(v.fov).toBeCloseTo(f.fov);
+    }
+  });
+});
+
+describe('what he says', () => {
+  it('is heard one line at a time, long enough to be read', () => {
+    const heard = every().map((e) => voiceAt(e));
+    for (const line of Object.keys(LINES) as Line[]) {
+      if (line === 'speak') continue;
+      expect(heard.filter((v) => v?.line === line && v.force > 0.9).length / 30, line).toBeGreaterThan(0.6);
+    }
+    for (const v of heard) if (v) expect(v.force).toBeLessThanOrEqual(1);
+    expect(voiceAt(-1)).toBeNull();
+    expect(voiceAt(LENGTH)).toBeNull();
   });
 
-  it('beats a drum on every cut but the last, which is silent', () => {
-    const drums = score(steps).filter((s) => s.kind === 'drum').map((s) => s.at);
-    for (const c of cuts(steps).slice(1, 9)) expect(drums.some((d) => Math.abs(d - c) < 0.01), `cut at ${c}`).toBe(true);
-    expect(Math.max(...drums)).toBeLessThan(cuts(steps)[9]!);
-    drums.slice(1).forEach((d, i) => expect(d).toBeGreaterThan(drums[i]!));
+  it('has a meaning in both languages', () => {
+    for (const { palace } of [fr, en]) expect(Object.keys(palace.voice).sort()).toEqual(Object.keys(LINES).sort());
   });
 
-  it('opens and closes the bars', () => {
-    expect(bars(-1, steps)).toBe(0);
-    expect(bars(0, steps)).toBe(0);
-    expect(bars(5, steps)).toBe(1);
-    expect(bars(length, steps)).toBe(0);
+  it('grants the visitor a word at the foot of the stairs, once', () => {
+    expect(grantedAt(0)).toBeNull();
+    expect(grantedAt(1)).toEqual({ line: 'speak', force: 1 });
+    expect(grantedAt(3)).toBeNull();
+  });
+
+  it('plays every sound while the film lasts', () => {
+    for (const { at, force } of SCORE) {
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(at).toBeLessThan(LENGTH);
+      expect(force).toBeGreaterThan(0);
+    }
+    expect(SCORE.at(-1)!.kind).toBe('rest');
   });
 });

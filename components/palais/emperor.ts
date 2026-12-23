@@ -1,466 +1,313 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { cloth, hairs, type Actor } from './actor';
-import { egg, plain, solo, std } from './build';
-import { taper, type DragonArt } from './dragon';
-import { matterProps } from './relief';
-import * as tex from './textures';
+import { NIGHT } from '@/lib/palais/night';
+import { lathe, merged } from './build';
+import * as fx from './effects';
+import { HAZE } from './rooms/air';
+import { loadPack, picture } from './sculpted';
 
 /**
- * SPIKE — the emperor. He walks in from behind the screen, passes along the
- * throne, turns to the visitor and sits. Body, face, robe and gestures come from
- * Blender (see actor.ts); here he is dressed in embroidery and crowned, and he
- * breathes, blinks and follows the visitor.
+ * The emperor: a giant on his seat, elbows wide and fists on his knees, a single
+ * lamp far above him. His face, and his amber clothes simulated as real cloth,
+ * come from Blender (tools/palais/emperor), with how much of that lamp each of
+ * their points sees. He breathes, and his eyes follow the visitor.
  *
- * Units: metres for a man of ordinary height; the whole figure is then scaled.
- * Local axes: +z forward, y up, feet at the origin.
+ * Units: metres for a man of ordinary height; +z forward, feet at the origin.
  */
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const clamp = THREE.MathUtils.clamp;
-const lerp = THREE.MathUtils.lerp;
-const smooth = (x: number, a: number, b: number) => THREE.MathUtils.smoothstep(x, a, b);
-const bell = (x: number, w: number) => Math.exp(-(x * x) / (w * w));
+type Meta = {
+  unit: number;
+  neck: [number, number, number];
+  nod: [number, number, number, number];
+  eyes: [[number, number, number], [number, number, number]];
+} & Record<Piece, { uv: [u: number, v: number, w: number, h: number] }>;
+const CLOTHES = ['robe', 'panel', 'under', 'tailr', 'taill', 'trousers', 'boots', 'bracers', 'inner', 'collar'] as const;
+type Piece = (typeof CLOTHES)[number] | 'hand_l' | 'hand_r' | 'head' | 'eye';
 
-export const SCALE = 1.3;
+export type Giant = Awaited<ReturnType<typeof loadGiant>>;
 
-const STRINGS = 12;
-const BEADS = 9;
-
-/** Origin at the middle of the skull. */
-function crown() {
-  const g = new THREE.Group();
-  const lacquer = std({ color: '#0b090c', roughness: 0.22 });
-  const gold = std({ color: '#e0a33e', metalness: 1, roughness: 0.28 });
-  const silk = std({ color: '#8d1410', roughness: 0.6 });
-  const mesh = (geo: THREE.BufferGeometry[], m: THREE.Material) => g.add(solo(mergeGeometries(geo.map(plain)), m));
-
-  // Mianguan: cap, pin, and the long board tilted toward the visitor
-  mesh(
-    [
-      new THREE.CylinderGeometry(0.083, 0.094, 0.1, 36).scale(1, 1, 1.12).translate(0, 0.112, -0.008),
-      new THREE.BoxGeometry(0.185, 0.011, 0.36).translate(0, 0, 0).rotateX(0.1).translate(0, 0.178, 0.008)
-    ],
-    lacquer
-  );
-  mesh(
-    [
-      new THREE.TorusGeometry(0.0945, 0.0055, 8, 48).rotateX(Math.PI / 2).scale(1, 1, 1.12).translate(0, 0.066, -0.008),
-      new THREE.TorusGeometry(0.086, 0.0042, 8, 48).rotateX(Math.PI / 2).scale(1, 1, 1.12).translate(0, 0.152, -0.008),
-      new THREE.CylinderGeometry(0.0045, 0.0045, 0.27, 8).rotateZ(Math.PI / 2).translate(0, 0.118, -0.01),
-      egg(0.012, 0.012, 0.012, 0.137, 0.118, -0.01),
-      egg(0.012, 0.012, 0.012, -0.137, 0.118, -0.01),
-      egg(0.024, 0.032, 0.012, 0, 0.112, 0.092),
-      ...[-1, 1].flatMap((s) => [
-        new THREE.BoxGeometry(0.005, 0.015, 0.364).translate(s * 0.0935, 0, 0).rotateX(0.1).translate(0, 0.178, 0.008),
-        new THREE.BoxGeometry(0.19, 0.015, 0.005).translate(0, 0, s * 0.181).rotateX(0.1).translate(0, 0.178, 0.008)
-      ])
-    ],
-    gold
-  );
-  mesh(
-    [-1, 1].flatMap((s) => [
-      taper([V(s * 0.092, 0.07, 0.03), V(s * 0.079, 0, 0.04), V(s * 0.071, -0.08, 0.036), V(s * 0.046, -0.13, 0.045), V(s * 0.012, -0.152, 0.06)], () => 0.0028, 24, 6),
-      taper([V(s * 0.012, -0.152, 0.06), V(s * 0.045, -0.2, 0.1), V(s * 0.052, -0.3, 0.118)], () => 0.003, 14, 6),
-      new THREE.CylinderGeometry(0.004, 0.011, 0.06, 8).translate(s * 0.052, -0.325, 0.118)
-    ]),
-    silk
-  );
-
-  // One set per colour, in the order white, red, white, blue, gold down each string
-  const ORDER = [0, 1, 0, 2, 3];
-  const bead = new THREE.SphereGeometry(0.0046, 10, 8);
-  const jewels = ['#e9f1e2', '#c9372c', '#2f6fa8', '#f0c04a'].map((color, k) => {
-    const each = Array.from({ length: BEADS }, (_, b) => ORDER[b % ORDER.length]).filter((x) => x === k).length;
-    const mesh = new THREE.InstancedMesh(bead, std({ color, roughness: 0.18, emissive: '#2a2016' }), each * STRINGS * 2);
-    mesh.frustumCulled = false;
-    g.add(mesh);
-    return mesh;
-  });
-  const m = new THREE.Matrix4();
-  /** Each string hangs from the edge of the board and swings on its own beat. */
-  const swing = (x: number, z: number, t: number) => {
-    const count = [0, 0, 0, 0];
-    for (const side of [1, -1])
-      for (let s = 0; s < STRINGS; s++) {
-        const px = ((s + 0.5) / STRINGS - 0.5) * 0.172;
-        const lag = 1 + 0.25 * Math.sin(s * 2.1 + side);
-        const ax = x * lag + 0.012 * Math.sin(t * 1.7 + s * 0.9);
-        const az = z * lag + 0.014 * Math.sin(t * 1.3 + s * 0.6 + side);
-        for (let b = 0; b < BEADS; b++) {
-          const d = 0.012 + b * 0.0128;
-          const bend = 1 + b * 0.06;
-          m.makeTranslation(px + Math.sin(ax * bend) * d, 0.178 - side * 0.018 - Math.cos(az * bend) * d, 0.008 + side * 0.176 + Math.sin(az * bend) * d);
-          const k = ORDER[b % ORDER.length]!;
-          jewels[k]!.setMatrixAt(count[k]!++, m);
-        }
-      }
-    for (const j of jewels) j.instanceMatrix.needsUpdate = true;
-  };
-  /** From behind, only the strings before his face: those at the back of the board hide what he looks at. */
-  const behind = (yes: boolean) => jewels.forEach((j) => (j.count = j.instanceMatrix.count / (yes ? 2 : 1)));
-  return { group: g, swing, behind };
+export async function loadGiant(base: string) {
+  const [pack, skin, skinN, hands, eye] = await Promise.all([
+    loadPack<Meta>(`${base}giant.bin`),
+    picture(`${base}emperor-skin.webp`, true),
+    picture(`${base}emperor-skin-n.webp`),
+    picture(`${base}emperor-hands.webp`, true),
+    picture(`${base}emperor-eye.webp`, true)
+  ]);
+  return { ...pack, skin, skinN, hands, eye };
 }
 
-// ── The whole figure ───────────────────────────────────────────────────────
+/** How many times taller than anyone else. */
+const SCALE = 6.95;
+/** How much longer his legs are than those of an ordinary man, before that. */
+const SHINS = 0.055;
 
-export type Emperor = ReturnType<typeof createEmperor>;
+/** Beard, brows and hair: strands stored as lines, rounded here. `every`: keep one in so many. */
+function hairs({ meta, raw }: Giant, every: number) {
+  const pts = Float32Array.from(raw('hair_co'), (x) => x * meta.unit);
+  const radius = raw('hair_r');
+  const kept: [from: number, count: number, radius: number][] = [];
+  let from = 0;
+  raw('hair_n').forEach((c, i) => {
+    if (i % every === 0) kept.push([from, c, radius[i]! * 1e-6 * Math.sqrt(every)]);
+    from += c;
+  });
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const idx: number[] = [];
+  const [p, along, a, b] = Array.from({ length: 4 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  const point = (i: number, out: THREE.Vector3) => out.fromArray(pts, i * 3);
+  for (const [first, c, r] of kept)
+    for (let i = 0; i < c; i++) {
+      point(first + Math.min(c - 1, i + 1), along).sub(point(first + Math.max(0, i - 1), p)).normalize();
+      a.set(1, 0, 0).addScaledVector(along, -along.x).normalize();
+      b.crossVectors(along, a);
+      point(first + i, p);
+      const v = pos.length / 3;
+      if (i) for (let j = 0; j < 3; j++) idx.push(v - 3 + j, v - 3 + ((j + 1) % 3), v + ((j + 1) % 3), v - 3 + j, v + ((j + 1) % 3), v + j);
+      for (let j = 0; j < 3; j++) {
+        const [x, y] = [Math.cos(j * 2.0944), Math.sin(j * 2.0944)];
+        const s = r * (1 - 0.85 * (i / (c - 1)) ** 2);
+        for (const d of [0, 1, 2]) {
+          const o = a.getComponent(d) * x + b.getComponent(d) * y;
+          nor.push(o);
+          pos.push(p.getComponent(d) + o * s);
+        }
+      }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex(idx);
+  return g;
+}
 
-/** @param origin where the throne stands, on the floor of the dais. */
-export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, high: boolean) {
-  const { meta } = a;
-  const { walk: WALK, pause: PAUSE, sitting: SITTING, fps, frames } = meta;
-  const SEATED = WALK + PAUSE + SITTING;
-  const END = (frames - 1) / fps;
+/** Black lacquer cap, rising in two steps, a band of gold around its brow. Origin at the middle of the skull. */
+function cap() {
+  const turned = (points: [number, number][]) => lathe(points, 48).scale(1, 1, 1.12).translate(0, 0, -0.008);
+  const black = merged(
+    turned([[0.09, 0.03], [0.098, 0.05], [0.098, 0.08], [0.092, 0.104], [0.081, 0.11], [0.079, 0.13], [0.08, 0.2], [0.084, 0.25], [0.083, 0.262], [0.07, 0.272], [0.03, 0.276], [0, 0.277]]),
+    new THREE.SphereGeometry(0.022, 12, 8).translate(0, 0.273, -0.008)
+  );
+  const band = merged(
+    turned([[0.0965, 0.072], [0.1, 0.076], [0.0995, 0.1], [0.094, 0.104]]),
+    turned([[0.0835, 0.252], [0.0855, 0.254], [0.0855, 0.257], [0.0835, 0.259]])
+  );
+  return { black, band };
+}
+
+type Look = {
+  color: string;
+  map?: THREE.Texture;
+  normal?: THREE.Texture;
+  /** How much of the light far above it takes, and of the little there is before him. */
+  key?: number;
+  fill?: number;
+  /** How much more of it once one stands at his feet. */
+  near?: number;
+  /** How much it shines. */
+  gloss?: number;
+  /** Woven, and it knows how much of the lamp it sees. */
+  cloth?: 'robe' | 'panel' | 'under' | 'tail' | 'trousers' | 'boots' | 'bracers' | 'inner' | 'collar';
+};
+
+export function createEmperor(a: Giant, high: boolean) {
+  const { meta, raw } = a;
+  const seen = { value: 0 };
+  const breath = { value: 0 };
+
+  /** One lamp, straight above: his shoulders and his lap are golden, his chest and his face stay in the dark. */
+  const matter = ({ color, map, normal, key = 1, fill = 1, near = 1, gloss = 0, cloth }: Look) =>
+    new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(color) }, uMap: { value: map ?? null }, uNormal: { value: normal ?? null }, uSeen: seen, uBreath: breath },
+      defines: { ...(map && { MAP: '' }), ...(normal && { BENT: '' }), ...(cloth && { CLOTH: '', [cloth.toUpperCase()]: '' }) },
+      vertexShader: /* glsl */ `
+        attribute vec2 aLit; uniform float uBreath; varying vec3 vN, vP, vOwn; varying vec2 vUv, vLit;
+        void main(){
+          vec3 p = position; vLit = vec2(1.0);
+          #ifdef CLOTH
+            vLit = aLit;
+          #endif
+          #if defined(ROBE) || defined(COLLAR) || defined(INNER)
+            // His chest rises
+            p += normal * uBreath * smoothstep(0.78, 0.95, p.y) * smoothstep(0.24, 0.10, abs(p.x)) * smoothstep(-0.50, -0.38, p.z);
+          #endif
+          #ifdef PANEL
+            // Over his knees, never through them
+            p += normal * 0.04 * smoothstep(0.08, 0.20, abs(p.x));
+          #endif
+          vUv = uv; vOwn = p; vN = mat3(modelMatrix) * normal;
+          vec4 w = modelMatrix * vec4(p, 1.0); vP = w.xyz;
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec3 vN, vP, vOwn; varying vec2 vUv, vLit; uniform vec3 uColor; uniform float uSeen;
+        uniform sampler2D uMap, uNormal; ${HAZE} ${fx.NOISE}
+        void main(){
+          vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
+          if (!gl_FrontFacing) n = -n;
+          vec3 c = uColor;
+          #ifdef MAP
+            c *= texture2D(uMap, vUv).rgb;
+          #endif
+          #ifdef BENT
+            vec3 b = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
+            vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+            float det = ux.x * uy.y - uy.x * ux.y;
+            vec3 t = normalize((dx * uy.y - dy * ux.y) * sign(det) + 1e-7), s = normalize((dy * ux.x - dx * uy.x) * sign(det) + 1e-7);
+            n = normalize(n + t * b.x + s * b.y);
+          #endif
+          vec3 lamp = vec3(1.0, 0.80, 0.26);
+          float y = vOwn.y, side = abs(vOwn.x);
+          float top = pow(max(0.0, dot(n, normalize(vec3(0.0, 1.0, 0.16)))), 1.3) * vLit.x;
+          vec3 light = lamp * top * ${(key * 2.6).toFixed(2)};
+          // The little there is before him; a little more once one stands at his feet
+          light += vec3(1.0, 0.52, 0.24) * max(0.0, dot(n, normalize(vec3(-0.25, 0.25, 1.0)))) * vLit.y * (0.045 + ${(0.1 * near).toFixed(2)} * uSeen) * ${fill.toFixed(2)};
+          float sheen = pow(1.0 - max(0.0, dot(n, v)), 3.0);
+          light += vec3(0.05, 0.12, 0.42) * sheen * 0.35;
+          #ifdef CLOTH
+            float weave = 0.80 + 0.26 * noise(vOwn.xy * vec2(46.0, 15.0) + vOwn.z * 24.0) + 0.16 * noise(vOwn.xy * 160.0 + vOwn.z * 90.0);
+            light *= weave;
+          #endif
+          #ifdef ROBE
+            // The lamp stops at his shoulders: his chest is a dark brown
+            float chest = smoothstep(0.285, 0.225, side + 0.04 * noise(vOwn.xy * 14.0)) * smoothstep(1.085, 1.035, y + 0.05 * noise(vOwn.xy * vec2(22.0, 5.0) + 9.0));
+            // Down his arms it goes from gold to rust
+            light *= mix(vec3(1.0), vec3(0.50, 0.34, 0.30), smoothstep(0.27, 0.46, side));
+            light = light * mix(1.0, 0.03, chest) + vec3(0.075, 0.082, 0.090) * chest * vLit.y * (0.75 + 0.5 * noise(vOwn.xy * vec2(60.0, 4.0)));
+            c = mix(c, vec3(0.42, 0.33, 0.27), chest);
+          #endif
+          #ifdef PANEL
+            // Across his lap it hangs in full light, strongest where it turns over his knees, and goes out toward its hem
+            float mid = smoothstep(0.215, 0.165, abs(vOwn.x - 0.012));
+            float hang = 0.16 + 0.34 * smoothstep(0.44, 0.60, y) + 0.75 * smoothstep(0.57, 0.71, y);
+            light += lamp * max(0.0, 0.25 + 0.75 * n.z) * hang * mix(0.07, 0.95, mid) * (0.75 + 0.35 * smoothstep(0.02, 0.17, side) * mid);
+            light *= mix(0.28, 1.0, mid);
+            // A pale thread along its hem, and the lining under it
+            c = mix(c, vec3(0.62, 0.40, 0.26), smoothstep(0.60, 0.46, y) * 0.8);
+            light *= smoothstep(0.425, 0.435, y);
+            light += vec3(0.62, 0.55, 0.42) * smoothstep(0.012, 0.004, abs(y - 0.44)) * (0.25 + 0.75 * mid) * vLit.y;
+            light *= 1.0 - 0.35 * smoothstep(0.55, 0.75, noise(vOwn.xy * vec2(7.0, 11.0) + 3.0)) * smoothstep(0.70, 0.5, y);
+          #endif
+          #ifdef UNDER
+            light += vec3(1.0, 0.50, 0.40) * max(0.0, n.z) * 0.10 * smoothstep(0.30, 0.18, side);
+          #endif
+          #ifdef TAIL
+            light += lamp * max(0.0, 0.3 + 0.7 * dot(n, normalize(vec3(sign(vOwn.x) * -0.5, 0.5, 0.7)))) * smoothstep(0.10, 0.62, y) * 0.30;
+          #endif
+          #ifdef BRACERS
+            // Lacquered leather, chased with silver
+            float chase = smoothstep(0.62, 0.78, noise(vec2(vUv.x * 26.0, vUv.y * 13.0)) + 0.35 * abs(sin(vUv.y * 40.0)));
+            c = mix(c, vec3(0.75, 0.66, 0.62), chase * 0.8);
+          #endif
+          #if defined(TROUSERS) || defined(BOOTS)
+            // Down there the night has him: his legs are blue
+            float down = smoothstep(0.74, 0.60, y);
+            light = light * (1.0 - 0.93 * down) + vec3(0.022, 0.062, 0.150) * down * (0.25 + 0.75 * max(0.0, n.z)) * (0.35 + 0.65 * vLit.y) * (1.0 + 0.5 * dot(n, vec3(-0.6, 0.0, 0.0)));
+          #endif
+          #ifdef COLLAR
+            // Two fine lines along its edges
+            float line = smoothstep(0.10, 0.04, abs(vUv.x - 0.16)) + smoothstep(0.10, 0.04, abs(vUv.x - 0.86));
+            c = mix(c, vec3(1.0, 0.55, 0.42), line * 0.9); light += vec3(0.16, 0.09, 0.05) * line;
+          #endif
+          vec3 h = normalize(v + normalize(vec3(0.0, 1.0, 0.3)));
+          c = c * light + lamp * pow(max(0.0, dot(n, h)), 50.0) * vLit.x * ${gloss.toFixed(2)};
+          #if defined(BOOTS) || defined(BRACERS)
+            c += vec3(0.35, 0.52, 0.85) * pow(max(0.0, dot(n, normalize(v + vec3(-0.5, 0.9, -0.2)))), 26.0) * 0.45;
+          #endif
+          // He stands out of the haze, wherever one looks at him from
+          gl_FragColor = vec4(mix(c, haze(c, vP), 0.42), 1.0);
+        }`
+    });
+
   const root = new THREE.Group();
-  root.scale.setScalar(SCALE);
-  root.visible = false;
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D = root) => {
-    const o = solo(geo, m);
-    o.frustumCulled = false;
+  root.name = 'emperor';
+  root.position.set(0, NIGHT.throne.y + SHINS * SCALE, NIGHT.throne.z);
+  root.scale.set(SCALE * 0.8, SCALE, SCALE);
+  const piece = (name: Piece) => {
+    const g = new THREE.BufferGeometry();
+    const [u, v, w, h] = meta[name].uv;
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(raw(`${name}_p`), (x) => x * meta.unit), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(raw(`${name}_n`), (x) => x / 127), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(raw(`${name}_t`), (x, i) => (x / 65535) * (i % 2 ? h : w) + (i % 2 ? v : u)), 2));
+    g.setIndex(Array.from(raw(`${name}_i`)));
+    return g;
+  };
+  const add = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D = root) => {
+    const o = new THREE.Mesh(g, m);
     to.add(o);
     return o;
   };
 
-  // ── Cloth ────────────────────────────────────────────────────────────────
-  const robe = cloth(a);
-  const src = a.raw('src');
-  const drawn = src.length;
-  const live = (n: number) => new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  const position = live(drawn);
-  const normal = live(drawn);
-  const plainUv = a.raw('uv');
-  const piece = (tri: string, uv: Float32Array) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', position);
-    g.setAttribute('normal', normal);
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setIndex(new THREE.BufferAttribute(a.raw(tri), 1));
-    return g;
+  const AMBER = '#ffac22';
+  const looks: Record<(typeof CLOTHES)[number], Look> = {
+    robe: { color: AMBER, cloth: 'robe' },
+    panel: { color: AMBER, cloth: 'panel' },
+    under: { color: '#8a4a34', cloth: 'under' },
+    tailr: { color: '#d98a3c', cloth: 'tail', key: 0.4 },
+    taill: { color: '#d98a3c', cloth: 'tail', key: 0.4 },
+    trousers: { color: '#9fb4c8', cloth: 'trousers', key: 0.22 },
+    boots: { color: '#8fa6bf', cloth: 'boots' },
+    bracers: { color: '#14100f', cloth: 'bracers', gloss: 0.35 },
+    inner: { color: '#120b10', cloth: 'inner', key: 0.4 },
+    collar: { color: '#6b3a1c', cloth: 'collar', key: 0.8 }
   };
-  // The sleeve's ornament is centred on its two flat faces
-  const sleeveUv = Float32Array.from(plainUv, (x, i) => (i % 2 ? x : x + 0.25));
-  const robeMat = std({ ...matterProps(tex.robe(art, high ? 2048 : 1024), 0.9) });
-  const sleeveMat = std({ ...matterProps(tex.sleeve(art, high ? 1024 : 512), 0.9) });
-  // Same surface, seen from inside
-  const lining = std({
-    color: '#8c120e',
-    roughness: 0.65,
-    side: THREE.DoubleSide,
-    polygonOffset: true,
-    polygonOffsetFactor: 1.5,
-    polygonOffsetUnits: 4
-  });
-  const parts = [piece('tri_body', plainUv as Float32Array), piece('tri_right', sleeveUv), piece('tri_left', sleeveUv)];
-  parts.forEach((g, i) => {
-    add(g, i ? sleeveMat : robeMat);
-    add(g, lining);
-  });
-
-  // Collar, apron and ribbons ride on the robe
-  const trims = (['band', 'apron'] as const).map((name) => {
-    const idx = a.raw(`${name}_idx`);
-    const w = a.raw(`${name}_w`);
-    const g = new THREE.BufferGeometry();
-    const p = live(idx.length / 3);
-    const n = live(idx.length / 3);
-    g.setAttribute('position', p);
-    g.setAttribute('normal', n);
-    g.setAttribute('uv', new THREE.BufferAttribute(a.raw(`${name}_uv`), 2));
-    g.setIndex(new THREE.BufferAttribute(a.raw(`${name}_tri`), 1));
-    const m = std({ ...matterProps(name === 'band' ? tex.band(art, false) : tex.apron(art), 0.9), side: THREE.DoubleSide });
-    // It faces the lamp squarely: full gold would glare
-    if (name === 'apron') m.metalness = 0.72;
-    add(g, m);
-    return { idx, w, p, n };
-  });
-
-  const dress = () => {
-    const P = position.array as Float32Array;
-    const N = normal.array as Float32Array;
-    for (let i = 0; i < drawn; i++) {
-      const s = src[i]! * 3;
-      for (let d = 0; d < 3; d++) {
-        P[i * 3 + d] = robe.pos[s + d]!;
-        N[i * 3 + d] = robe.nor[s + d]!;
-      }
+  for (const name of CLOTHES) {
+    const g = piece(name);
+    if (name === 'trousers' || name === 'boots' || name.startsWith('tail')) {
+      // Down to his boots, which keep their shape
+      const p = g.getAttribute('position');
+      for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - SHINS * THREE.MathUtils.clamp((0.5 - p.getY(i)) / 0.36, 0, 1));
     }
-    position.needsUpdate = normal.needsUpdate = true;
-    for (const t of trims) {
-      const p = t.p.array as Float32Array;
-      const n = t.n.array as Float32Array;
-      for (let i = 0; i < p.length; i += 3) {
-        const [i0, i1, i2] = [t.idx[i]! * 3, t.idx[i + 1]! * 3, t.idx[i + 2]! * 3];
-        const w1 = t.w[i]!;
-        const w2 = t.w[i + 1]!;
-        const w0 = 1 - w1 - w2;
-        const c1 = clamp(w1, 0, 1);
-        const c2 = clamp(w2, 0, 1 - c1);
-        let l = 0;
-        for (let d = 0; d < 3; d++) {
-          p[i + d] = robe.pos[i0 + d]! * w0 + robe.pos[i1 + d]! * w1 + robe.pos[i2 + d]! * w2;
-          const q = robe.nor[i0 + d]! * (1 - c1 - c2) + robe.nor[i1 + d]! * c1 + robe.nor[i2 + d]! * c2;
-          n[i + d] = q;
-          l += q * q;
-        }
-        l = 1 / Math.sqrt(l || 1);
-        for (let d = 0; d < 3; d++) {
-          n[i + d]! *= l;
-          p[i + d]! += n[i + d]! * t.w[i + 2]!;
-        }
-      }
-      t.p.needsUpdate = t.n.needsUpdate = true;
-    }
-  };
-
-  // ── What does not bend: each piece follows its bone ──────────────────────
-  const track = a.raw('parts') as Float32Array;
-  const bones = meta.parts.map(() => {
-    const g = new THREE.Group();
-    root.add(g);
-    return g;
-  });
-  const bone = (name: string) => bones[meta.parts.indexOf(name)]!;
-  const solid = (name: string, uv = true) => {
-    const g = new THREE.BufferGeometry();
-    const p = a.metres(`${name}_co`);
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv ? a.raw(`${name}_uv`) : new Float32Array((p.length / 3) * 2), 2));
-    g.setIndex(new THREE.BufferAttribute(a.raw(`${name}_tri`), 1));
-    g.computeVertexNormals();
-    return g;
-  };
-
-  const chest = bone('spine_03');
-  add(solid('linen'), std({ color: '#efe6d2', roughness: 0.75, side: THREE.DoubleSide }), chest);
-  add(solid('yoke', false), std({ color: '#150e14', roughness: 0.7, side: THREE.DoubleSide }), chest);
-
-  // Belt: the outline of his waist, as the robe leaves it
-  const outline = a.raw('belt');
-  const around = outline.length;
-  const belt = new THREE.BufferGeometry();
-  {
-    const H = [-0.038, -0.034, 0, 0.034, 0.038];
-    const D = [-0.004, 0.0, 0.002, 0.0, -0.004];
-    const p: number[] = [];
-    const uv: number[] = [];
-    const idx: number[] = [];
-    for (let i = 0; i <= around; i++) {
-      const t = (i / around) * Math.PI * 2;
-      const r = outline[i % around]! + 0.012;
-      H.forEach((h, j) => {
-        p.push(meta.beltC[0]! + Math.sin(t) * (r + D[j]!), meta.beltC[1]! + h, meta.beltC[2]! + Math.cos(t) * (r + D[j]!));
-        uv.push((h + 0.038) / 0.076, (i / around) * 2);
-        if (i < around && j < 4) {
-          const k = i * 5 + j;
-          idx.push(k, k + 5, k + 1, k + 1, k + 5, k + 6);
-        }
-      });
-    }
-    belt.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-    belt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    belt.setIndex(idx);
-    belt.computeVertexNormals();
+    g.setAttribute('aLit', new THREE.BufferAttribute(Float32Array.from(raw(`${name}_l`), (x) => x / 255), 2));
+    const o = add(g, matter(looks[name]));
+    // The black stone only sends back the gold of his arms
+    if (name === 'panel') o.layers.set(1);
   }
-  add(belt, std({ ...matterProps(tex.band(art, true), 1), side: THREE.DoubleSide }), bone('spine_01'));
+  const skin = matter({ map: a.hands, color: '#e8c7ae', key: 0.55 });
+  for (const h of ['hand_l', 'hand_r'] as const) add(piece(h), skin);
 
-  // Hands: joined while he walks, resting once seated
-  const handMat = std({ map: a.hands, color: '#cfae98', roughness: 0.56, emissive: '#120603' });
-  const hands = ['hand_l', 'hand_r'].map((name) => {
-    const g = solid(name);
-    add(g, handMat, bone(name));
-    return { g, joined: a.metres(`${name}_co`), resting: a.metres(`${name}_co2`), at: -1 };
-  });
-  const grip = a.raw('grip');
-  const hold = (k: number) => {
-    for (const h of hands) {
-      if (Math.abs(h.at - k) < 1e-3) continue;
-      h.at = k;
-      const p = h.g.getAttribute('position') as THREE.BufferAttribute;
-      const x = p.array as Float32Array;
-      for (let i = 0; i < x.length; i++) x[i] = lerp(h.joined[i]!, h.resting[i]!, k);
-      p.needsUpdate = true;
-      h.g.computeVertexNormals();
-    }
-  };
-
-  const bootMat = std({ color: '#15100f', roughness: 0.5 });
-  const soleMat = std({ color: '#d8cdb6', roughness: 0.8 });
-  const ground = -meta.foot[0];
-  for (const name of ['foot_l', 'foot_r']) {
-    const g = new THREE.Group();
-    g.position.y = ground;
-    add(
-      mergeGeometries(
-        [
-          egg(0.05, 0.042, 0.122, 0, 0.022, 0.06, -0.04),
-          new THREE.CylinderGeometry(0.064, 0.05, 0.3, 24).translate(0, 0.18, -0.012)
-        ].map(plain)
-      ),
-      bootMat,
-      g
-    );
-    add(new THREE.CylinderGeometry(1, 0.94, 0.03, 26).scale(0.053, 1, 0.135).translate(0, -0.013, 0.06), soleMat, g);
-    bone(name).add(g);
-  }
-
-  // ── Head ─────────────────────────────────────────────────────────────────
-  const neck = bone('head');
-  const head = new THREE.Group(); // turns on its own, on top of the recorded movement
+  const neck = new THREE.Group();
+  neck.position.set(...meta.neck);
+  neck.quaternion.set(...meta.nod);
+  neck.scale.set(1.5, 1.29, 1.25);
+  const head = new THREE.Group();
   neck.add(head);
-  const face = solid('head');
-  face.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(a.raw('head_n'), (x) => x / 127), 3));
-  add(face, std({ map: a.skin, normalMap: a.skinN, color: '#d9b9a2', roughness: 0.56, emissive: '#160804' }), head);
-  add(hairs(a, high ? 1 : 2), std({ color: '#0c0908', roughness: 0.42, side: THREE.DoubleSide }), head);
-  const eyeball = new THREE.BufferGeometry();
-  eyeball.setAttribute('position', new THREE.BufferAttribute(a.metres('eye_co'), 3));
-  eyeball.setAttribute('uv', new THREE.BufferAttribute(a.raw('eye_uv'), 2));
-  eyeball.setIndex(new THREE.BufferAttribute(a.raw('eye_tri'), 1));
-  eyeball.computeVertexNormals();
-  const eyeMat = std({ map: a.eye, roughness: 0.08 });
+  root.add(neck);
+  add(piece('head'), matter({ map: a.skin, normal: a.skinN, color: '#e6bfa4', key: 0.12, fill: 0.5, near: 6 }), head);
+  add(hairs(a, high ? 1 : 3), matter({ color: '#0d0a0a', key: 0.4, gloss: 0.04 }), head);
+  const { black, band } = cap();
+  const hat = new THREE.Group();
+  hat.position.y = meta.eyes[0][1] + 0.05;
+  hat.scale.set(0.86, 0.62, 0.98);
+  head.add(hat);
+  add(black, matter({ color: '#0a0a10', key: 0.25, gloss: 0.2 }), hat);
+  add(band, matter({ color: '#e6b94a', key: 0.8, fill: 3, gloss: 0.3 }), hat);
+  const eyeball = piece('eye');
+  const iris = matter({ map: a.eye, color: '#ffffff', key: 0.3, fill: 1.6, gloss: 0.3 });
   const eyes = meta.eyes.map((at) => {
-    const e = add(eyeball, eyeMat, head);
+    const e = add(eyeball, iris, head);
     e.position.set(...at);
     return e;
   });
-  const { group: hat, swing, behind } = crown();
-  hat.position.set(0, meta.eyes[0][1] + 0.018, 0.001);
-  hat.scale.setScalar(1.03);
-  head.add(hat);
 
-  // Eyelids: a few points that come down
-  const lids = a.raw('blink_i');
-  const lidMove = a.metres('blink_d');
-  const facePos = face.getAttribute('position') as THREE.BufferAttribute;
-  const open = Float32Array.from({ length: lids.length * 3 }, (_, i) => facePos.array[lids[Math.floor(i / 3)]! * 3 + (i % 3)]!);
-  let shutAt = 0;
-  const blink = (k: number) => {
-    if (Math.abs(k - shutAt) < 0.004) return;
-    shutAt = k;
-    const x = facePos.array as Float32Array;
-    for (let i = 0; i < lids.length; i++)
-      for (let d = 0; d < 3; d++) x[lids[i]! * 3 + d] = open[i * 3 + d]! + lidMove[i * 3 + d]! * k;
-    facePos.needsUpdate = true;
-  };
-
-  // ── The entrance ─────────────────────────────────────────────────────────
-  const way = a.raw('root');
-  const breathing = a.raw('breath');
-  const q0 = new THREE.Quaternion();
-  const q1 = new THREE.Quaternion();
-  let started = -1;
-  let seatedSaid = false;
-  let quiet = false;
-  let rested: { pos: Float32Array } | null = null;
-  let frame = 0;
-  let look = { x: 0, y: 0 };
-  let nextBlink = 3;
-  const swingState = { x: 0, vx: 0, z: 0, vz: 0 };
-  const before = { x: 0, z: 0, vx: 0, vz: 0 };
-  let lastT = 0;
-  let yaw = 0;
-
-  const pose = (e: number) => {
-    const f = clamp(e * fps - 1, 0, frames - 1);
-    const i = Math.min(frames - 2, Math.floor(f));
-    const t = f - i;
-    const go = (d: number) => lerp(way[i * 3 + d]!, way[(i + 1) * 3 + d]!, t);
-    root.position.set(origin.x + go(0) * SCALE, origin.y, origin.z + go(1) * SCALE);
-    yaw = go(2);
-    root.rotation.y = yaw;
-    const n = bones.length;
-    bones.forEach((b, j) => {
-      const p = (i * n + j) * 7;
-      const q = p + n * 7;
-      b.position.set(lerp(track[p]!, track[q]!, t), lerp(track[p + 1]!, track[q + 1]!, t), lerp(track[p + 2]!, track[q + 2]!, t));
-      b.quaternion.slerpQuaternions(q0.fromArray(track, p + 3), q1.fromArray(track, q + 3), t);
-    });
-    hold(lerp(grip[i]!, grip[i + 1]!, t));
-  };
-
-  robe.at(0);
-  dress();
-  pose(0);
-  swing(0, 0, 0);
-
+  const look = { x: 0, y: 0 };
+  let last = 0;
   return {
     root,
-    behind,
-    /** Called when he has just sat down. */
-    onSeated: undefined as undefined | (() => void),
-    seated: false,
-    /** Since he set off, or -1 while he is away. */
-    seconds: -1,
-    leave() {
-      started = this.seconds = -1;
-      seatedSaid = this.seated = false;
-      rested = null;
-      root.visible = false;
-    },
-    /**
-     * @param present the visitor has reached the throne
-     * @param waiting he is simply there, seated: without motion, or for someone who came straight to him
-     */
-    update(t: number, present: boolean, gaze: { x: number; y: number }, waiting: boolean) {
-      if (!present) return this.leave();
-      if (started < 0) {
-        started = waiting ? t - 60 : t;
-        quiet = waiting;
-        lastT = t;
-        nextBlink = t + 2.2;
-      }
-      root.visible = true;
-      const e = (this.seconds = t - started);
-      const dt = clamp(t - lastT, 0.001, 0.05);
-      lastT = t;
-
-      const breath = Math.sin(t * 1.15);
-      if (e < END || !rested) {
-        pose(e);
-        robe.at(e);
-        dress();
-        if (e >= END) rested = { pos: robe.pos.slice() };
-      } else if (frame++ % 3 === 0) {
-        // Once the cloth has settled, only his breath moves it
-        for (let i = 0; i < breathing.length; i++) {
-          const b = (breathing[i]! / 255) * breath * 0.0035;
-          for (let d = 0; d < 3; d++) robe.pos[i * 3 + d] = rested.pos[i * 3 + d]! + robe.nor[i * 3 + d]! * b;
-        }
-        dress();
-      }
-
-      // Head: it bows slightly once he is seated, then follows the visitor, eyes first
-      const nod = 0.2 * bell(e - SEATED - 0.9, 0.5);
-      const attentive = smooth(e, WALK, WALK + 2);
-      look = {
-        x: THREE.MathUtils.damp(look.x, gaze.x * attentive, 2.4, dt),
-        y: THREE.MathUtils.damp(look.y, gaze.y * attentive, 2.4, dt)
-      };
-      head.rotation.set(nod - look.y * 0.12 + breath * 0.004, look.x * 0.38, 0, 'YXZ');
-      const ahead = clamp(gaze.x * attentive - look.x, -1, 1) * 0.35 + look.x * 0.12;
-      for (const eye of eyes) eye.rotation.set(-look.y * 0.1 - nod * 0.5, ahead, 0);
-      if (t > nextBlink + 0.24) nextBlink = t + 2.4 + 3.1 * Math.abs(Math.sin(t * 7.3));
-      blink(Math.max(nod * 1.6, clamp(1 - Math.abs(t - nextBlink - 0.11) / 0.11, 0, 1)));
-
-      // The bead curtains are pendulums: they swing when the head speeds up or stops
-      const c = Math.cos(yaw);
-      const s = Math.sin(yaw);
-      const hx = root.position.x + (c * neck.position.x + s * neck.position.z) * SCALE;
-      const hz = root.position.z + (c * neck.position.z - s * neck.position.x) * SCALE;
-      const vx = (hx - before.x) / dt;
-      const vz = (hz - before.z) / dt;
-      const ax = clamp((vx - before.vx) / dt, -14, 14);
-      const az = clamp((vz - before.vz) / dt, -14, 14);
-      Object.assign(before, { x: hx, z: hz, vx, vz });
-      swingState.vx += (-70 * swingState.x - 3.2 * swingState.vx - (ax * c - az * s) * 1.6) * dt;
-      swingState.vz += (-70 * swingState.z - 3.2 * swingState.vz - (ax * s + az * c) * 1.6 + nod * 9) * dt;
-      swingState.x = clamp(swingState.x + swingState.vx * dt, -0.5, 0.5);
-      swingState.z = clamp(swingState.z + swingState.vz * dt, -0.5, 0.5);
-      swing(swingState.x, swingState.z - head.rotation.x, t);
-
-      if (e >= SEATED && !seatedSaid) {
-        seatedSaid = this.seated = true;
-        if (!quiet) this.onSeated?.();
-      }
+    /** @param close 0..1: one stands at his feet, and he looks down @param gaze where the visitor points */
+    update(t: number, close: number, gaze: { x: number; y: number }) {
+      const dt = THREE.MathUtils.clamp(t - last, 0.001, 0.05);
+      last = t;
+      seen.value = close;
+      // Slowly: he is ten metres tall
+      const air = Math.sin(t * 0.8);
+      breath.value = air * 0.0045;
+      look.x = THREE.MathUtils.damp(look.x, gaze.x * close, 1.6, dt);
+      look.y = THREE.MathUtils.damp(look.y, gaze.y * close, 1.6, dt);
+      head.rotation.set(0.10 + 0.12 * close - look.y * 0.07 + air * 0.004, look.x * 0.2, 0, 'YXZ');
+      for (const e of eyes) e.rotation.set(0.10 + 0.14 * close - look.y * 0.08, THREE.MathUtils.clamp(gaze.x * close - look.x, -1, 1) * 0.3 + look.x * 0.12, 0);
     }
   };
 }
+export type Emperor = ReturnType<typeof createEmperor>;

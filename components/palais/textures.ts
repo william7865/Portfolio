@@ -131,127 +131,99 @@ export function ring(art: DragonArt) {
   return sculpt(height, { depth: 3, repeat: [2, 1] });
 }
 
-/** One leaf of the throne screen: fretwork border, a dragon in the clouds, peaks rising from the sea. */
-export function screenPanel(art: DragonArt) {
+/**
+ * The bronze of the great columns, a third of the way around and `BRONZE.tall`
+ * metres high: drums of tall leaves, of meanders and of clouds, between rings.
+ */
+export const BRONZE = { tall: 4, rings: [0, 1.32, 1.86, 2.06, 2.98, 3.5, 3.72] };
+export function bronze(art: DragonArt) {
   const W = 512;
-  const H = 1536;
+  const H = 2048;
+  const up = (m: number) => H - (m / BRONZE.tall) * H;
   const height = relief(W, H, (c, layer) => {
+    sky(c, art, 0, up(2.92), W, up(2.12) - up(2.92), W);
     layer(() => {
-      c.strokeRect(16, 16, W - 32, H - 32);
-      c.strokeRect(66, 66, W - 132, H - 132);
-      const fret = (x: number, y: number, a: number) => {
-        c.save();
-        c.translate(x, y);
-        c.rotate(a);
-        c.lineWidth *= 0.62;
+      // Leaves, one within the other, their points down
+      const leaf = (x: number, w: number, k: number) => {
+        const [top, low] = [up(1.24), up(0.1)];
+        const y = (t: number) => top + (low - top) * t;
         c.beginPath();
-        for (const [px, py] of [[-19, 12], [-19, -12], [13, -12], [13, 6], [-7, 6], [-7, -3], [4, -3]] as const) c.lineTo(px, py);
+        c.moveTo(x - w * k, y(0));
+        c.bezierCurveTo(x - w * k, y(0.62 * k + 0.1), x - w * k * 0.5, y(0.75 * k + 0.12), x, y(0.86 * k + 0.12));
+        c.bezierCurveTo(x + w * k * 0.5, y(0.75 * k + 0.12), x + w * k, y(0.62 * k + 0.1), x + w * k, y(0));
         c.stroke();
-        c.restore();
       };
-      for (let y = 64; y < H - 40; y += 45.4) {
-        fret(41, y, Math.PI / 2);
-        fret(W - 41, y, -Math.PI / 2);
+      for (const x of [W / 4, (W * 3) / 4]) {
+        for (const k of [0.92, 0.66, 0.4]) leaf(x, W / 4, k);
+        c.beginPath();
+        c.arc(x, up(0.86), 13, 0, 7);
+        c.fill();
       }
-      for (let x = 86; x < W - 60; x += 48.5) {
-        fret(x, 41, 0);
-        fret(x, H - 41, Math.PI);
-      }
-    });
-    c.save();
-    c.beginPath();
-    c.rect(74, 74, W - 148, H - 148);
-    c.clip();
-    sky(c, art, 74, 74, W - 148, H - 148, 364);
-    lay(c, art.tall, W / 2, 640, 400, 980);
-    // Three peaks, each hiding what is behind it
-    const ground = c.fillStyle;
-    for (const [x, h, w] of [[140, 210, 150], [385, 240, 150], [256, 320, 190]] as const) {
-      const top = H - 300 - h;
-      c.fillStyle = map0(c);
-      c.beginPath();
-      c.moveTo(x - w, H - 260);
-      c.bezierCurveTo(x - w * 0.5, H - 330, x - 40, top + 60, x, top);
-      c.bezierCurveTo(x + 40, top + 60, x + w * 0.5, H - 330, x + w, H - 260);
-      c.fill();
-      layer(() => {
-        for (let k = 0; k < 4; k++) {
+      // Meanders
+      const fret = (m: number, h: number, n: number) => {
+        const s = W / n;
+        for (let i = 0; i < n; i++) {
+          const [x, y, q] = [i * s, up(m), (h / BRONZE.tall) * H];
           c.beginPath();
-          c.moveTo(x - w + k * w * 0.24, H - 260);
-          c.bezierCurveTo(x - w * 0.5 + k * w * 0.12, H - 330, x - 40 + k * 10, top + 60 + k * 50, x, top + k * 56);
-          c.bezierCurveTo(x + 40 - k * 10, top + 60 + k * 50, x + w * 0.5 - k * w * 0.12, H - 330, x + w - k * w * 0.24, H - 260);
+          for (const [a, b] of [[0.04, 0.9], [0.04, 0.1], [0.86, 0.1], [0.86, 0.72], [0.36, 0.72], [0.36, 0.42], [0.6, 0.42]] as const) c.lineTo(x + a * s, y - q + b * q);
           c.stroke();
         }
-      });
-    }
-    c.fillStyle = ground;
-    // The sea: overlapping fans
-    for (let j = 0; j < 6; j++)
-      for (let i = -1; i < 6; i++) {
-        const x = i * 96 + (j % 2 ? 48 : 0) + 30;
-        const y = H - 300 + j * 46;
-        c.fillStyle = map0(c);
-        c.beginPath();
-        c.arc(x, y + 48, 56, Math.PI, 0);
-        c.fill();
-        layer(() => {
-          c.lineWidth *= 0.7;
-          for (const r of [52, 36, 20]) {
-            c.beginPath();
-            c.arc(x, y + 48, r, Math.PI, 0);
-            c.stroke();
-          }
-        });
-      }
-    c.restore();
+      };
+      fret(1.42, 0.36, 4);
+      fret(3.06, 0.36, 4);
+      fret(3.56, 0.12, 8);
+      fret(1.91, 0.1, 8);
+      // Rings
+      for (const m of [...BRONZE.rings, BRONZE.tall]) for (const d of [-0.035, 0.035]) c.fillRect(0, up(m + d) - 7, W, 14);
+    });
   });
-  return sculpt(height, { depth: 4 });
+  return sculpt(height, { depth: 3.4, soft: 2.2 });
+}
+
+/** The braid along the carpet: gold lozenges on a dark ground, some of them enamelled. */
+export function braid() {
+  const [W, H] = [128, 512];
+  const cloth = canvas(W, H, (c) => {
+    c.fillStyle = '#0d1420';
+    c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = ['#0f3f4a', '#5a1a18', '#123a6b', '#47501c'][i % 4]!;
+      c.beginPath();
+      c.arc(W / 2, (i + 0.5) * 64, 13, 0, 7);
+      c.fill();
+    }
+  });
+  const height = canvas(W, H, (c) => {
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, W, H);
+    c.strokeStyle = c.fillStyle = '#fff';
+    c.lineWidth = 6;
+    for (const x of [6, W - 6]) c.fillRect(x - 5, 0, 10, H);
+    for (const x of [22, W - 22]) c.fillRect(x - 2, 0, 4, H);
+    for (let i = -1; i < 9; i++) {
+      for (const r of [38, 24]) {
+        c.beginPath();
+        c.moveTo(W / 2, i * 64 + 32 - r * 0.9);
+        c.lineTo(W / 2 + r, i * 64 + 32);
+        c.lineTo(W / 2, i * 64 + 32 + r * 0.9);
+        c.lineTo(W / 2 - r, i * 64 + 32);
+        c.closePath();
+        c.stroke();
+      }
+      for (const d of [-1, 1]) {
+        c.beginPath();
+        c.arc(W / 2 + d * 32, i * 64, 5, 0, 7);
+        c.fill();
+      }
+    }
+  });
+  return sculpt(height, { base: cloth, depth: 3, soft: 1.4, high: [226, 172, 84], rough: [0.6, 0.3] });
 }
 
 /** Ground tone of a drawing, read off its corner. */
 function map0(c: CanvasRenderingContext2D) {
   const [r, g, b] = c.getImageData(2, 2, 1, 1).data;
   return `rgb(${r}, ${g}, ${b})`;
-}
-
-/** Gold cuff at the foot of a column: relief, and a flame-shaped upper edge in alpha. */
-export function goldCuff(art: DragonArt) {
-  const W = 1024;
-  const H = 256;
-  const edge = (c: CanvasRenderingContext2D) => {
-    c.beginPath();
-    c.moveTo(0, H);
-    c.lineTo(0, 90);
-    const n = 6;
-    const step = W / n;
-    for (let i = 0; i < n; i++) {
-      const x = i * step;
-      c.bezierCurveTo(x + step * 0.1, 40, x + step * 0.22, 110, x + step * 0.3, 70);
-      c.bezierCurveTo(x + step * 0.36, 20, x + step * 0.46, 40, x + step * 0.5, 6);
-      c.bezierCurveTo(x + step * 0.54, 40, x + step * 0.64, 20, x + step * 0.7, 70);
-      c.bezierCurveTo(x + step * 0.78, 110, x + step * 0.9, 40, x + step, 90);
-    }
-    c.lineTo(W, H);
-    c.closePath();
-  };
-  const alpha = canvas(W, H, (c) => {
-    c.fillStyle = '#000';
-    c.fillRect(0, 0, W, H);
-    c.fillStyle = '#fff';
-    edge(c);
-    c.fill();
-  });
-  const height = relief(W, H, (c, layer) => {
-    // One cloud under every flame, its streamers meeting those of the next
-    for (let i = 0; i < 6; i++) drift(lay, c, art, ((i + 0.5) * W) / 6, 150, 232);
-    for (let i = 0; i <= 6; i++) curl(lay, c, art, (i * W) / 6, 208, 58);
-    layer(() => {
-      edge(c);
-      c.stroke();
-      c.fillRect(0, H - 22, W, 9);
-    });
-  });
-  return { alpha: texture(alpha), matter: sculpt(height, { depth: 3 }) };
 }
 
 /** Painted architrave (caihua): blue, green and red fields, raised gold outlines, running dragons. */
@@ -484,46 +456,6 @@ export async function plaque() {
   return texture(el, { color: true });
 }
 
-/** The great gold disc behind the throne: one character in relief, clouds around. */
-export async function throneDisc() {
-  const fam = familyOf('--font-ma-shan');
-  await document.fonts.load(`400 200px ${fam}`, '林').catch(() => undefined);
-  // Drawn later: only the font has to be waited for
-  return (art: DragonArt) => {
-  const height = relief(1024, 1024, (c, layer) => {
-    for (const [n, r, draw, w] of [[12, 440, drift, 236], [20, 331, curl, 84]] as const)
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        draw(lay, c, art, 512 + Math.sin(a) * r, 512 - Math.cos(a) * r, w, a);
-      }
-    layer(() => {
-      for (const r of [502, 385, 278]) {
-        c.beginPath();
-        c.arc(512, 512, r, 0, 7);
-        c.stroke();
-      }
-    });
-    layer(() => {
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.font = `400 440px ${fam}`;
-      c.fillText('林', 512, 522);
-    });
-  });
-  // What glows: the character first, the ornament barely
-  const lit = canvas(1024, 1024, (c) => {
-    c.fillStyle = '#0c0c0c';
-    c.fillRect(0, 0, 1024, 1024);
-    c.fillStyle = '#fff';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = `400 440px ${fam}`;
-    c.fillText('林', 512, 522);
-  });
-  return { matter: sculpt(height, { depth: 4 }), lit: texture(lit, { color: true }) };
-  };
-}
-
 /** Soft round falloff, for glows and dust. */
 export function glowSprite() {
   const el = canvas(128, 128, (c) => {
@@ -736,179 +668,7 @@ export function band(art: DragonArt, belt: boolean) {
   );
 }
 
-/** The panel hanging from the belt. It runs downward, seen upside down by the drawing. */
-export function apron(art: DragonArt) {
-  const W = 512;
-  const H = 1536;
-  const turned = (f: Paint): Paint => (c) => {
-    c.save();
-    c.translate(W, H);
-    c.rotate(Math.PI);
-    f(c);
-    c.restore();
-  };
-  return embroidery(
-    W,
-    H,
-    turned((c) => {
-      damask(c, W, H, '#8a140d', '#9c2015', 110);
-      c.fillStyle = '#17101a';
-      c.fillRect(0, 0, 58, H);
-      c.fillRect(W - 58, 0, 58, H);
-      c.fillRect(0, H - 90, W, 90);
-    }),
-    turned((c) => {
-      c.save();
-      c.beginPath();
-      c.rect(66, 0, W - 132, H - 98);
-      c.clip();
-      sea(c, W, H - 300, 62, 5);
-      drift(stamp, c, art, 165, 130, 200);
-      drift(stamp, c, art, 360, 215, 180);
-      drift(stamp, c, art, 256, 1140, 220);
-      c.restore();
-      stamp(c, art.tall, W / 2, 690, 400, 860);
-      for (const x of [58, W - 66]) c.fillRect(x, 0, 8, H - 90);
-      c.fillRect(58, H - 98, W - 116, 8);
-      for (const x of [0, W - 8]) c.fillRect(x, 0, 8, H);
-      c.fillRect(0, H - 12, W, 12);
-      for (let i = 0; i < 26; i++) for (const d of [-1, 1]) curl(stamp, c, art, W / 2 + d * (W / 2 - 31), 32 + i * 55, 46, (d * Math.PI) / 2);
-      for (let i = 0; i < 6; i++) curl(stamp, c, art, 101 + i * 62, H - 53, 62);
-    })
-  );
-}
-
-/** Skin, eyes, brows and lips, wrapped around the head. Front in the middle; height is linear. */
-export function faceSkin() {
-  const W = 2048;
-  const H = 1024;
-  const X = (a: number) => W * (0.5 + a / (Math.PI * 2));
-  const Y = (h: number) => (H * (1 - h)) / 2;
-  const el = canvas(W, H, (c) => {
-    c.fillStyle = '#c8946a';
-    c.fillRect(0, 0, W, H);
-    const soft = (a: number, h: number, rx: number, ry: number, rgb: string, o: number) => {
-      c.save();
-      c.translate(X(a), Y(h));
-      c.scale(rx, ry);
-      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, `rgba(${rgb},${o})`);
-      g.addColorStop(1, `rgba(${rgb},0)`);
-      c.fillStyle = g;
-      c.fillRect(-1, -1, 2, 2);
-      c.restore();
-    };
-    soft(0, 0.55, 260, 130, '222,166,118', 0.5);
-    soft(0, -0.05, 70, 150, '226,170,124', 0.45);
-    soft(0, -0.75, 200, 130, '84,54,42', 0.4);
-    soft(0, -0.24, 60, 40, '176,92,66', 0.4);
-    for (const s of [-1, 1]) {
-      soft(s * 0.68, -0.15, 130, 110, '178,84,62', 0.42);
-      soft(s * 0.38, 0.1, 86, 50, '78,40,34', 0.55);
-      soft(s * 1.0, -0.6, 170, 170, '80,52,42', 0.4);
-      soft(s * 0.3, -0.3, 40, 60, '104,56,42', 0.4);
-      // Eye: long, narrow, calm
-      const x = X(s * 0.375);
-      const y = Y(0.068);
-      const lid = (up: number, down: number) => {
-        c.beginPath();
-        c.moveTo(x - s * 42, y + 5);
-        c.quadraticCurveTo(x - s * 6, y - up, x + s * 48, y - 7);
-        c.quadraticCurveTo(x + s * 4, y + down, x - s * 42, y + 5);
-      };
-      lid(27, 22);
-      c.save();
-      c.clip();
-      c.fillStyle = '#d9cdbf';
-      c.fillRect(x - 60, y - 40, 120, 80);
-      c.fillStyle = '#24120b';
-      c.beginPath();
-      c.arc(x + s * 1, y - 3, 16.5, 0, 7);
-      c.fill();
-      c.fillStyle = '#050302';
-      c.beginPath();
-      c.arc(x + s * 1, y - 3, 8, 0, 7);
-      c.fill();
-      c.fillStyle = 'rgba(255,240,220,0.95)';
-      c.beginPath();
-      c.arc(x + 5, y - 8, 3.4, 0, 7);
-      c.fill();
-      c.fillStyle = 'rgba(30,12,8,0.45)';
-      c.fillRect(x - 60, y - 24, 120, 13);
-      c.restore();
-      c.strokeStyle = '#1b0d08';
-      c.lineCap = 'round';
-      c.lineWidth = 6.5;
-      c.beginPath();
-      c.moveTo(x - s * 43, y + 6);
-      c.quadraticCurveTo(x - s * 6, y - 27, x + s * 56, y - 11);
-      c.stroke();
-      c.lineWidth = 2.5;
-      c.strokeStyle = 'rgba(70,34,24,0.8)';
-      c.beginPath();
-      c.moveTo(x - s * 38, y + 9);
-      c.quadraticCurveTo(x + s * 4, y + 24, x + s * 48, y - 5);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(x - s * 34, y - 14);
-      c.quadraticCurveTo(x - s * 2, y - 40, x + s * 52, y - 22);
-      c.stroke();
-      // Brow, hair by hair, rising outward
-      c.strokeStyle = 'rgba(16,9,6,0.85)';
-      for (let i = 0; i < 46; i++) {
-        const k = i / 45;
-        const bx = X(s * (0.17 + k * 0.48));
-        const by = Y(0.215 + Math.sin(k * Math.PI * 0.62) * 0.075) + ((i * 7) % 5) - 2;
-        const l = 17 * (1 - Math.abs(k - 0.4) * 0.9);
-        c.lineWidth = 3.4;
-        c.beginPath();
-        c.moveTo(bx, by + l * 0.5);
-        c.lineTo(bx + s * 13, by - l * 0.45);
-        c.stroke();
-      }
-    }
-    // Lips
-    c.fillStyle = 'rgba(134,52,44,0.85)';
-    c.beginPath();
-    c.moveTo(X(-0.25), Y(-0.492));
-    c.quadraticCurveTo(X(-0.08), Y(-0.415), X(0), Y(-0.44));
-    c.quadraticCurveTo(X(0.08), Y(-0.415), X(0.25), Y(-0.492));
-    c.quadraticCurveTo(X(0), Y(-0.65), X(-0.25), Y(-0.492));
-    c.fill();
-    c.strokeStyle = 'rgba(50,16,14,0.9)';
-    c.lineWidth = 4;
-    c.beginPath();
-    c.moveTo(X(-0.26), Y(-0.488));
-    c.quadraticCurveTo(X(0), Y(-0.51), X(0.26), Y(-0.488));
-    c.stroke();
-    // Fine grain, so that skin does not look like plastic
-    for (let i = 0; i < 5200; i++) {
-      const a = Math.sin(i * 12.9898) * 43758.5453;
-      const b = Math.sin(i * 78.233) * 12543.1234;
-      c.fillStyle = i % 2 ? 'rgba(255,214,176,0.07)' : 'rgba(80,36,20,0.09)';
-      c.fillRect((a - Math.floor(a)) * W, (b - Math.floor(b)) * H, 5, 5);
-    }
-  });
-  return texture(el, { color: true });
-}
-
 // ── Around the throne ──────────────────────────────────────────────────────
-
-/** Back of the throne: a coiled dragon in the clouds, inside a fretted frame. */
-export function throneBack(art: DragonArt) {
-  return sculpt(
-    relief(768, 768, (c, layer) => {
-      layer(() => {
-        c.strokeRect(18, 18, 732, 732);
-        c.strokeRect(70, 70, 628, 628);
-      });
-      border(lay, c, art, 768, 768, 44, 42);
-      sky(c, art, 77, 77, 614, 614, 307);
-      lay(c, art.round, 384, 392, 620, 620);
-    }),
-    { depth: 4 }
-  );
-}
 
 /** Processional fan: a gold dragon on crimson silk, ringed with feathers. */
 export function fan(art: DragonArt) {
@@ -1065,4 +825,100 @@ export function paper(centre: string, edge: string) {
     c.fillRect(0, 0, 128, 128);
   });
   return texture(el, { color: true });
+}
+
+/** White marble, carved deep: a dragon in the clouds, as the moon would draw it. */
+export function waves() {
+  const [W, H] = [512, 640];
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [W, H];
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#10141f';
+  g.fillRect(0, 0, W, H);
+  g.lineCap = g.lineJoin = 'round';
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // Clouds: curls of three or four strokes, each lit from above
+  const curl = (x: number, y: number, r: number, turn: number) => {
+    for (const [dx, dy, tone, w] of [[2, 4, '#05070c', 13], [0, 0, '#a3adc4', 11], [-1, -2, '#ffffff', 6]] as const) {
+      g.strokeStyle = tone;
+      g.lineWidth = (w * r) / 34;
+      g.beginPath();
+      for (let i = 0; i <= 34; i++) {
+        const a = turn + (i / 34) * 7.4;
+        const k = r * (1 - (i / 34) * 0.86);
+        g.lineTo(x + dx + Math.cos(a) * k * 1.25, y + dy + Math.sin(a) * k * 0.8);
+      }
+      g.stroke();
+    }
+  };
+  for (let j = 0; j < 15; j++) for (let i = 0; i < 10; i++) curl(i * 60 + (j % 2) * 30 + rnd() * 24 - 14, j * 46 + rnd() * 20, 20 + rnd() * 22, rnd() * 6.3);
+  // The dragon: a body that turns three times on itself, scale by scale
+  const at = (t: number): [number, number] => [W / 2 + Math.sin(t * 11.5 + 0.9) * (165 - 50 * t), H * (0.92 - 0.8 * t) + Math.cos(t * 11.5) * 34];
+  for (const [o, tone, grow] of [[7, '#04060a', 12], [0, '#5a637a', 4], [-3, '#a9b3ca', 0]] as const)
+    for (let i = 0; i <= 260; i++) {
+      const t = i / 260;
+      const [x, y] = at(t);
+      g.fillStyle = tone;
+      g.beginPath();
+      g.arc(x + o * 0.4, y + o, 9 + 19 * Math.sin(Math.min(1, t * 1.25) * 2.4) + grow, 0, 7);
+      g.fill();
+    }
+  for (let i = 6; i < 250; i += 3) {
+    const t = i / 260;
+    const [[x, y], [x2, y2]] = [at(t), at(t + 0.004)];
+    const a = Math.atan2(y2 - y, x2 - x);
+    const r = 9 + 19 * Math.sin(Math.min(1, t * 1.25) * 2.4);
+    for (let k = -2; k <= 2; k++) {
+      const q = (k + (i % 2 ? 0.5 : 0)) * r * 0.42;
+      const [px, py] = [x - Math.sin(a) * q, y + Math.cos(a) * q];
+      g.strokeStyle = '#1b2233';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.arc(px, py, r * 0.27, a - 1.3, a + 1.3);
+      g.stroke();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.arc(px - 1, py - 2, r * 0.2, a - 1.1, a + 0.9);
+      g.stroke();
+    }
+  }
+  // Its head and claws
+  const [hx, hy] = at(1);
+  for (const [o, tone] of [[6, '#04060a'], [0, '#dfe6f6']] as const) {
+    g.fillStyle = g.strokeStyle = tone;
+    g.beginPath();
+    g.ellipse(hx - 6, hy + 6 + o, 50, 34, -0.4, 0, 7);
+    g.ellipse(hx - 50, hy + 26 + o, 34, 19, -0.5, 0, 7);
+    g.fill();
+    g.lineWidth = 9;
+    for (const [x1, y1, x2, y2] of [[10, -22, 78, -58], [20, -10, 92, -22], [-70, 34, -120, 74], [-64, 40, -84, 96]] as const) {
+      g.beginPath();
+      g.moveTo(hx + x1, hy + y1 + o);
+      g.quadraticCurveTo(hx + (x1 + x2) / 2, hy + y2 + o - 14, hx + x2, hy + y2 + o);
+      g.stroke();
+    }
+    for (const t of [0.3, 0.62]) {
+      const [x, y] = at(t);
+      for (const d of [-0.7, -0.2, 0.3, 0.8]) {
+        g.lineWidth = 11;
+        g.beginPath();
+        g.moveTo(x + 24, y + 24 + o);
+        g.quadraticCurveTo(x + 60, y + 34 + o, x + 74 + Math.cos(d) * 24, y + 42 + Math.sin(d) * 34 + o);
+        g.stroke();
+      }
+    }
+  }
+  g.fillStyle = '#0a0d15';
+  g.beginPath();
+  g.arc(hx - 16, hy - 2, 6, 0, 7);
+  g.fill();
+  g.strokeStyle = '#5d6780';
+  g.lineWidth = 16;
+  g.strokeRect(8, 8, W - 16, H - 16);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }

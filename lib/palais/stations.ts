@@ -18,11 +18,11 @@ export type Station = {
 
 export const STATIONS: Station[] = [
   { id: 'gate', anchor: 'accueil', screens: 3, land: 0 },
-  { id: 'hall', screens: 1.3 },
-  { id: 'gallery', anchor: 'projets', screens: 5.5, land: 1.05 },
-  { id: 'crossing', screens: 1.5 },
+  { id: 'hall', screens: 2 },
+  { id: 'gallery', anchor: 'projets', screens: 5.4, land: 1.05 },
+  { id: 'crossing', screens: 1.2 },
   { id: 'study', anchor: 'parcours', screens: 4, land: 0.8 },
-  { id: 'throne', anchor: 'contact', screens: 2.5, land: 1.3 }
+  { id: 'throne', anchor: 'contact', screens: 2.2, land: 1 }
 ];
 
 export const TOTAL = STATIONS.reduce((a, s) => a + s.screens, 0);
@@ -45,13 +45,13 @@ const { hall, gallery, study, throne } = FROM;
 /** When each text is fully there. It fades in just before, and out just after. */
 export const BLOCKS: Record<BlockId, [from: number, to: number]> = {
   title: [0, 0.17],
-  hall: [hall + 0.1, hall + 0.9],
+  hall: [hall + 0.9, hall + 1.7],
   project1: [gallery + 0.95, gallery + 1.75],
   project2: [gallery + 2.55, gallery + 3.35],
   project3: [gallery + 4.15, gallery + 4.95],
   skills: [study + 0.75, study + 1.65],
   path: [study + 2.25, study + 3.25],
-  contact: [throne + 1.3, END]
+  contact: [throne + 1, END]
 };
 export const FADE = 0.25;
 /** The title follows the first steps a little longer; the others are gone before the next painting comes. */
@@ -115,22 +115,8 @@ export function anchorAt(u: number): Anchor {
   return a;
 }
 
-/** Where the emperor starts walking in: as the visitor leaves the study. */
-export const EMPEROR_FROM = throne - 0.6;
-
 /** How open the gate is: it opens while one climbs. */
 export function opening(u: number): number {
   const t = Math.min(1, Math.max(0, (u - 1.15) / 1.15));
   return t * t * (3 - 2 * t);
-}
-
-/**
- * How deep into the palace, 0 at the courtyard, 1 before the throne. The gate
- * and the hall were composed on this scale; the side rooms do not move it.
- */
-export function depth(u: number): number {
-  const line = (a: number, b: number, from: number, to: number) => from + ((u - a) / (b - a)) * (to - from);
-  if (u <= 3.2) return Math.max(0, u / 5.8);
-  if (u <= EMPEROR_FROM) return line(3.2, EMPEROR_FROM, 3.2 / 5.8, 0.6);
-  return Math.min(1, line(EMPEROR_FROM, BLOCKS.contact[0], 0.6, 1));
 }

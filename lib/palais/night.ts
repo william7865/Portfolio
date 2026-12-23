@@ -1,91 +1,75 @@
 import type { Courtier } from './court';
-import type { Steps } from './entrance';
-import { TERRACE as P } from './rooms';
-import { BLOCKS } from './stations';
+import { COLUMNS, TERRACE as P } from './rooms';
 
 /**
- * The audience at night. As the emperor sits down, the lanterns of the hall die
- * one after the other; when light comes back the hall has become a place under
- * the sky, and he is a giant. This is where everything stands in it, and what
- * happens when. No 3D in here.
+ * The great hall: a place under the sky, where the emperor is a giant. This is
+ * where everything stands in it, and what happens there while the film plays
+ * (see film.ts for its camera). Seconds are those of the film. No 3D in here.
  */
 
-/** The hall under the sky: a mirror of black stone between two lanes, walls of cloth. */
+/** A mirror of black stone on either side of a carpet, two lanes for the court, walls of cloth. */
 export const NIGHT = {
-  /** Foot of the giant's throne, and how much larger it is than in the hall. */
-  throne: { y: P + 3.2, z: -60, scale: 3.5 },
-  /** From the foot of the stairs to their top. */
-  stairs: { from: -46, to: -51, half: 6.6, steps: 12 },
-  /** Half widths: the carpet in the middle, the mirror, the lanes of the court, the line of the columns. */
-  runner: 1.2,
+  /** Where the giant's feet are. */
+  throne: { y: P + 3.2, z: -60 },
+  /** Two flights: a wide one, a landing, a narrow one with a white dragon in its middle. */
+  lower: { from: -46, to: -48, half: 6, steps: 4, rise: 1.1 },
+  upper: { from: -48.7, to: -51.4, half: 3.6, steps: 8, slab: 1.35 },
+  /** Half widths: the carpet, its golden border, the mirror, the lanes of the court, the line of the columns. */
+  runner: 0.82,
+  border: 0.26,
   mirror: 3.2,
   lane: 8,
-  columns: 9.7,
-  /** Height of the lanes. */
-  curb: 0.22,
-  rows: [4.5, -3.5, -11.5, -19.5, -27.5, -35.5, -43.5],
-  height: 23,
-  /** Who comes before him, alone. */
-  visitor: { x: -0.8, z: -17.2 }
+  columns: COLUMNS.x,
+  /** Heights: of the lanes, and of the step the cloths lie on. */
+  curb: 0.35,
+  ledge: 0.95,
+  rows: COLUMNS.rows,
+  height: 17.6,
+  /** The walls behind the cloths. */
+  wall: 11.45
 } as const;
 
-/** From there on, whoever is not watching the film stands in it, before the letter. */
-export const NIGHT_FROM = BLOCKS.contact[0] - 0.3;
+/** Where the visitor's double stands, and who waits alone at the foot of the stairs. */
+export const DOUBLE = { x: 0.15, z: -18.95 } as const;
+export const ALONE = { x: -0.1, z: -41 } as const;
 
-/** The court of the night: bowed from the first instant, in two files on each side. */
-export const NIGHT_COURT: Courtier[] = Array.from({ length: 11 }, (_, i) => -15.4 - i * 2.75).flatMap((z, i) =>
-  [4.55, 6.75].flatMap((x, file) =>
+/** The court, bowed from the first instant, in two files on each side, from the gate to the stairs. */
+export const NIGHT_COURT: Courtier[] = Array.from({ length: 13 }, (_, i) => -10 - i * 2.75).flatMap((z, i) =>
+  [4.35, 7].flatMap((x, file) =>
     [-1, 1].map((side) => ({
       x: side * (x + (i % 2) * 0.12),
       z: z - file * 1.2,
       y: NIGHT.curb,
       ry: Math.PI - side * 0.05,
-      rank: file ? ('official' as const) : ('minister' as const),
-      far: z - NIGHT.throne.z
+      rank: file ? ('official' as const) : ('minister' as const)
     }))
   )
 );
 
-/** The night, instant by instant. */
+/** The hall, instant by instant. */
 export type Night = {
-  /** The hall has given way to the night. */
-  on: boolean;
-  /** How far the dark has come from the gate, as the z of the last lantern it blew out. */
-  out: number;
-  /** 0..1: nothing at all is seen. */
-  black: number;
-  /** The sky behind the pavilion. */
-  glow: number;
-  /** How far the lamps at the foot of the cloths have caught, as a z. */
-  foot: number;
-  /** The light on him. */
-  king: number;
-  /** His dragon, as a shadow: how far along its flight, how whole. */
-  head: number;
+  /** Metres its dragon has flown past the place where it first stops to look, and how open its jaws are. */
+  dragon: number;
+  jaws: number;
+  /** Radians its head is raised. */
+  rears: number;
+  /** 0..1: how much of it is there; then seconds since it went to pieces, or -1. */
   whole: number;
-  /** 0..1: the court is ash. */
+  burst: number;
+  /** How far the ash has come, in metres from the visitor, or -1 before it starts. */
   ash: number;
-  /** Someone stands before him. */
-  visitor: boolean;
+  /** The lightning: 0..1 the glow, the white lines along the cloak, the colours it leaves; and which bolts. */
+  glow: number;
+  lines: number;
+  split: number;
+  bolt: number;
+  /** 0..1: the double lowers his hand. */
+  rests: number;
+  /** Metres the double has walked, how far ahead of them the child is, and how far to the right. */
+  walked: number;
+  leads: number;
+  strays: number;
 };
-
-const LIT = 100;
-export const DAY: Night = { on: false, out: LIT, black: 0, glow: 0, foot: LIT, king: 0, head: 0, whole: 0, ash: 0, visitor: false };
-/** Once the film is over, or for whoever comes straight to the letter. */
-export const REST: Night = { on: true, out: LIT, black: 0, glow: 1, foot: -LIT, king: 1, head: 1, whole: 0, ash: 1, visitor: false };
-
-/** Beyond this, one stands before the giant. */
-export const NIGHT_LASTS = { lanterns: 3.1, reveal: 5, dragon: 3.8, ash: 3.1, walk: 3.9 };
-
-/** When each part of the night begins, in his seconds. */
-export function nightfall({ walk, pause, sitting }: Steps) {
-  const lanterns = walk + pause + sitting + 1.1;
-  const reveal = lanterns + NIGHT_LASTS.lanterns;
-  const dragon = reveal + NIGHT_LASTS.reveal;
-  const ash = dragon + NIGHT_LASTS.dragon;
-  const steps = ash + NIGHT_LASTS.ash;
-  return { lanterns, reveal, dragon, ash, steps, ends: steps + NIGHT_LASTS.walk };
-}
 
 const line = (e: number, a: number, b: number) => Math.min(1, Math.max(0, (e - a) / (b - a)));
 const smooth = (e: number, a: number, b: number) => {
@@ -93,43 +77,70 @@ const smooth = (e: number, a: number, b: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Where along its flight the dragon stops to look. */
-export const STARES = 0.72;
-
-/** @param e seconds since the emperor set off */
-export function nightAt(e: number, steps: Steps): Night {
-  const at = nightfall(steps);
-  if (e < at.lanterns) return DAY;
-  const snap = at.lanterns + 2.3;
-  const on = e >= snap + 0.25;
-  const wakes = at.reveal + 3.6;
-  const stares = at.dragon + 1.3;
-  const leaves = at.dragon + 2.6;
-  return {
-    on,
-    out: on ? LIT : 2 - 50 * Math.pow(line(e, at.lanterns + 0.2, snap - 0.35), 0.9),
-    black: e < at.reveal ? smooth(e, snap, snap + 0.1) : 1 - smooth(e, at.reveal, at.reveal + 0.5),
-    glow: smooth(e, at.reveal, at.reveal + 1.7),
-    foot: 6 - (6 + LIT) * line(e, at.reveal + 0.9, at.reveal + 4),
-    king: smooth(e, at.reveal + 2.9, at.reveal + 3.35),
-    head: STARES * (1 - Math.pow(1 - line(e, wakes, stares), 2)) + (1 - STARES) * Math.pow(line(e, leaves, leaves + 2.4), 1.7),
-    whole: smooth(e, wakes, wakes + 0.4) * (1 - smooth(e, leaves - 0.1, at.ash)),
-    ash: line(e, at.ash + 0.15, at.steps + 0.3),
-    visitor: on && e < at.ends
+/** Values at given seconds, joined by curves that never overshoot. */
+export function track(keys: readonly (readonly [number, number])[]) {
+  const d = keys.slice(1).map(([t, v], i) => (v - keys[i]![1]) / (t - keys[i]![0]));
+  const m = keys.map((_, i) => {
+    const [a, b] = [d[i - 1], d[i]];
+    if (a === undefined || b === undefined || a * b <= 0) return 0;
+    return (2 * a * b) / (a + b);
+  });
+  return (e: number) => {
+    let i = 0;
+    while (i < keys.length - 2 && e > keys[i + 1]![0]) i++;
+    const [ta, a] = keys[i]!;
+    const [tb, b] = keys[i + 1]!;
+    const h = tb - ta;
+    const t = Math.min(1, Math.max(0, (e - ta) / h));
+    const [t2, t3] = [t * t, t * t * t];
+    return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * h * m[i]! + (3 * t2 - 2 * t3) * b + (t3 - t2) * h * m[i + 1]!;
   };
 }
 
-/** How much of someone is ash: it takes them from the throne to the gate. */
-export function ashOf(ash: number, far: number): number {
-  const first = (far / 48) * 0.6;
-  return line(ash, first, first + 0.4);
+/** It comes over the cloths, stops to look, draws back, then opens its jaws on the hall and goes to pieces. */
+const DRAGON = { comes: 2.9, stops: 4.2, gone: 8.4 };
+const flight = track([[DRAGON.comes, -19], [3.6, -6.5], [DRAGON.stops, -0.6], [5.2, 0], [5.6, 0.1], [6.2, 0.6], [6.8, 1.2], [7.6, 3.2], [8.2, 4.6], [9.4, 5.6]]);
+const jaws = track([[DRAGON.comes, 0.3], [5.2, 0.26], [6, 0], [6.4, 0.2], [6.8, 0.5], [7.2, 0.62], [8.1, 0.56], [9.4, 0.56]]);
+const rears = track([[DRAGON.stops, 0], [5.3, 0], [6.2, -0.06], [6.8, -0.12], [7.4, -0.05], [8.2, -0.03], [9.4, 0]]);
+/** Half hidden by the visitor's double, the child goes first, then lets them catch up. */
+const strays = track([[14.9, 0], [16, 0.36], [17.5, 0.36], [18.4, 0.43], [19, 0.29], [19.6, 0.17], [20.5, -0.04]]);
+const leads = track([[14.9, 1], [16, 0.6], [17.5, 1.05], [18.4, 1.2], [19, 0.75], [20.5, 0.85]]);
+const walk = track([[14.9, 0], [16, 0.75], [18.6, 2.5], [20, 3.55], [33.4, 5.3]]);
+
+/** Seconds at which the court goes to ash, and at which the lightning strikes. */
+export const ASH = { from: 7.8, to: 10, reach: 36 };
+export const STORM = { from: 11.5, to: 13.15 };
+
+/** @param e seconds since the film started, 0 before it */
+export function nightAt(e: number): Night {
+  const s = e - STORM.from;
+  // It never burns evenly
+  const flicker = 0.8 + 0.2 * Math.sin(s * 41) * Math.sin(s * 23 + 1);
+  return {
+    dragon: flight(e),
+    jaws: jaws(e),
+    rears: rears(e),
+    whole: smooth(e, DRAGON.comes, DRAGON.comes + 0.4) * (1 - smooth(e, DRAGON.gone - 0.15, DRAGON.gone + 0.3)),
+    burst: e < DRAGON.gone - 0.2 ? -1 : e - DRAGON.gone + 0.2,
+    // Past the last of them it goes on, for what still floats in the air
+    ash: e < ASH.from ? -1 : Math.min(140, ASH.reach * line(e, ASH.from, ASH.to) + 40 * Math.max(0, e - ASH.to)),
+    glow: smooth(s, 0.02, 0.3) * (1 - smooth(s, 1.0, 1.3)) * flicker,
+    lines: smooth(s, 0, 0.25) * (1 - smooth(s, 1.42, 1.66)),
+    split: smooth(s, 1.18, 1.3) * (1 - smooth(s, 1.5, 1.66)),
+    // A new one every eighth of a second, sometimes none
+    bolt: s < 0.05 || s > 0.91 ? -1 : Math.floor((s - 0.05) / 0.123),
+    rests: smooth(s, 0.35, 0.85),
+    walked: walk(e),
+    leads: leads(e),
+    strays: strays(e)
+  };
 }
 
-/** What he says, and when. The words are in the messages. */
-export type Line = 'who' | 'speak';
-export function voiceAt(e: number, steps: Steps): { line: Line; force: number } | null {
-  const at = nightfall(steps);
-  for (const [line, from, to] of [['who', at.reveal + 3.5, at.dragon + 2.6], ['speak', at.steps + 0.5, at.ends - 0.7]] as const)
-    if (e > from && e < to) return { line, force: smooth(e, from, from + 0.5) * (1 - smooth(e, to - 0.5, to)) };
-  return null;
-}
+/** Before the film, and once it is over. */
+export const EVE = nightAt(0);
+export const AFTER = nightAt(33.4);
+
+/** Where the ash has to come for someone to start burning: it takes on the right, a few steps ahead, and spreads from there, more or less. */
+export const ashFrom = ({ x, z }: { x: number; z: number }) => (z > -23 ? 1.1 : 0.7) * Math.abs(z + 23) + (x < 0 ? 5 : 0) + 2.5 * (1 + Math.sin(z * 12.9 + x * 7.3));
+/** How much of someone is ash. */
+export const ashOf = (ash: number, who: { x: number; z: number }) => (ash < 0 ? 0 : line(ash, ashFrom(who), ashFrom(who) + 45));

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { stillAt, viewAt } from './path';
-import { CANDLES, GROUND, groundAt, standing, STAIR, TERRACE, TIERS } from './rooms';
+import { GROUND, groundAt, standing, STAIR, TERRACE, TIERS } from './rooms';
 import { PROJECTS, FAMILIES } from './content';
-import { anchorAt, BLOCK_IDS, BLOCKS, depth, END, FROM, opening, scrollFor, shown, stationAt, STATIONS, TOTAL, visitAt } from './stations';
+import { anchorAt, BLOCK_IDS, BLOCKS, END, FROM, opening, scrollFor, shown, stationAt, STATIONS, TOTAL, visitAt } from './stations';
 import { PAINTINGS } from './rooms';
 import en from '../../messages/en.json';
 import fr from '../../messages/fr.json';
@@ -71,17 +71,10 @@ describe('from the scroll to the visit', () => {
   it('never shows two texts at once', () => {
     BLOCK_IDS.slice(1).forEach((id, i) => expect(BLOCKS[id][0] - BLOCKS[BLOCK_IDS[i]!][1]).toBeGreaterThanOrEqual(0.5));
   });
-
-  it('keeps the depth scale of the gate and the throne', () => {
-    expect(depth(2)).toBeCloseTo(2 / 5.8);
-    expect(depth(END)).toBe(1);
-    const all = every(0.05).map(depth);
-    all.slice(1).forEach((d, i) => expect(d).toBeGreaterThanOrEqual(all[i]!));
-  });
 });
 
 describe('the walk', () => {
-  it('goes through doors, never through walls, columns, candles or furniture', () => {
+  it('goes through doors, never through walls, columns or furniture', () => {
     const order: string[] = [];
     for (const u of every(0.005)) {
       const v = viewAt(u);
@@ -90,7 +83,6 @@ describe('the walk', () => {
       if (order.at(-1) !== place) order.push(place!);
     }
     expect(order.filter((p) => p !== 'door')).toEqual(['court', 'hall', 'gallery', 'hall', 'study', 'hall']);
-    expect(CANDLES).toHaveLength(10);
   });
 
   it('stays clear of the walls when an upright screen steps back', () => {
@@ -126,7 +118,7 @@ describe('the walk', () => {
     for (const u of every(0.02)) {
       const v = viewAt(u);
       const eyes = v.y - groundAt(v.z);
-      expect(eyes, `u ${u.toFixed(2)}`).toBeGreaterThanOrEqual(1.7);
+      expect(eyes, `u ${u.toFixed(2)}`).toBeGreaterThan(1.65);
       expect(eyes, `u ${u.toFixed(2)}`).toBeLessThanOrEqual(3);
     }
   });

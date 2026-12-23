@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { AUDIENCE, type Frame } from '@/lib/palais/film';
+import type { Frame } from '@/lib/palais/film';
 import { viewAt, type View } from '@/lib/palais/path';
+import { FROM } from '@/lib/palais/stations';
 
 /** From the walk (lib/palais/path.ts) and the film (film.ts) to the camera: arrival, last steps, pointer, screen shape. */
 
@@ -24,7 +25,6 @@ const right = new THREE.Vector3();
 /**
  * @param arrival 0 → 1, the descent from the sky on first load
  * @param gaze    eased pointer position, -1..1 on both axes
- * @param audience 0 → 1, the last steps toward the seated emperor
  * @param film     what the film shows, and 0 → 1 how much of it one sees
  * @param lean     radians: a walker leans into the turns
  */
@@ -34,14 +34,14 @@ export function placeCamera(
   arrival: number,
   gaze: { x: number; y: number },
   t: number,
-  { audience = 0, film = null as Frame | null, held = 0, lean = 0 } = {}
+  { film = null as Frame | null, held = 0, lean = 0 } = {}
 ) {
   const upright = camera.aspect < 1;
   viewAt(u, view);
   const back = upright ? view.back : 0;
   pos.set(view.x + Math.sin(view.yaw) * back, view.y, view.z + Math.cos(view.yaw) * back);
-  // A point on the line of sight: across the courtyard on arrival, the throne at the end
-  const away = arrival < 1 ? 36 : 9.1;
+  // A point on the line of sight: across the courtyard on arrival
+  const away = arrival < 1 ? 36 : 20;
   const level = Math.cos(view.pitch);
   look.set(-Math.sin(view.yaw) * level, Math.sin(view.pitch), -Math.cos(view.yaw) * level).multiplyScalar(away).add(pos);
   if (arrival < 1) {
@@ -50,14 +50,9 @@ export function placeCamera(
     pos.lerpVectors(other.set(...ARRIVAL.pos), pos, e);
     look.lerpVectors(other.set(...ARRIVAL.look), look, e);
   }
-  if (audience > 0) {
-    pos.lerp(other.set(...AUDIENCE.pos), audience);
-    look.lerp(other.set(...AUDIENCE.look), audience);
-  }
   const seen = film ? held : 0;
   if (film && seen > 0) {
     pos.lerp(other.set(...film.pos), seen);
-    if (upright) pos.x += film.tall * seen;
     look.lerp(other.set(...film.look), seen);
   }
   // A walker is never perfectly still
@@ -73,19 +68,19 @@ export function placeCamera(
   camera.position.y += gaze.y * 0.12 * free;
   camera.rotateY(-gaze.x * 0.11 * free);
   camera.rotateX(gaze.y * 0.06 * free);
-  camera.rotateZ(THREE.MathUtils.lerp(lean, THREE.MathUtils.degToRad(film?.roll ?? 0), seen));
+  camera.rotateZ(lean * (1 - seen));
 
   // The lens: what the walk and the film ask for, opened on an upright screen
-  const { lerp } = THREE.MathUtils;
-  const lens = lerp(lerp(view.fov, AUDIENCE.fov, audience), film?.fov ?? view.fov, seen) / 43;
-  camera.fov = upright ? 62 * Math.pow(lens, 0.7) : (camera.aspect > 2 ? 38 : 43) * lens;
-  const aside = lerp(view.aside, film?.aside ?? 0, seen);
+  const { lerp, smoothstep } = THREE.MathUtils;
+  const lens = lerp(view.fov, film?.fov ?? view.fov, seen) / 43;
+  camera.fov = upright ? 62 * Math.pow(lens, 0.7) : 43 * lens;
+  const aside = view.aside * (1 - seen);
   const { aspect } = camera;
   camera.setViewOffset(
     aspect,
     1,
     upright ? 0 : -aside * ASIDE.wide * aspect,
-    upright ? aside * lerp(ASIDE.upright, ASIDE.throne, Math.max(audience, seen)) : 0,
+    upright ? aside * lerp(ASIDE.upright, ASIDE.throne, smoothstep(u, FROM.throne, FROM.throne + 1)) : 0,
     aspect,
     1
   );

@@ -124,7 +124,12 @@ export function createFurnish(shop: Workshop) {
   const worn = (x: THREE.MeshStandardMaterial) => ({ map: x.map, normalMap: x.normalMap, roughnessMap: x.roughnessMap, metalnessMap: x.metalnessMap, metalness: 1 });
 
   const share = async () => {
-    const [lantern, night, propsC, propsN, propsO, woodC, woodN, woodO] = await Promise.all([
+    const board = (name: string, color = false) =>
+      picture(`/palais/dark_wooden_planks_${name}.jpg`, color).then((t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        return t;
+      });
+    const [lantern, night, propsC, propsN, propsO, woodC, woodN, woodO, boardC, boardN, boardA] = await Promise.all([
       open('lantern'),
       own('night-map', true),
       own('props-map', true),
@@ -132,7 +137,10 @@ export function createFurnish(shop: Workshop) {
       own('props-orm'),
       own('wood-map', true),
       own('wood-n'),
-      own('wood-orm')
+      own('wood-orm'),
+      board('diffuse', true),
+      board('nor_gl'),
+      board('arm')
     ]);
     const { map, orm } = swatches(lantern.meta.plain);
     const props = { map: propsC, normalMap: propsN, roughnessMap: propsO, metalnessMap: propsO, metalness: 1 };
@@ -143,6 +151,7 @@ export function createFurnish(shop: Workshop) {
       looks: {
         props,
         wood: { map: woodC, normalMap: woodN, roughnessMap: woodO, roughness: 0.62, color: '#a08078' },
+        planks: { map: boardC, normalMap: boardN, roughnessMap: boardA, roughness: 0.62, color: '#8a6a58' },
         plain: { map, roughnessMap: orm, metalnessMap: orm, metalness: 1 }
       } satisfies Looks
     };
@@ -162,11 +171,6 @@ export function createFurnish(shop: Workshop) {
       shiny.push(material);
       return material;
     };
-    const planks = m.wood.map((t) => {
-      const own = t.clone();
-      own.repeat.set(1, 1);
-      return own;
-    });
     const known: Looks = {
       ...shared.looks,
       silk: matterProps(drawn.silk),
@@ -176,7 +180,6 @@ export function createFurnish(shop: Workshop) {
       chased: worn(m.goldChased),
       painted: { ...worn(m.painted), color: '#a89c94' },
       plaster: matterProps(drawn.plaster),
-      planks: { map: planks[0], normalMap: planks[1], roughnessMap: planks[2], roughness: 0.62, color: '#8a6a58' },
       carpet: { ...worn(m.rug), metalness: m.rug.metalness },
       brush: shared.looks.plain,
       roller: shared.looks.wood,

@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { cutout, plain, std, woodLattice } from './build';
+import { plain, std, woodLattice } from './build';
 import type { DragonArt, DragonKit } from './dragon';
 import { matterProps, sculpt, type Matter } from './relief';
-import { lamplit } from './lanterns';
 import * as tex from './textures';
 
 /** What the whole palace is made of. Shared, so that its rooms share their shaders too. */
@@ -12,7 +11,7 @@ type Stone = [colour: THREE.Texture, normal: THREE.Texture, arm: THREE.Texture];
 
 export const carved = (m: Matter, scale = 1) => std(matterProps(m, scale));
 
-export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonKit; lacN: THREE.Texture; stone: Stone; wood: Stone }) {
+export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonKit; lacN: THREE.Texture; stone: Stone }) {
   const { high, art, kit, lacN } = c;
   const stoneN = c.stone[1];
   const lacquerLook = { color: '#6f0b06', roughness: 0.5, normalMap: lacN, normalScale: new THREE.Vector2(0.5, 0.5) };
@@ -26,8 +25,6 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
   goldChased.userData.tile = 0.62;
   const goldBand = carved(tex.ring(art));
   const goldScales = carved(sculpt(kit.skin, { depth: 2.4, soft: 1.5, rough: [0.55, 0.24] }));
-  const cuffArt = tex.goldCuff(art);
-  const cuff = cutout({ ...matterProps(cuffArt.matter), alphaMap: cuffArt.alpha });
   const tile = std({ color: '#d98d1e', roughness: 0.32, side: THREE.DoubleSide, emissive: '#2a1603' });
   const under = std({ color: '#240a07', roughness: 0.9, side: THREE.DoubleSide });
   const marble = std({ color: '#8d8f96', roughness: 0.72, normalMap: stoneN });
@@ -53,7 +50,6 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
   });
   // Close windows are light behind paper, and a lattice of real wood in front
   const warmPaper = new THREE.MeshBasicMaterial({ map: tex.paper('#ffbd66', '#9a3f14'), color: new THREE.Color(1.2, 1.05, 0.95) });
-  const coolPaper = new THREE.MeshBasicMaterial({ map: tex.paper('#b4d0ff', '#4467b0'), color: new THREE.Color(1.4, 1.5, 1.8) });
   const lattice = woodLattice();
   const redLantern = new THREE.MeshBasicMaterial({
     map: tex.lanternSkin('#ff8a34', '#ff3a12', '#8a0d04', 18),
@@ -70,13 +66,10 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
   ]);
   const tasselMat = std({ color: '#a3160a', roughness: 0.7, emissive: '#3a0502' });
 
-  for (const x of [warmWindow, warmPaper, coolPaper, redLantern, paperLantern]) lamplit(x);
-
   return {
     stone: c.stone,
-    wood: c.wood,
-    lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, cuff, tile, under, marble, bronze, painted, rug, jade, azure, slab, runner,
-    warmWindow, warmPaper, coolPaper, redLantern, paperLantern,
+    lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, tile, under, marble, bronze, painted, rug, jade, azure, slab, runner,
+    warmWindow, warmPaper, redLantern, paperLantern,
     lattice, tassel, tasselMat
   };
 }

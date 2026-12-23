@@ -172,7 +172,12 @@
     "back": "Back to the gate",
     "skip": "Skip the scene",
     "voice": {
-      "who": "Who dares come before me?",
+      "edicts": "Three edicts I have sent.",
+      "absent": "And the one I summoned has not come.",
+      "laughs": "Ha, ha, ha.",
+      "silent": "Lin does not answer my call.",
+      "wants": "What does he want…",
+      "revolt": "…to rebel?",
       "speak": "Speak. I am listening."
     }
   }

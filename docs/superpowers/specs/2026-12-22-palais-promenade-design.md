@@ -277,3 +277,24 @@ ni proposé en PR sans que William ait vu le résultat et donné son accord.
 Noms et découpage exacts des fichiers ; dimensions et objets de détail des pièces ; courbes de la caméra ;
 côté où se place chaque texte ; dessin de la fiche, de la feuille et des peintures à l'encre ; façon de
 détecter le clic sur une peinture ; ordre de chargement ; traduction anglaise des quelques textes nouveaux.
+
+## 10. Modification du 23/12/2026 : la grande salle devient la scène de la vidéo
+
+Demande de William : la scène de nuit dès l'entrée, « exactement pareil » que la vidéo Douyin qu'il a envoyée,
+du début à la fin. Ce qui suit remplace le trône tel que décrit en 4 et 5.3.
+
+- **La salle** : un seul grand lieu bleu nuit derrière la porte, à ciel ouvert, entre deux rangées de colonnes et
+  de tissus, avec l'empereur géant déjà assis au fond. Son arrivée à pied disparaît (elle reste dans git).
+- **La scène** : elle démarre à quelques pas de l'entrée et dure 33 secondes, en un seul plan derrière la silhouette
+  d'un visiteur : le dragon, la cour prosternée qui part en cendres, l'éclair, l'enfant qui rejoint l'homme.
+  Images, cadrage et minutage suivent la vidéo (`lib/palais/film.ts`, `lib/palais/night.ts`).
+- **La navigation** : « Passer la scène » ou Échap la termine ; remonter la page la quitte, et elle rejoue au retour ;
+  vue ou passée, elle ne revient plus. Un lien direct vers une pièce ne la déclenche pas. Mouvement réduit : l'image
+  finale, sans la scène.
+- **Les deux pièces** gardent leur décor ; on y passe entre les tissus de la salle, qui s'écartent.
+- **La lettre** : au pied des marches, l'empereur donne la parole, puis la feuille se déroule.
+- **Rien ne vient du jeu ni de la vidéo** : modèles, textures et sons sont faits pour ce site. Dans les paroles, le nom
+  du personnage est remplacé par Lin.
+
+Mesuré sur le Mac de William : 60 images/s pendant la scène, 50 à 60 ailleurs ; 4,7 Mo sur ordinateur et 3,7 Mo sur
+téléphone avant l'ouverture ; prête en 2 s environ quand le site est servi par le Mac.

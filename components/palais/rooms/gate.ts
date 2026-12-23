@@ -3,10 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { cutout, instances, lathe, mat4, merged, Pile, plain, random, solo, std } from '../build';
 import * as fx from '../effects';
 import { GlossyFloor } from '../GlossyFloor';
-import { lamplit } from '../lanterns';
 import type { Workshop } from '../materials';
 import { buildRoof, figureGeometry, type RoofSpec } from '../roof';
-import { columnDragon } from '../throne';
+import { columnDragon } from '../wound';
 import { beam, brackets } from '../timber';
 import { AVENUE } from '@/lib/palais/court';
 import { GROUND as G, STAIR, TERRACE as P, TIERS } from '@/lib/palais/rooms';
@@ -70,11 +69,14 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
   const gateBars: THREE.Matrix4[] = [];
   const outside = new THREE.Group();
   const doors = new THREE.Group();
+  /** What stands where the great hall is: seen from the sky only, before the gate opens on it. */
+  const beyond = new THREE.Group();
+  outside.add(beyond);
 
   // ── Night, mountains, mist ───────────────────────────────────────────────
   const sky = fx.sky();
   outside.add(sky);
-  outside.add(
+  beyond.add(
     fx.mountains(-150, 46, 3.1, '#2a1620', '#0f0f1e'),
     fx.mountains(-118, 32, 5.7, '#241219', '#0b0a15'),
     fx.mountains(-92, 20, 9.2, '#1c0e14', '#08070e')
@@ -88,7 +90,7 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
   mists.forEach(([z, w, h, y, c, o], i) => {
     const m = fx.mist(w, h, c, o, i * 7.3);
     m.position.set(0, y, z);
-    outside.add(m);
+    (z < 0 ? beyond : outside).add(m);
   });
   outside.add(fx.skyLanterns(high ? 90 : 45));
   // Beyond the wall the city drowns in mist: sheets lying low, seen from the sky on arrival
@@ -97,7 +99,7 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
     m.rotation.x = -Math.PI / 2;
     m.position.set(0, y, z);
     m.renderOrder = 4;
-    outside.add(m);
+    beyond.add(m);
   }
 
   await pause();
@@ -325,7 +327,8 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
   ]);
   const rafterGeo = new THREE.BoxGeometry(0.13, 0.13, 1.7);
   const figureGeo = figureGeometry();
-  const roof = (spec: RoofSpec, ...at: THREE.Matrix4[]) => {
+  const roof = (spec: RoofSpec, ...at: THREE.Matrix4[]) => raise(outside, spec, ...at);
+  const raise = (to: THREE.Group, spec: RoofSpec, ...at: THREE.Matrix4[]) => {
     const r = buildRoof(spec);
     const g = new THREE.Group();
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, cast = true) => {
@@ -340,7 +343,7 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
       g.add(instances(rafterGeo, greens, there(r.rafters), { cast: false }));
       g.add(instances(figureGeo, tile, there(r.figures), { cast: false }));
     }
-    outside.add(g);
+    to.add(g);
   };
   roof(
     { topX: LAST + 0.1, topZ: 9.4, eaveX: 28.4, eaveZ: 13.6, yTop: FLOOR + 0.4, yEave: 11.5, lift: 1.5, pitch: 0.5, skirt: true, sides: [0, 1, 3] },
@@ -348,16 +351,18 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
   );
   roof({ topX: 15.5, topZ: 0.16, eaveX: 27, eaveZ: 13.2, yTop: 32, yEave: 18.9, lift: 2.3, pitch: 0.6 }, mat4(0, 0, -6));
   // The long roof over the nave, behind; and the next hall, larger still, in the mist
-  roof(
+  raise(
+    beyond,
     { topX: 15, topZ: 0.2, eaveX: 25, eaveZ: 17, yTop: 29.5, yEave: 18.5, lift: 2, pitch: 0.95, simple: true },
     mat4(0, 0, -33)
   );
   const BEHIND = -92;
-  roof(
+  raise(
+    beyond,
     { topX: 30, topZ: 12, eaveX: 40, eaveZ: 19, yTop: 27, yEave: 21, lift: 2.6, pitch: 1.1, skirt: true, simple: true },
     mat4(0, 0, BEHIND)
   );
-  roof({ topX: 23, topZ: 0.3, eaveX: 37, eaveZ: 18, yTop: 56, yEave: 34, lift: 3.6, pitch: 1.1, simple: true }, mat4(0, 0, BEHIND));
+  raise(beyond, { topX: 23, topZ: 0.3, eaveX: 37, eaveZ: 18, yTop: 56, yEave: 34, lift: 3.6, pitch: 1.1, simple: true }, mat4(0, 0, BEHIND));
 
   // Its walls, around the room one walks into
   const masonry = std({ color: '#2c2027', roughness: 0.9 });
@@ -370,14 +375,14 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
   }
   shell.box(lacquerDark, 66, 30, 26, 0, 15, BEHIND);
   shell.box(masonry, 96, 8, 46, 0, 1, BEHIND);
-  shell.into(outside, { cast: false, receive: false });
+  shell.into(beyond, { cast: false, receive: false });
   const far = instances(
     new THREE.PlaneGeometry(4.2, 4),
     warmWindow,
     Array.from({ length: 11 }, (_, i) => mat4((i - 5) * 5.6, 30.2, BEHIND + 13.1)),
     { cast: false, receive: false }
   );
-  outside.add(far);
+  beyond.add(far);
 
   // The rest of the city: pavilions fading into the mist
   const city = [
@@ -611,7 +616,7 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
     ),
     instances(
       new THREE.CylinderGeometry(0.21, 0.21, 0.5, 6).translate(0, 1.66, 0),
-      lamplit(new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.1, 0.75) })),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.1, 0.75) }),
       lampAt,
       { cast: false }
     )
@@ -713,6 +718,7 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
     /** Apart: they are seen from the hall as well. */
     doors,
     court,
+    beyond,
     /** `open`: 0 closed, 1 wide open. */
     update(t: number, open: number, glare: number, camera: THREE.Camera) {
       const angle = open * 1.72;

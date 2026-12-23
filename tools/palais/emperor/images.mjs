@@ -9,6 +9,5 @@ await sharp(S + '/out/skin-n.png').webp({ quality: 86, smartSubsample: true }).t
 await sharp(S + '/assets/skins/old_asian_male/old_lightskinned_male_diffuse2.png').extract(box).resize(768).modulate({ saturation: .85, brightness: .95 }).webp({ quality: 80 }).toFile(out + 'emperor-hands.webp');
 const e = await sharp(S + '/assets/eyes/materials/brown_eye.png').metadata(); console.log('eye', e.width, e.height, e.channels);
 await sharp(S + '/assets/eyes/materials/brown_eye.png').removeAlpha().resize(256).linear(1.5, -78).webp({ quality: 88 }).toFile(out + 'emperor-eye.webp');
-fs.copyFileSync(S + '/out/emperor.bin', out + 'emperor.bin');
 for (const f of fs.readdirSync(out)) console.log(f, Math.round(fs.statSync(out + f).size / 1024) + ' KB');
 await sharp(out + 'emperor-skin.webp').resize(900).jpeg().toFile(S + '/out/t1.jpg'); await sharp(out + 'emperor-hands.webp').resize(900).jpeg().toFile(S + '/out/t2.jpg'); await sharp(out + 'emperor-eye.webp').resize(300).jpeg().toFile(S + '/out/t3.jpg');
