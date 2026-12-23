@@ -15,6 +15,7 @@ PLACE = (0, .7)                # where he ends up standing, his calves near the 
 SEAT_TOP = .57 / SCALE
 SEAT_FRONT = .47 / SCALE
 CUSHION_BACK = -.79 / SCALE
+THRONE = True                  # the robe meets a seat (not so for the court, ../court)
 
 clamp = lambda x, a=0., b=1.: max(a, min(b, x))
 lerp = lambda a, b, t: a + (b - a) * t

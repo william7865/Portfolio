@@ -69,12 +69,17 @@ export function Palace() {
   const thanks = useRef<HTMLParagraphElement | null>(null);
   const ambience = useRef<Ambience | null>(null);
   const last = useRef({ open: 0, t: 0 });
+  /** The emperor's entrance plays like a film; `skip` tells the 3D not to wait for its end. */
+  const [film, setFilm] = useState(false);
+  const filming = useRef(false);
+  const skip = useRef(false);
   const walk = useRef(0);
 
   // ── The words follow the walk ─────────────────────────────────────────────
-  const paint = useCallback(({ u, sheet }: Moment) => {
+  const paint = useCallback(({ u, sheet, bars }: Moment) => {
     const el = root.current;
     if (!el) return;
+    el.style.setProperty('--bars', bars.toFixed(3));
     for (const b of el.querySelectorAll<HTMLElement>('[data-block]')) {
       const id = b.dataset.block as BlockId;
       const o = id === 'contact' ? shown(id, u) * Math.min(1, sheet * 3) : shown(id, u);
@@ -106,7 +111,9 @@ export function Palace() {
       target.current = visitAt(window.scrollY, tops, unit);
       past = Math.max(0, window.scrollY - scrollFor(END, tops, unit));
       // Before the 3D, or without it, the words follow the page itself
-      if (!live.current) paint({ u: target.current, sheet: 1 });
+      if (!live.current) paint({ u: target.current, sheet: 1, bars: 0 });
+      // The film plays over the end of the visit, not over the foot of the page
+      if (filming.current && past > 1) window.scrollTo({ top: scrollFor(END, tops, unit), behavior: 'instant' });
     }
     function size() {
       const before = layout.current;
@@ -172,6 +179,8 @@ export function Palace() {
     const id = b?.dataset.block as BlockId | undefined;
     if (!b || !id) return;
     if (id === 'contact' && (e.target as HTMLElement).matches('input, textarea')) writing.current = true;
+    // Reaching for the letter during the film: it is wanted now
+    if (id === 'contact' && filming.current) skip.current = true;
     if (!back && shown(id, target.current) < 0.5) goTo(BLOCKS[id][0] + 0.01);
   };
   const onBlur = (e: FocusEvent) => {
@@ -198,7 +207,9 @@ export function Palace() {
     live.current = false;
     if (root.current) delete root.current.dataset.dark;
     setMode('none');
-    paint({ u: target.current, sheet: 1 });
+    filming.current = false;
+    setFilm(false);
+    paint({ u: target.current, sheet: 1, bars: 0 });
   }, [paint]);
   const onDark = useCallback((dark: boolean) => {
     root.current?.toggleAttribute('data-dark', dark);
@@ -247,6 +258,40 @@ export function Palace() {
     if (ambience.current) void playRef.current('gong', 0.28);
   }, []);
 
+  // ── The film ──────────────────────────────────────────────────────────────
+  const onFilm = useCallback(
+    (playing: boolean) => {
+      filming.current = playing;
+      setFilm(playing);
+      // The page goes where the film leads: before the throne, at the letter
+      if (playing) goTo(BLOCKS.contact[0] + 0.05);
+    },
+    [goTo]
+  );
+  const skipped = useCallback(() => {
+    const said = skip.current;
+    skip.current = false;
+    return said;
+  }, []);
+  useEffect(() => {
+    if (!film) return;
+    // Walking on makes no sense here, walking back leaves the film
+    const wheel = (e: WheelEvent) => {
+      if (e.deltaY <= 0 || e.ctrlKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') skip.current = true;
+    };
+    window.addEventListener('wheel', wheel, { passive: false, capture: true });
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('wheel', wheel, { capture: true });
+      window.removeEventListener('keydown', key);
+    };
+  }, [film]);
+
   useEffect(() => {
     if (!sent) return;
     void playRef.current('gong', 0.35);
@@ -271,7 +316,7 @@ export function Palace() {
   };
 
   return (
-    <div ref={root} className="palace" data-ready={ready || mode === 'none'} onFocus={onFocus} onBlur={onBlur}>
+    <div ref={root} className="palace" data-ready={ready || mode === 'none'} data-film={film || undefined} onFocus={onFocus} onBlur={onBlur}>
       <div className="palace-view" aria-hidden="true">
         {mode === 'none' ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -288,11 +333,14 @@ export function Palace() {
                 onFrame={onFrame}
                 onDark={onDark}
                 onSeated={onSeated}
+                onFilm={onFilm}
+                skipped={skipped}
                 onFail={onFail}
               />
             </Guard>
           )
         )}
+        <div className="palace-bars" />
         <div className="palace-veil" />
         <div className="palace-dark" />
       </div>
@@ -300,6 +348,12 @@ export function Palace() {
       <p className="palace-wait" role="status">
         {ready || mode === 'none' ? '' : t('wait')}
       </p>
+
+      {film && (
+        <button type="button" className="palace-skip" onClick={() => (skip.current = true)}>
+          {t('skip')}
+        </button>
+      )}
 
       <nav className="palace-nav" aria-label={t('nav')}>
         <ul>

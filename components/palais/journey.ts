@@ -1,16 +1,13 @@
 import * as THREE from 'three';
+import { AUDIENCE, type Frame } from '@/lib/palais/film';
 import { viewAt, type View } from '@/lib/palais/path';
 
-/** From the walk (lib/palais/path.ts) to the camera: arrival, last steps, pointer, screen shape. */
+/** From the walk (lib/palais/path.ts) and the film (film.ts) to the camera: arrival, last steps, pointer, screen shape. */
 
 type Pose = { pos: [number, number, number]; look: [number, number, number] };
 
 /** Where the arrival starts: high in the mist, above the courtyard. */
 const ARRIVAL: Pose = { pos: [0, 24, 66], look: [0, 12, -10] };
-/** While he comes in, the visitor is drawn to the foot of the steps, on their knees. */
-const HOMAGE: Pose = { pos: [-0.8, 2.55, -37.7], look: [0, 5.35, -44] };
-/** Once he is seated, they are allowed closer. One always looks up at him. */
-const AUDIENCE: Pose = { pos: [0.3, 2.95, -38.5], look: [0, 4.3, -44] };
 
 /**
  * How far the subject steps aside to leave room for the words: share of the width, or of the height
@@ -26,9 +23,10 @@ const right = new THREE.Vector3();
 
 /**
  * @param arrival 0 → 1, the descent from the sky on first load
- * @param audience 0 → 1, the last steps toward the seated emperor
- * @param homage   0 → 1, the bow while he comes in, and where he is then
  * @param gaze    eased pointer position, -1..1 on both axes
+ * @param audience 0 → 1, the last steps toward the seated emperor
+ * @param film     what the film shows, and 0 → 1 how much of it one sees
+ * @param lean     radians: a walker leans into the turns
  */
 export function placeCamera(
   camera: THREE.PerspectiveCamera,
@@ -36,9 +34,7 @@ export function placeCamera(
   arrival: number,
   gaze: { x: number; y: number },
   t: number,
-  audience = 0,
-  homage = 0,
-  him = { x: 0 }
+  { audience = 0, film = null as Frame | null, held = 0, lean = 0 } = {}
 ) {
   const upright = camera.aspect < 1;
   viewAt(u, view);
@@ -53,13 +49,14 @@ export function placeCamera(
     pos.lerpVectors(other.set(...ARRIVAL.pos), pos, e);
     look.lerpVectors(other.set(...ARRIVAL.look), look, e);
   }
-  if (homage > 0) {
-    pos.lerp(other.set(...HOMAGE.pos), homage);
-    look.lerp(other.set(HOMAGE.look[0] + him.x * 0.42, HOMAGE.look[1], HOMAGE.look[2]), homage);
-  }
   if (audience > 0) {
     pos.lerp(other.set(...AUDIENCE.pos), audience);
     look.lerp(other.set(...AUDIENCE.look), audience);
+  }
+  const seen = film ? held : 0;
+  if (film && seen > 0) {
+    pos.lerp(other.set(...film.pos), seen);
+    look.lerp(other.set(...film.look), seen);
   }
   // A walker is never perfectly still
   pos.y += Math.sin(t * 0.55) * 0.025;
@@ -69,18 +66,24 @@ export function placeCamera(
   camera.lookAt(look);
   // The pointer turns the head, and leans the body slightly for parallax
   right.setFromMatrixColumn(camera.matrixWorld, 0);
-  camera.position.addScaledVector(right, gaze.x * 0.42);
-  camera.position.y += gaze.y * 0.12;
-  camera.rotateY(-gaze.x * 0.11);
-  camera.rotateX(gaze.y * 0.06);
+  const free = 1 - 0.7 * seen;
+  camera.position.addScaledVector(right, gaze.x * 0.42 * free);
+  camera.position.y += gaze.y * 0.12 * free;
+  camera.rotateY(-gaze.x * 0.11 * free);
+  camera.rotateX(gaze.y * 0.06 * free);
+  camera.rotateZ(THREE.MathUtils.lerp(lean, THREE.MathUtils.degToRad(film?.roll ?? 0), seen));
 
-  camera.fov = upright ? 62 : camera.aspect > 2 ? 38 : 43;
+  // The lens: what the walk and the film ask for, opened on an upright screen
+  const { lerp } = THREE.MathUtils;
+  const lens = lerp(lerp(view.fov, AUDIENCE.fov, audience), film?.fov ?? view.fov, seen) / 43;
+  camera.fov = upright ? 62 * Math.pow(lens, 0.7) : (camera.aspect > 2 ? 38 : 43) * lens;
+  const aside = lerp(view.aside, film?.aside ?? 0, seen);
   const { aspect } = camera;
   camera.setViewOffset(
     aspect,
     1,
-    upright ? 0 : -view.aside * ASIDE.wide * aspect,
-    upright ? view.aside * THREE.MathUtils.lerp(ASIDE.upright, ASIDE.throne, Math.max(audience, homage)) : 0,
+    upright ? 0 : -aside * ASIDE.wide * aspect,
+    upright ? aside * lerp(ASIDE.upright, ASIDE.throne, Math.max(audience, seen)) : 0,
     aspect,
     1
   );

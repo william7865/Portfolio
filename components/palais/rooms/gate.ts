@@ -6,7 +6,8 @@ import { GlossyFloor } from '../GlossyFloor';
 import { carved, type Workshop } from '../materials';
 import { buildRoof, figureGeometry, type RoofSpec } from '../roof';
 import * as tex from '../textures';
-import { TERRACE as P } from './hall';
+import { brackets } from '../timber';
+import { TERRACE as P } from '@/lib/palais/rooms';
 
 /** The courtyard at night, the gate house and its two leaves, the city behind. */
 
@@ -199,32 +200,11 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
   outside.add(beam(24.6, 0.86, P + 6.02, 2.4, 5), beam(23, 0.5, 12.15, 2.36, 6));
 
   // Bracket sets (dougong)
-  const bracket = (() => {
-    const parts: [THREE.Material, number, number, number, number, number, number][] = [
-      [azure, 0.34, 0.2, 0.34, 0, 0.1, 0],
-      [jade, 0.95, 0.15, 0.15, 0, 0.28, 0.05],
-      [jade, 0.15, 0.15, 0.95, 0, 0.28, 0.3],
-      [azure, 0.2, 0.13, 0.2, -0.4, 0.42, 0.05],
-      [azure, 0.2, 0.13, 0.2, 0.4, 0.42, 0.05],
-      [azure, 0.2, 0.13, 0.2, 0, 0.42, 0.66],
-      [jade, 1.2, 0.14, 0.15, 0, 0.55, 0.05],
-      [jade, 0.95, 0.14, 0.15, 0, 0.55, 0.66],
-      [jade, 0.15, 0.14, 1.5, 0, 0.55, 0.55],
-      [azure, 0.2, 0.12, 0.2, 0, 0.68, 1.22],
-      [gold, 0.17, 0.05, 1.54, 0, 0.64, 0.55]
-    ];
-    const by = new Map<THREE.Material, THREE.BufferGeometry[]>();
-    for (const [m, w, h, d, x, y, z] of parts) {
-      if (!by.has(m)) by.set(m, []);
-      by.get(m)!.push(plain(new THREE.BoxGeometry(w, h, d).translate(x, y, z)));
-    }
-    return [...by].map(([m, g]) => [m, mergeGeometries(g)] as const);
-  })();
   const bracketAt = [
     ...Array.from({ length: 17 }, (_, i) => mat4(-11.8 + i * 1.475, P + 6.45, 2.4)),
     ...Array.from({ length: 16 }, (_, i) => mat4(-11.2 + i * 1.493, 12.35, 2.4, 0, 0.75))
   ];
-  for (const [m, g] of bracket) outside.add(instances(g, m, bracketAt, { cast: false }));
+  for (const [m, g] of brackets({ azure, jade, gold })) outside.add(instances(g, m, bracketAt, { cast: false }));
 
   // Roofs
   const capGeo = mergeGeometries([
@@ -263,7 +243,7 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
   // Its walls, around the room one walks into
   const masonry = std({ color: '#2c2027', roughness: 0.9 });
   const shell = new Pile();
-  shell.box(lacquerDark, 40, 5.8, 28, 0, 14.4, -27);
+  shell.box(lacquerDark, 40, 2, 28, 0, 18.4, -27);
   for (const d of [-1, 1]) {
     shell.box(lacquerDark, 7.6, 11.6, 28, d * 16.2, 5.8, -27);
     // The plinth stays outside the walls: across the room it would hide the hall floor

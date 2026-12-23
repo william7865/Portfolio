@@ -7,7 +7,7 @@ import * as fx from '../effects';
 import type { Workshop } from '../materials';
 import { matterProps, sculpt } from '../relief';
 import * as tex from '../textures';
-import { TERRACE as P } from './hall';
+import { TERRACE as P } from '@/lib/palais/rooms';
 
 /**
  * The side rooms come furnished out of Blender (tools/palais/rooms): their

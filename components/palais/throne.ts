@@ -300,15 +300,18 @@ export function buildThrone(c: Ctx) {
   const sparks = fx.embers(high ? 420 : 180, tex.glowSprite());
   const pool = fx.wave(20);
   pool.mesh.position.set(0, top + 0.03, tz);
+  const FLIGHT = [
+    // Out of the disc, over his shoulder, and down the nave above the court
+    [0, 5.0, -2.75], [1.2, 5.3, -2.6], [1.9, 5.0, -1.2], [1.7, 4.3, 2.2], [1.3, 3.8, 6.4], [1.0, 3.8, 10.6], [0.3, 4.1, 14.2],
+    [-1.1, 4.3, 15.4], [-2.1, 4.2, 12.8], [-2.3, 3.7, 8.8], [-2.5, 2.8, 5.0], [-2.4, 1.3, 3.0],
+    // Back, once around him
+    [-1.1, 0.35, 2.4], [1.1, 0.25, 2.2], [2.5, 0.6, 1.0], [2.8, 2.0, -0.5], [1.9, 3.5, -1.3], [0.4, 4.15, -1.5], [-1.1, 4.05, -1.0], [-1.8, 3.6, 0.1],
+    [-1.65, 3.3, 1.3], // there it stops, and looks
+    [-0.8, 3.45, 1.5], [0.5, 3.8, 0.8], [1.6, 4.4, -0.4], [1.7, 5.4, -1.7], [0.9, 5.9, -2.3], [0, 5.0, -2.75]
+  ] as const;
   const spirit = createSpirit(kit, high, {
-    points: (
-      [
-        [0, 5.0, -2.75], [0.9, 5.5, -2.3], [0.3, 6.9, -2.1], [-1.7, 6.5, -2.0], [-2.7, 4.6, -1.7], [-2.5, 2.4, -1.0], [-2.4, 0.6, 0.4],
-        [-1.2, 0.2, 2.0], [1.1, 0.2, 2.1], [2.5, 0.6, 1.0], [2.8, 2.0, -0.5], [1.9, 3.5, -1.3], [0.4, 4.15, -1.5], [-1.1, 4.05, -1.0], [-1.8, 3.6, 0.1],
-        [-1.65, 3.3, 1.3], // there it stops, and looks (GAZE)
-        [-0.8, 3.45, 1.5], [0.5, 3.8, 0.8], [1.6, 4.4, -0.4], [1.7, 5.4, -1.7], [0.9, 5.9, -2.3], [0, 5.0, -2.75]
-      ] as const
-    ).map(([x, y, z]) => V(x, top + y, tz + z)),
+    points: FLIGHT.map(([x, y, z]) => V(x, top + y, tz + z)),
+    stop: 20,
     body: 15,
     radius: 0.2
   });
@@ -320,6 +323,10 @@ export function buildThrone(c: Ctx) {
     emperor,
     /** His feet. */
     at,
+    /** The head of his dragon. */
+    dragon: spirit.head,
+    /** Between the throne's two dragons: in the way of a camera behind it. */
+    pearl,
     top,
     /**
      * `here`: he walks in, and stays. `waiting`: he is already seated when one arrives.
@@ -357,19 +364,19 @@ export function buildThrone(c: Ctx) {
 
 /** Dragons wound around the last columns before the throne. Origin at the foot of the column. */
 export function columnDragon(kit: DragonKit, high: boolean) {
-  const TURNS = 2.35;
+  const TURNS = 2.9;
   const FACING = 0.62; // it comes round to the visitor's side before letting go
-  const n = 48;
+  const n = 60;
   const points = Array.from({ length: n + 1 }, (_, i) => {
     const k = i / n;
     const a = FACING - (1 - k) * TURNS * Math.PI * 2;
-    const r = 0.665 + 0.02 * Math.sin(k * 31);
-    return V(Math.cos(a) * r, 1.75 + k * 2.75 + Math.sin(k * 37) * 0.07, Math.sin(a) * r);
+    const r = 0.8 + 0.02 * Math.sin(k * 31);
+    return V(Math.cos(a) * r, 1.8 + k * 3.9 + Math.sin(k * 37) * 0.07, Math.sin(a) * r);
   });
   // It lets go of the column and stretches toward the visitor
-  points.push(V(0.5, 4.74, 0.78), V(0.66, 4.98, 1.06), V(0.74, 5.0, 1.36), V(0.74, 4.86, 1.6));
+  points.push(V(0.6, 5.96, 0.94), V(0.78, 6.22, 1.24), V(0.86, 6.24, 1.58), V(0.86, 6.08, 1.86));
   return dragon(kit, points, {
-    radius: 0.2,
+    radius: 0.25,
     up: (p, _, t) => V(p.x, 0, p.z).normalize().lerp(V(0.1, 1, -0.2), ease(t, 0.88, 0.96)),
     legs: [[0.47, 1], [0.53, -1], [0.79, 1], [0.835, -1]],
     legScale: 1.25,

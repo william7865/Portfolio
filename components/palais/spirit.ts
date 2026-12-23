@@ -5,26 +5,30 @@ import { NOISE, time } from './effects';
 
 /**
  * The dragon of the Son of Heaven: made of light, it leaves the golden disc,
- * winds down around the emperor and looks at the visitor over his shoulder,
- * then goes home as he sits. The same dragon as everywhere in the palace,
+ * flies out over the bowed court, comes back around the emperor and looks at
+ * the visitor over his shoulder, then goes home as he sits. The same dragon as everywhere in the palace,
  * straight at rest, and bent along its flight on the graphics card.
  */
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** Points of the flight sent to the graphics card: place and roll of the spine. */
-const N = 256;
+const N = 320;
 
 export type Flight = {
   /** Where it flies, in metres, and its length. */
   points: THREE.Vector3[];
+  /** Which of them it stops at, to look. */
+  stop: number;
   body: number;
   radius: number;
 };
 
-export function createSpirit(kit: DragonKit, high: boolean, { points, body, radius }: Flight) {
+export function createSpirit(kit: DragonKit, high: boolean, { points, stop, body, radius }: Flight) {
   const path = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   path.arcLengthDivisions = 600;
   const length = path.getLength();
+  const lengths = path.getLengths(600);
+  const stops = lengths[Math.round((stop / (points.length - 1)) * 600)]!;
   const data = new Float32Array(N * 2 * 4);
   const up = V();
   const back = V();
@@ -135,13 +139,18 @@ export function createSpirit(kit: DragonKit, high: boolean, { points, body, radi
       group.add(o);
     });
   group.visible = false;
+  const head3 = V();
 
   return {
     group,
+    /** Where its head is. */
+    head: head3,
     /** @param head 0..1, from the first scale out to the last one home @param whole 0..1 */
     set(head: number, whole: number) {
       group.visible = whole > 0.002;
-      uniforms.uHead.value = head < GAZE ? head * length : THREE.MathUtils.mapLinear(head, GAZE, 1, GAZE * length, length + body * 0.7);
+      const s = head < GAZE ? (head / GAZE) * stops : THREE.MathUtils.mapLinear(head, GAZE, 1, stops, length + body * 0.7);
+      uniforms.uHead.value = s;
+      head3.copy(way[Math.min(N - 1, Math.round((s / length) * (N - 1)))]!);
       uniforms.uWhole.value = whole;
     }
   };

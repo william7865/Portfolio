@@ -984,15 +984,15 @@ export function rug(art: DragonArt) {
 }
 
 /** The long carpet of the gallery: dragons in medallions, one after the other. Tiles along its length. */
-export function runner(art: DragonArt) {
+export function runner(art: DragonArt, [ground, weave, edge] = ['#14284c', '#1c3563', '#5c120e']) {
   const W = 768;
   const H = 1290;
   return embroidery(
     W,
     H,
     (c) => {
-      damask(c, W, H, '#14284c', '#1c3563', 96);
-      c.fillStyle = '#5c120e';
+      damask(c, W, H, ground!, weave!, 96);
+      c.fillStyle = edge!;
       c.fillRect(0, 0, 92, H);
       c.fillRect(W - 92, 0, 92, H);
       c.beginPath();

@@ -1,5 +1,11 @@
 /** The floor plan, in metres. The visitor walks toward -z; the gate is at z = 0. */
 
+/** Height of the terrace, and of every floor inside. */
+export const TERRACE = 1.2;
+
+/** The nave of the great hall rises above its aisles, up to high windows. */
+export const NAVE = { x: 4.6, height: 15.6 };
+
 type Room = { x: [number, number]; z: [number, number]; height: number };
 
 export const ROOMS = {
@@ -66,7 +72,7 @@ export function standing(x: number, z: number, margin = 0): Place | null {
   }
   const inside = (r: Room) => x >= r.x[0] + margin && x <= r.x[1] - margin && z >= r.z[0] + margin && z <= r.z[1] - margin;
   if (inside(ROOMS.hall)) {
-    for (const cx of COLUMN_X) for (const cz of COLUMN_ROWS) if (Math.hypot(x - cx, z - cz) < 0.55 + margin) return null;
+    for (const cx of COLUMN_X) for (const cz of COLUMN_ROWS) if (Math.hypot(x - cx, z - cz) < (Math.abs(cx) === NAVE.x ? 0.66 : 0.55) + margin) return null;
     for (const [cx, cz] of CANDLES) if (Math.hypot(x - cx, z - cz) < 0.4 + margin) return null;
     return 'hall';
   }

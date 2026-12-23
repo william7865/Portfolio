@@ -1,22 +1,23 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CANDLES, COLUMN_ROWS, DOOR, DOORS } from '@/lib/palais/rooms';
+import { CANDLES, COLUMN_ROWS, DOOR, DOORS, NAVE, TERRACE } from '@/lib/palais/rooms';
 import type { Actor } from '../actor';
-import { instances, lathe, mat4, Pile, plain, solo, std } from '../build';
+import { instances, lathe, mat4, merged, Pile, plain, solo, std } from '../build';
 import * as fx from '../effects';
 import { GlossyFloor } from '../GlossyFloor';
 import { carved, type Workshop } from '../materials';
 import { matterProps } from '../relief';
 import type { Sculpted } from '../sculpted';
 import * as tex from '../textures';
+import { beam, brackets } from '../timber';
 import { buildThrone, candelabra, columnDragon } from '../throne';
 
 /** The great hall, and the throne at its far end. */
 
-export const TERRACE = 1.2; // height of the terrace, and of every floor inside
 const P = TERRACE;
 const HALL_END = -49;
-const H = 9.6; // floor to ceiling
+const H = 9.6; // floor to ceiling, in the aisles
+const N = NAVE.height; // and in the nave between them
 const LEN = -HALL_END;
 
 /** This one has the study behind it, not the night. */
@@ -43,7 +44,7 @@ function sideDoor(p: Pile, { lacquer, lacquerDark, gold, goldChased }: Workshop[
 }
 
 export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, actor: Actor, seat: Sculpted, drawDisc: Awaited<ReturnType<typeof tex.throneDisc>>) {
-  const { lacquer, lacquerDark, gold, goldChased, goldBand, goldScales, cuff, painted, bronze, rug } = m;
+  const { lacquer, lacquerDark, gold, goldChased, goldBand, goldScales, cuff, painted, bronze, rug, jade, azure } = m;
   const { warmPaper, coolPaper, paperLantern, lattice, tassel, tasselMat } = m;
   const [woodC, woodN, woodA] = m.wood;
   const hall = new THREE.Group();
@@ -64,56 +65,95 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
   floor.position.set(0, P + 0.005, -LEN / 2);
   hall.add(floor);
 
-  const rows = COLUMN_ROWS;
-  const colAt = rows.flatMap((z) => [-4.6, 4.6, -9.3, 9.3].map((x) => [x, z] as const));
-  const at = (y: number, s: number | [number, number, number] = 1) => colAt.map(([x, z]) => mat4(x, y, z, 0, s));
-  hall.add(
-    instances(new THREE.CylinderGeometry(0.46, 0.5, H, 36).translate(0, H / 2, 0), lacquer, at(P), { cast: false }),
-    instances(
-      lathe([[0.86, 0], [0.9, 0.08], [0.86, 0.16], [0.72, 0.2], [0.78, 0.3], [0.74, 0.4], [0.56, 0.46], [0.53, 0.52]], 36),
-      goldBand,
-      at(P),
-      { cast: false }
-    ),
-    instances(new THREE.CylinderGeometry(0.505, 0.545, 1.5, 40, 1, true).translate(0, 1.2, 0), cuff, at(P), { cast: false }),
-    instances(
-      new THREE.CylinderGeometry(0.5, 0.52, 1.2, 40, 1, true).rotateX(Math.PI).translate(0, H - 1.5, 0),
-      cuff,
-      at(P),
-      { cast: false }
-    ),
-    instances(new THREE.TorusGeometry(0.5, 0.05, 8, 36).rotateX(Math.PI / 2).translate(0, H - 0.9, 0), gold, at(P), { cast: false })
-  );
+  // The carpet that leads to him, up to the first step
+  const carpet = carved(tex.runner(art, ['#7d110b', '#971a10', '#10203f']), 0.8);
+  const LONG = 38.6;
+  for (const t of [carpet.map, carpet.normalMap, carpet.roughnessMap]) {
+    t!.wrapS = t!.wrapT = THREE.RepeatWrapping;
+    t!.repeat.set(1, LONG / 4.6);
+  }
+  const way = solo(new THREE.PlaneGeometry(2.7, LONG).rotateX(-Math.PI / 2), carpet);
+  way.position.set(0, P + 0.02, -1.6 - LONG / 2);
+  way.receiveShadow = true;
+  hall.add(way);
 
-  // Ceiling: painted coffers in a real grid of beams
-  const coffers = solo(
-    new THREE.PlaneGeometry(23, LEN).rotateX(Math.PI / 2),
-    carved(tex.coffer(art, [18, Math.round(LEN / 1.28)]))
-  );
-  coffers.position.set(0, P + H + 0.22, -LEN / 2);
-  hall.add(coffers);
+  // Columns: those of the nave go up to its own ceiling
+  const rows = COLUMN_ROWS;
+  const { x: X } = NAVE;
+  const base = lathe([[0.86, 0], [0.9, 0.08], [0.86, 0.16], [0.72, 0.2], [0.78, 0.3], [0.74, 0.4], [0.56, 0.46], [0.53, 0.52]], 36);
+  for (const [x, tall, k] of [[X, N, 1.2], [9.3, H, 1]] as const) {
+    const at = (y: number) => rows.flatMap((z) => [-x, x].map((c) => mat4(c, P + y, z, 0, [k, 1, k])));
+    const still = { cast: false };
+    hall.add(
+      instances(new THREE.CylinderGeometry(0.46, 0.5, tall, 36).translate(0, tall / 2, 0), lacquer, at(0), still),
+      instances(base, goldBand, at(0), still),
+      instances(new THREE.CylinderGeometry(0.505, 0.545, 1.5, 40, 1, true).translate(0, 1.2, 0), cuff, at(0), still),
+      instances(new THREE.CylinderGeometry(0.5, 0.52, 1.2, 40, 1, true).rotateX(Math.PI), cuff, at(tall - 1.5), still),
+      instances(new THREE.TorusGeometry(0.5, 0.05, 8, 36).rotateX(Math.PI / 2), gold, at(tall - 0.9), still)
+    );
+  }
+
+  // Ceilings: painted coffers in a real grid of beams, low over the aisles, high over the nave
   const grid = new Pile();
-  for (let i = 0; i <= 18; i++) grid.box(lacquerDark, 0.13, 0.26, LEN, -11.5 + i * (23 / 18), P + H + 0.1, -LEN / 2);
-  for (let i = 0; i <= Math.round(LEN / 1.28); i++) grid.box(lacquerDark, 23, 0.26, 0.13, 0, P + H + 0.1, -i * 1.28);
+  const CELL = 1.28;
+  const down = Math.round(LEN / CELL);
+  for (const [x0, x1, y] of [[-11.5, -X, H], [X, 11.5, H], [-X, X, N]] as const) {
+    const w = x1 - x0;
+    const n = Math.round(w / CELL);
+    const panel = solo(new THREE.PlaneGeometry(w, LEN).rotateX(Math.PI / 2), carved(tex.coffer(art, [n, down])));
+    panel.position.set((x0 + x1) / 2, P + y + 0.22, -LEN / 2);
+    hall.add(panel);
+    for (let i = 0; i <= n; i++) grid.box(lacquerDark, 0.13, 0.26, LEN, x0 + (i * w) / n, P + y + 0.1, -LEN / 2);
+    for (let i = 0; i <= down; i++) grid.box(lacquerDark, w, 0.26, 0.13, (x0 + x1) / 2, P + y + 0.1, -i * CELL);
+  }
   grid.into(hall, { cast: false, receive: false });
 
-  const cross = (n: number) => {
-    const g = new THREE.BoxGeometry(1, 0.72, 0.4);
-    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n);
-    return g;
-  };
+  // Beams across, and from column to column
+  const bays = rows.slice(1).map((z) => z + 2.5);
   hall.add(
-    instances(cross(4), painted, rows.map((z) => mat4(0, P + H - 0.36, z, 0, [18.6, 1, 1])), { cast: false }),
     instances(
-      cross(1),
+      beam(4),
       painted,
-      [-9.3, -4.6, 4.6, 9.3].flatMap((x) =>
-        rows.slice(1).map((z) => mat4(x, P + H - 0.36, z + 2.5, Math.PI / 2, [4.2, 1, 0.9]))
-      ),
+      rows.flatMap((z) => [
+        ...[-1, 1].map((d) => mat4(d * 6.95, P + H - 0.36, z, 0, [4.7, 1, 1])),
+        mat4(0, P + N - 0.4, z, 0, [2 * X, 1.15, 1.2])
+      ]),
+      { cast: false }
+    ),
+    instances(
+      beam(1),
+      painted,
+      [-9.3, -X, X, 9.3].flatMap((x) => bays.flatMap((z) => [H, ...(Math.abs(x) < 5 ? [N - 0.05] : [])].map((y) => mat4(x, P + y - 0.36, z, Math.PI / 2, [4.2, 1, 0.9])))),
       { cast: false }
     )
   );
+
+  // Above the aisles, the walls of the nave: a chased frieze, then high windows full of moonlight
+  const upper = new Pile(high);
+  const high1 = H + 1.35;
+  const highH = 3.3;
+  const panes: THREE.Matrix4[] = [];
+  for (const d of [-1, 1])
+    for (const z of [-2.9, ...bays, rows.at(-1)! - 2.5, rows.at(-1)! - 6.2]) {
+      const x = d * (X + 0.12);
+      upper.box(lacquerDark, 0.16, 1.3, 5, x + d * 0.1, P + H + 0.6, z);
+      upper.box(goldChased, 0.2, 0.62, 3.7, x, P + H + 0.62, z);
+      for (const y of [0.2, 1.02]) upper.box(gold, 0.24, 0.05, 4.1, x, P + H + y, z);
+      for (const y of [high1 - 0.06, high1 + highH + 0.06]) upper.box(lacquer, 0.3, 0.16, 4.4, x, P + y, z);
+      for (const e of [-1, 0, 1]) upper.box(lacquer, 0.26, highH, e ? 0.24 : 0.12, x, P + high1 + highH / 2, z + e * 2.05);
+      upper.box(lacquerDark, 0.16, N - high1 - highH, 5, x + d * 0.1, P + (N + high1 + highH) / 2, z);
+      for (const e of [-1, 1]) panes.push(mat4(x + d * 0.1, P + high1 + highH / 2, z + e * 1.02, d > 0 ? -Math.PI / 2 : Math.PI / 2, [1.95, highH, 1]));
+    }
+  upper.into(hall, { cast: false, receive: false });
+  hall.add(
+    instances(new THREE.PlaneGeometry(1, 1), m.coolPaper, panes, { cast: false }),
+    instances(lattice, lacquerDark, panes.map((p) => p.clone().multiply(mat4(0, 0, 0.07, 0, [1, 1, 0.08]))), { cast: false })
+  );
+  // Brackets under the high ceiling, those of the columns larger
+  const sets = [-1, 1].flatMap((d) =>
+    bays.flatMap((z) => [-1.6, 0, 1.6].map((e) => mat4(d * (X - 0.05), P + N - 1.55, z + e, -d * (Math.PI / 2), 0.86)))
+  );
+  for (const [mat, g] of brackets({ azure, jade, gold })) hall.add(instances(g, mat, sets, { cast: false }));
 
   // Side walls, windows: moonlight on the right, lamplight on the left
   const walls = new Pile(high);
@@ -140,8 +180,8 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
     }
   }
   // Inner face of the gate wall, and the back wall
-  walls.box(lacquerDark, 23, 4, 0.2, 0, P + H - 1.6, -0.45);
-  walls.box(lacquerDark, 23, H + 0.6, 0.3, 0, P + H / 2, HALL_END);
+  walls.box(lacquerDark, 23, N - H + 4, 0.2, 0, P + (N + H - 4) / 2 + 0.4, -0.45);
+  walls.box(lacquerDark, 23, N + 0.6, 0.3, 0, P + N / 2, HALL_END);
   walls.into(hall, { cast: false });
   const pane = new THREE.PlaneGeometry(4.1, 4.5);
   hall.add(
@@ -163,10 +203,18 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
       hall.add(s);
     }
 
+  // Moonlight falls across the nave from the high windows
+  for (const [i, z] of bays.entries()) {
+    if (!high && i % 2) continue;
+    const s = fx.shaft('#7ba2f0', high ? 0.2 : 0.3, { tall: 3.4, drop: N - 1, far: 9.6 });
+    s.position.set(X, P + high1 + highH, z - 0.4);
+    hall.add(s);
+  }
+
   // Lanterns, hung in a shallow vault along the nave
   const lamps: THREE.Matrix4[] = [];
-  for (const [x, y] of [[-3.3, 7.1], [-1.9, 7.9], [1.9, 7.9], [3.3, 7.1], [-6.9, 6.8], [6.9, 6.8]] as const)
-    for (let i = 0; i < 23; i++) {
+  for (const [x, y] of [[-2.7, 8.5], [-1.35, 9.7], [1.35, 9.7], [2.7, 8.5], [-6.9, 6.8], [6.9, 6.8]] as const)
+    for (let i = 0; i < 21; i++) {
       const z = -3.2 - i * 1.68;
       if (Math.abs(x) > 5 && (i % 2 || rows.some((r) => Math.abs(r + 0.35 - z) < 0.8))) continue;
       lamps.push(mat4(x, P + y - 0.25 + (i % 2) * 0.22, z, (i * 0.7) % 1));
@@ -177,7 +225,7 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
       mergeGeometries([
         plain(new THREE.CylinderGeometry(0.16, 0.4, 0.13, 6).translate(0, 0.42, 0)),
         plain(new THREE.CylinderGeometry(0.29, 0.2, 0.09, 6).translate(0, -0.4, 0)),
-        plain(new THREE.CylinderGeometry(0.012, 0.012, 2.6, 4).translate(0, 1.7, 0))
+        plain(new THREE.CylinderGeometry(0.012, 0.012, 6, 4).translate(0, 3.4, 0))
       ]),
       gold,
       lamps,
@@ -187,11 +235,25 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
   );
 
   await pause();
-  // Silk banners in the aisles, candles along the nave
+  // Silk banners in the aisles, taller ones between the columns of the nave, candles along it
+  const silk = std({ ...matterProps(tex.apron(art), 0.8), side: THREE.DoubleSide });
+  const tall = rows.flatMap((z) => [-1, 1].map((d) => [d * (X - 1.22), z + 0.1] as const));
+  const [BW, BH] = [1.25, 5.2];
   hall.add(
+    instances(new THREE.PlaneGeometry(BW, BH).rotateZ(Math.PI), silk, tall.map(([x, z]) => mat4(x, P + N - 1.15 - BH / 2, z)), { cast: false }),
+    instances(
+      merged(
+        new THREE.CylinderGeometry(0.05, 0.05, BW + 0.3, 12).rotateZ(Math.PI / 2).translate(0, BH / 2, 0),
+        new THREE.CylinderGeometry(0.05, 0.05, BW + 0.3, 12).rotateZ(Math.PI / 2).translate(0, -BH / 2, 0),
+        ...[-1, 1].flatMap((d) => [-1, 1].map((e) => new THREE.SphereGeometry(0.09, 12, 8).translate(d * (BW / 2 + 0.18), (e * BH) / 2, 0)))
+      ),
+      gold,
+      tall.map(([x, z]) => mat4(x, P + N - 1.15 - BH / 2, z)),
+      { cast: false }
+    ),
     instances(
       new THREE.PlaneGeometry(1.2, 3.6).rotateZ(Math.PI),
-      std({ ...matterProps(tex.apron(art), 0.8), side: THREE.DoubleSide }),
+      silk,
       rows.flatMap((z) => [mat4(-6.95, P + H - 2.55, z + 0.35), mat4(6.95, P + H - 2.55, z + 0.35)]),
       { cast: false }
     ),

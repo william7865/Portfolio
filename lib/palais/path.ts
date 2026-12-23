@@ -13,24 +13,28 @@ export type View = {
   aside: number;
   /** Metres to step back on an upright screen, which sees less from side to side. */
   back: number;
+  /** Degrees the lens takes in, from top to bottom of a wide screen. */
+  fov: number;
 };
-const PARTS = ['x', 'y', 'z', 'yaw', 'pitch', 'aside', 'back'] as const;
+const PARTS = ['x', 'y', 'z', 'yaw', 'pitch', 'aside', 'back', 'fov'] as const;
+/** The usual lens. */
+const LENS = 43;
 
 type Key = [u: number, view: View];
 
 const deg = Math.PI / 180;
 /** Looking at a point, as composed in the trial. */
-const toward = (u: number, pos: [number, number, number], look: [number, number, number], aside = 0): Key => {
+const toward = (u: number, pos: [number, number, number], look: [number, number, number], aside = 0, fov = LENS): Key => {
   const [dx, dy, dz] = [look[0] - pos[0], look[1] - pos[1], look[2] - pos[2]];
   return [
     u,
-    { x: pos[0], y: pos[1], z: pos[2], yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), aside, back: 0 }
+    { x: pos[0], y: pos[1], z: pos[2], yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), aside, back: 0, fov }
   ];
 };
 /** Walking, looking `yaw` degrees to the left and `pitch` degrees up. */
-const step = (u: number, x: number, z: number, yaw: number, { y = 3.45, pitch = 1, aside = 0, back = 0 } = {}): Key => [
+const step = (u: number, x: number, z: number, yaw: number, { y = 3.45, pitch = 1, aside = 0, back = 0, fov = LENS } = {}): Key => [
   u,
-  { x, y, z, yaw: yaw * deg, pitch: pitch * deg, aside, back }
+  { x, y, z, yaw: yaw * deg, pitch: pitch * deg, aside, back, fov }
 ];
 
 const { hall, gallery, crossing, study, throne } = FROM;
@@ -40,12 +44,13 @@ const KEYS: Key[] = [
   toward(0.93, [0, 2.0, 20], [0, 5.4, 0]),
   toward(1.86, [0, 2.6, 10.4], [0, 4.7, -2]),
   toward(2.44, [0, 3.0, 4.6], [0, 4.5, -14]),
-  toward(hall - 0.05, [0, 3.1, -2.2], [0, 4.8, -26]),
-  // The great hall, a pause on the threshold
-  toward(hall + 0.12, [0, 3.25, -3.3], [0, 5.0, -34], 1),
-  toward(hall + 0.9, [0, 3.35, -4.0], [0, 5.0, -34], 1),
+  toward(hall - 0.28, [0, 3.1, 0.2], [0, 6.2, -14], 0, 50),
+  // The great hall: the eyes come down from its ceiling to the throne, a pause on the threshold
+  toward(hall - 0.08, [0, 3.1, -2.1], [0, 9.4, -20], 0, 58),
+  toward(hall + 0.12, [0, 3.0, -3.3], [0, 7.2, -34], 1, 58),
+  toward(hall + 0.9, [0, 3.1, -4.0], [0, 7.0, -34], 1, 56),
   // Into the gallery, by the first door on the left
-  step(gallery, -1.6, -6.8, 42),
+  step(gallery, -1.6, -6.8, 42, { fov: 50 }),
   step(gallery + 0.32, -6.2, -8, 90),
   step(gallery + 0.65, -11.2, -8.1, 90, { aside: 0.5 }),
   step(gallery + 0.95, -13.0, -8.3, 90, { aside: 1 }),
@@ -93,7 +98,7 @@ const SLOPES = PARTS.map((part) => {
   return m;
 });
 
-const blank = (): View => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, aside: 0, back: 0 });
+const blank = (): View => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, aside: 0, back: 0, fov: LENS });
 
 export function viewAt(u: number, out: View = blank()): View {
   const at = Math.min(END, Math.max(0, u));

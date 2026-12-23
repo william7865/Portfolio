@@ -169,6 +169,7 @@
     "code": "See the code",
     "newTab": "{label}, {name} (new tab)",
     "cv": "My résumé (PDF)",
-    "back": "Back to the gate"
+    "back": "Back to the gate",
+    "skip": "Skip the scene"
   }
 }

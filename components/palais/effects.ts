@@ -192,13 +192,13 @@ export function doorGlow() {
   return { mesh: m, uniforms };
 }
 
-/** Moonlight (or lamplight) falling from a high window: a slanted additive sheet. */
-export function shaft(color: string, strength: number) {
+/** Moonlight (or lamplight) falling from a high window: a slanted additive sheet. `tall`: that of the window; `drop`, `far`: how low and how far in it falls. */
+export function shaft(color: string, strength: number, { tall = 4, drop = 8.6, far = 8.4 } = {}) {
   const g = new THREE.BufferGeometry();
   g.setAttribute(
     'position',
     // window top, window bottom, floor far, floor near (x inward, y up)
-    new THREE.Float32BufferAttribute([0, 0, 0, 0, -4, 0, -8.4, -8.6, 0, -5.2, -8.6, 0], 3)
+    new THREE.Float32BufferAttribute([0, 0, 0, 0, -tall, 0, -far, -drop, 0, -far + tall * 0.8, -drop, 0], 3)
   );
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 1, 1, 0], 2));
   g.setIndex([0, 1, 2, 1, 3, 2]);

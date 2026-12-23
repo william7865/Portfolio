@@ -95,9 +95,10 @@ def box(x, y0, y1, z0, z1, r):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     if r: b = o.modifiers.new('b', 'BEVEL'); b.width = r; b.segments = 3; bpy.ops.object.modifier_apply(modifier='b')
     collider(o, .008, 6.); return o
-box(1.7, -SEAT_FRONT, -CUSHION_BACK, .30, SEAT_TOP, .04)
-box(2.0, -.44, .5, -.05, .10, .01)
-box(1.95, -.375, .5, .05, .34, .01)
+if THRONE:
+    box(1.7, -SEAT_FRONT, -CUSHION_BACK, .30, SEAT_TOP, .04)
+    box(2.0, -.44, .5, -.05, .10, .01)
+    box(1.95, -.375, .5, .05, .34, .01)
 bpy.ops.mesh.primitive_plane_add(size=16); floor = bpy.context.object; collider(floor, .006, opt('ffloor', 2.))
 
 # ── The cut ──

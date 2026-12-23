@@ -1,0 +1,118 @@
+import type { Steps } from './entrance';
+import { TERRACE as P } from './rooms';
+import { FROM } from './stations';
+
+/**
+ * The entrance of the emperor, filmed: six shots cut one after the other, the
+ * last of which puts the visitor down before the throne, where the letter
+ * waits. Seconds are his own: 0 is when he sets off behind the screen. No 3D
+ * in here.
+ */
+
+type Point = readonly [x: number, y: number, z: number];
+
+export type Frame = {
+  pos: [number, number, number];
+  look: [number, number, number];
+  /** Degrees, from top to bottom of a wide screen. */
+  fov: number;
+  /** Degrees the camera leans. */
+  roll: number;
+  /** Metres to what is sharp, how deep that is, and how soft the rest. */
+  focus: number;
+  depth: number;
+  soft: number;
+  /** 0..1: he steps aside, for the letter. */
+  aside: number;
+  /** Which shot. */
+  shot: number;
+};
+
+type Pose = { pos: Point; look: Point; fov: number; roll?: number; aside?: number };
+type Shot = {
+  /** Seconds it lasts. */
+  lasts: number;
+  from: Pose;
+  to: Pose;
+  /** 0..1: how much the camera turns after him. */
+  after?: number;
+  soft: number;
+  depth: number;
+  /** Comes to rest at the end, instead of being cut in full movement. */
+  rests?: boolean;
+};
+
+/** Where the visitor is granted to stand, once he is seated. One always looks up at him. */
+export const AUDIENCE: Pose = { pos: [0.3, 2.95, -38.5], look: [0, 4.3, -44], fov: 43, aside: 1 };
+
+/** Where the visitor is when it starts: out of the study, in sight of the throne. */
+export const FILM_FROM = FROM.throne + 0.5;
+
+const shots = ({ walk, pause, sitting }: Steps): Shot[] => [
+  // The hall holds its breath, and goes down on its knees, from the throne to the gate
+  { lasts: 4, from: { pos: [0, P + 0.9, -9.6], look: [0, 4.4, -44], fov: 36 }, to: { pos: [0, P + 1.2, -14.6], look: [0, 4.7, -44], fov: 33 }, soft: 0.5, depth: 22 },
+  // He comes out of the light, seen from below, over the bowed heads
+  { lasts: 2.7, from: { pos: [-0.55, 2.8, -38.6], look: [-0.5, 4.5, -44], fov: 27, roll: -1.2 }, to: { pos: [-0.75, 2.65, -38.7], look: [-0.45, 4.72, -44], fov: 31, roll: 0.4 }, after: 0.75, soft: 2.4, depth: 3 },
+  // Over his shoulder: the whole court, foreheads to the ground, and his dragon let loose above them
+  { lasts: walk - 7.3, from: { pos: [0.75, 6.7, -46.35], look: [-0.25, 3.5, -34], fov: 50 }, to: { pos: [0.6, 6.3, -46.05], look: [-0.1, 3.1, -34], fov: 48 }, soft: 0.4, depth: 18 },
+  // He faces the hall, his dragon back around him
+  { lasts: pause + 1, from: { pos: [-0.7, 2.7, -37.6], look: [0, 5.1, -44], fov: 40, roll: 1.4 }, to: { pos: [-0.45, 2.75, -38.7], look: [0, 5.25, -44], fov: 37, roll: 0 }, soft: 1.2, depth: 4 },
+  // He sits
+  { lasts: sitting + 0.7, from: { pos: [1.7, 3.55, -39.0], look: [0.08, 4.86, -43.3], fov: 29 }, to: { pos: [1.25, 3.7, -39.4], look: [0.05, 4.0, -43.7], fov: 24.5 }, soft: 2, depth: 2.4 },
+  // And one is led to him, between those who are still bowed
+  { lasts: 3.8, from: { pos: [0, 2.35, -22.5], look: [0, 4.9, -44], fov: 40 }, to: AUDIENCE, soft: 0.8, depth: 9, rests: true }
+];
+
+/** How long it lasts, in his seconds. */
+export const filmLength = (steps: Steps) => shots(steps).reduce((a, s) => a + s.lasts, 0);
+/** When each shot starts. */
+export const cuts = (steps: Steps) => {
+  let at = 0;
+  return shots(steps).map((s) => (at += s.lasts) - s.lasts);
+};
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+let known: { steps: Steps; list: Shot[] } | null = null;
+
+/** What the camera sees `e` seconds after he set off. @param him his feet */
+export function filmAt(e: number, steps: Steps, him: { x: number; y: number; z: number }): Frame {
+  if (known?.steps !== steps) known = { steps, list: shots(steps) };
+  const { list } = known;
+  let i = 0;
+  let t = Math.max(0, e);
+  while (i < list.length - 1 && t >= list[i]!.lasts) t -= list[i++]!.lasts;
+  const s = list[i]!;
+  const t1 = Math.min(1, t / s.lasts);
+  // Every shot moves, slowly; only the last one comes to rest
+  const k = s.rests ? 1 - Math.pow(1 - t1, 2.6) * (1 + 1.6 * t1 * (1 - t1)) : t1 + 0.12 * Math.sin(t1 * Math.PI);
+  const pos = [0, 1, 2].map((d) => mix(s.from.pos[d]!, s.to.pos[d]!, k)) as Frame['pos'];
+  const look = [0, 1, 2].map((d) => mix(s.from.look[d]!, s.to.look[d]!, k)) as Frame['look'];
+  if (s.after) {
+    look[0] = mix(look[0], him.x, s.after);
+    look[2] = mix(look[2], him.z, s.after);
+  }
+  return {
+    pos,
+    look,
+    fov: mix(s.from.fov, s.to.fov, k),
+    roll: mix(s.from.roll ?? 0, s.to.roll ?? 0, k),
+    aside: mix(s.from.aside ?? 0, s.to.aside ?? 0, k * k),
+    focus: Math.hypot(pos[0] - him.x, pos[1] - him.y - 2.2, pos[2] - him.z),
+    depth: s.depth,
+    // Focus is given back to the whole hall as the last shot settles
+    soft: s.soft * (s.rests ? 1 - k : 1),
+    shot: i
+  };
+}
+
+/** The black bars, 0..1: they close as it starts, and open as one is led to the throne. */
+export function bars(e: number, steps: Steps): number {
+  if (e < 0) return 0;
+  const end = filmLength(steps);
+  const smooth = (x: number, a: number, b: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  return smooth(e, 0, 0.7) * (1 - smooth(e, end - 2.4, end - 0.9));
+}

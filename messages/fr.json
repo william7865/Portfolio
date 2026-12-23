@@ -169,6 +169,7 @@
     "code": "Voir le code",
     "newTab": "{label}, {name} (nouvel onglet)",
     "cv": "Mon CV (PDF)",
-    "back": "Revenir à la porte"
+    "back": "Revenir à la porte",
+    "skip": "Passer la scène"
   }
 }

@@ -30,7 +30,9 @@ const smooth = (x: number, a: number, b: number) => {
 };
 
 /** Where along its flight the dragon stops to look at the visitor. */
-export const GAZE = 0.77;
+export const GAZE = 0.86;
+/** Seconds before he stands still that it leaves the disc. */
+const WAKES = 3.7;
 
 /** @param e seconds since he set off, negative while he is away */
 export function cuesAt(e: number, { walk, pause, sitting }: Steps): Cues {
@@ -38,17 +40,17 @@ export function cuesAt(e: number, { walk, pause, sitting }: Steps): Cues {
   const stands = walk;
   const sits = walk + pause;
   const seated = sits + sitting;
-  const wakes = stands - 5.4;
-  // It comes, slows down to look, and leaves as he sits
-  const coming = GAZE * (1 - Math.pow(1 - Math.min(1, Math.max(0, (e - wakes) / (stands + 0.3 - wakes))), 2.2));
+  const wakes = stands - WAKES;
+  // It flies out over the hall, comes back around him, slows down to look, and leaves as he sits
+  const coming = GAZE * (1 - Math.pow(1 - Math.min(1, Math.max(0, (e - wakes) / (stands + 0.5 - wakes))), 1.7));
   const leaves = Math.min(1, Math.max(0, e - (sits + 0.35)) / (sitting + 0.7));
   return {
-    hush: smooth(e, 0, 2.2) * (1 - 0.3 * smooth(e, seated, seated + 3)),
+    hush: (0.6 * smooth(e, 0, 2.6) + 0.4 * smooth(e, 3.4, 5)) * (1 - 0.3 * smooth(e, seated, seated + 3)),
     dawn: smooth(e, 0.1, 1.2) * (1 - smooth(e, 3.4, 6)),
     follow: smooth(e, 1.2, 3.2),
     glory: smooth(e, stands - 2.4, stands + 0.5) * (1 - 0.5 * smooth(e, seated + 0.6, seated + 3.4)),
     head: coming + (1 - GAZE) * leaves * leaves * (1.5 - 0.5 * leaves),
-    whole: smooth(e, wakes, wakes + 1.6) * (1 - smooth(e, seated, seated + 1.3)),
+    whole: smooth(e, wakes - 0.45, wakes + 0.65) * (1 - smooth(e, seated, seated + 1.3)),
     sat: e < seated ? -1 : e - seated
   };
 }

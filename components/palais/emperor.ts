@@ -387,18 +387,18 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
     seated: false,
     /** Since he set off, or -1 while he is away. */
     seconds: -1,
+    leave() {
+      started = this.seconds = -1;
+      seatedSaid = this.seated = false;
+      rested = null;
+      root.visible = false;
+    },
     /**
      * @param present the visitor has reached the throne
      * @param waiting he is simply there, seated: without motion, or for someone who came straight to him
      */
     update(t: number, present: boolean, gaze: { x: number; y: number }, waiting: boolean) {
-      if (!present) {
-        started = this.seconds = -1;
-        seatedSaid = this.seated = false;
-        rested = null;
-        root.visible = false;
-        return;
-      }
+      if (!present) return this.leave();
       if (started < 0) {
         started = waiting ? t - 60 : t;
         quiet = waiting;

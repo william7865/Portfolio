@@ -8,6 +8,7 @@ Scripts Blender 5.3 (sans fenêtre) qui fabriquent les fichiers de `public/palai
 | Dossier | Fabrique | Ordre |
 |---|---|---|
 | `emperor/` | l'empereur | `body.py`, `walk.py` (vérifie la marche), `head.py`, `robe.py 0 99 r mass=.6 bend=2 sfric=.5 drop=.6`, `export.py r 48` avec `./bl.sh`, puis `node images.mjs` |
+| `court/` | les courtisans qui s'agenouillent (reprend le corps et la robe de l'empereur) | `body.py`, `faces.py`, `robe.py 0 99 c mass=.6 bend=2 sfric=.5 drop=.55`, `export.py c` avec `./bl.sh`, puis `node atlas.mjs` |
 | `throne/` | dragons, nuages, trône | `bake.py`, `kit.py`, `clouds.py`, `art.py`, `seat_bake.py <taille> <échantillons>` avec `./bl.sh`, puis `node publish*.mjs` |
 | `rooms/` | la galerie et le cabinet du lettré, avec leur lumière | voir plus bas |
 
