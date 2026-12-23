@@ -225,6 +225,11 @@ export function Palace() {
       last.current = { open, t: at };
       ambience.current?.set(ramp(0.4, 0.56, p), speed);
       ambience.current?.film(now.film, now.steps);
+      // The bars have opened on the letter: there is nothing left to skip, and the menu is back
+      if (filming.current && now.film > 2 && now.bars < 0.01) {
+        filming.current = false;
+        setFilm(false);
+      }
     },
     [paint]
   );

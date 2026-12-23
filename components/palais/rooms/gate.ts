@@ -17,6 +17,42 @@ import { GROUND as G, STAIR, TERRACE as P, TIERS } from '@/lib/palais/rooms';
  * behind.
  */
 
+/** The board of cloud run through the top of a pillar: long on one side, short on the other, its curls standing out. */
+function cloudBoard() {
+  const s = new THREE.Shape();
+  s.moveTo(-1.55, 7.02);
+  s.bezierCurveTo(-1.95, 7.05, -2.0, 7.5, -1.62, 7.55);
+  s.bezierCurveTo(-1.6, 7.86, -1.12, 7.92, -0.98, 7.68);
+  s.bezierCurveTo(-0.7, 7.8, -0.4, 7.78, 0, 7.74);
+  s.bezierCurveTo(0.5, 7.8, 0.75, 8.02, 1.12, 7.92);
+  s.bezierCurveTo(1.25, 8.36, 1.86, 8.4, 1.98, 8.0);
+  s.bezierCurveTo(2.42, 8.12, 2.72, 7.66, 2.38, 7.42);
+  s.bezierCurveTo(2.52, 7.08, 2.05, 6.86, 1.84, 7.06);
+  s.bezierCurveTo(1.5, 6.82, 1.12, 6.98, 0.9, 7.12);
+  s.bezierCurveTo(0.4, 7.2, -0.5, 7.22, -0.95, 7.14);
+  s.bezierCurveTo(-1.1, 6.92, -1.4, 6.88, -1.55, 7.02);
+  const board = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 3, curveSegments: 10 }).translate(0, 0, -0.08);
+  const curl = (x: number, y: number, r: number, from: number, turn: number) => {
+    const points = Array.from({ length: 22 }, (_, i) => {
+      const k = i / 21;
+      const a = from + turn * k * Math.PI * 3.1;
+      return new THREE.Vector3(x + Math.cos(a) * r * (1 - 0.86 * k), y + Math.sin(a) * r * (1 - 0.86 * k), 0);
+    });
+    return [0.15, -0.15].map((z) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 40, 0.042, 6).translate(0, 0, z));
+  };
+  const vein = (...p: [number, number][]) =>
+    [0.15, -0.15].map((z) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(([x, y]) => new THREE.Vector3(x, y, 0))), 24, 0.036, 6).translate(0, 0, z));
+  return [
+    board,
+    ...curl(1.56, 7.94, 0.3, -2.4, -1),
+    ...curl(2.1, 7.62, 0.27, 2.6, -1),
+    ...curl(1.72, 7.3, 0.22, 1.6, 1),
+    ...curl(-1.5, 7.34, 0.28, 0.4, 1),
+    ...vein([0.6, 7.3], [0.95, 7.42], [1.2, 7.66], [1.3, 7.8]),
+    ...vein([-0.62, 7.5], [-0.9, 7.42], [-1.18, 7.32])
+  ];
+}
+
 const DOOR_W = 3.5;
 const DOOR_H = 7.9;
 /** The front of the hall: its columns, their height, and how far they stand before the wall. */
@@ -246,9 +282,12 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
 
   // Upper storey, set back between the two roofs
   const FLOOR = 13.6;
-  // Its walls go up into the roof: nothing shows between them
-  gate.box(lacquerDark, LAST * 2, 7.9, 0.4, 0, FLOOR + 3.85, PORCH - 0.35);
-  for (const d of [-1, 1]) gate.box(lacquerDark, 0.4, 7.9, 14, d * LAST, FLOOR + 3.85, PORCH - 7.3);
+  // Its walls start behind the brackets of the porch and go up into the roof: no sky shows between them
+  const foot = P + WALL;
+  const rise = FLOOR + 7.3 - foot;
+  const side = rise - 1;
+  gate.box(lacquerDark, LAST * 2 + 0.6, rise, 0.4, 0, foot + rise / 2, PORCH - 0.35);
+  for (const d of [-1, 1]) gate.box(lacquerDark, 0.4, side, 14, d * (LAST + 0.1), foot + side / 2, PORCH - 7.3);
   gate.box(lacquer, LAST * 2 + 0.2, 0.26, 0.5, 0, FLOOR + 0.75, PORCH - 0.05);
   gate.box(lacquer, LAST * 2 + 0.2, 0.22, 0.44, 0, FLOOR + 3.1, PORCH - 0.05);
   const UP = 16;
@@ -529,9 +568,17 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     new THREE.CylinderGeometry(0.56, 0.62, 8.2, 28).translate(0, 4.5, 0),
     lathe([[1.5, 0], [1.5, 0.35], [1.3, 0.45], [1.3, 0.8], [1.0, 0.95], [0.72, 1.25], [0.62, 1.4]], 8),
     lathe([[0.56, 8.4], [0.95, 8.65], [0.98, 8.85], [0.6, 9.0], [0.7, 9.2], [0.3, 9.5], [0.34, 9.75], [0, 10.1]], 20),
-    new THREE.BoxGeometry(2.9, 0.62, 0.2).translate(0.35, 7.5, 0),
-    new THREE.SphereGeometry(0.42, 16, 10).scale(1, 1, 0.34).translate(1.85, 7.65, 0),
-    new THREE.SphereGeometry(0.34, 16, 10).scale(1, 1, 0.34).translate(-1.15, 7.4, 0)
+    ...cloudBoard(),
+    // Lotus petals under the dish, a row up and a row down
+    ...[1, -1].flatMap((up) =>
+      Array.from({ length: 14 }, (_, i) =>
+        new THREE.SphereGeometry(0.2, 8, 6)
+          .scale(0.82, 1.25, 0.42)
+          .rotateX(up * 0.5)
+          .translate(0, 8.5 + up * 0.18, 0.74)
+          .rotateY(((i + (up > 0 ? 0 : 0.5)) / 14) * Math.PI * 2)
+      )
+    )
   );
   const whiteMarble = std({ color: '#c9c4c2', roughness: 0.66, normalMap: marble.normalMap });
   const carvedMarble = std({ color: '#dcd6d2', roughness: 0.6, normalMap: goldScales.normalMap, normalScale: new THREE.Vector2(0.7, 0.7) });

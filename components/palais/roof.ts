@@ -240,7 +240,7 @@ export function buildRoof(r: RoofSpec): RoofParts {
         const x = new THREE.Vector3().crossVectors(UP, dir).normalize();
         const y = new THREE.Vector3().crossVectors(dir, x);
         const m = new THREE.Matrix4().makeBasis(x, y, dir);
-        m.setPosition(mid.x, mid.y - 0.3, mid.z);
+        m.setPosition(mid.x, mid.y - 0.42, mid.z);
         rafters.push(m);
       }
     }

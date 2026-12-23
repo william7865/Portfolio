@@ -30,8 +30,16 @@ body:has(.palace) .site-header::before {
   .palace-veil { background-image: url('/palais/arrival-tall.webp'); }
 }
 .palace[data-ready='true'] .palace-veil { opacity: 0; }
-/* The black bars of the film: the picture between them is 2.39 times as wide as it is tall */
-.palace-bars { --bar: max(9svh, calc((100svh - 100vw / 2.39) / 2)); position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* The black bars of the film: the picture between them is 2.39 times as wide as it is tall, or as much of the screen as an upright one deserves */
+.palace-bars { --bar: clamp(9svh, calc((100svh - 100vw / 2.39) / 2), 20svh); position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+@media (max-aspect-ratio: 1/1) {
+  .palace-bars { --bar: 11svh; }
+}
+/* On arrival their edge falls between the name and what one can press */
+.palace:not([data-film]) .palace-bars { --bar: calc(clamp(1.1rem, 3.6vh, 2.4rem) + 4rem); }
+@media (max-aspect-ratio: 1/1) {
+  .palace:not([data-film]) .palace-bars { --bar: 9svh; }
+}
 .palace-bars::before,
 .palace-bars::after { content: ''; position: absolute; inset-inline: 0; height: var(--bar); background: #000; }
 .palace-bars::before { top: 0; transform: translateY(calc((var(--bars, 0) - 1) * 100% - (1 - var(--bars, 0)) * 1px)); }
@@ -165,7 +173,7 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
   letter-spacing: -0.02em;
 }
 .palace-role { margin-top: 0.7rem; font-size: clamp(1.1rem, 1.5vw, 1.4rem); text-shadow: 0 0 4px rgba(8, 3, 4, 0.95), 0 0 14px rgba(8, 3, 4, 0.9), 0 0 26px rgba(8, 3, 4, 0.8); }
-.palace-actions { margin-top: 1.1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.9rem 2rem; }
+.palace-actions { margin-top: 1.6rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.9rem 2rem; }
 .palace-enter {
   padding: 0.8rem 1.7rem 0.85rem;
   font-family: var(--font-display);

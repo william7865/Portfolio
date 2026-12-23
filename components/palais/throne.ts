@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { cuesAt, type Cues } from '@/lib/palais/entrance';
 import { instances, lathe, mat4, merged, Pile, solo, std } from './build';
-import { dragon, taper, type DragonArt, type DragonKit } from './dragon';
+import { dragon, girth, taper, type DragonArt, type DragonKit } from './dragon';
 import type { Actor } from './actor';
 import type { Sculpted } from './sculpted';
 import { createEmperor } from './emperor';
@@ -373,7 +373,8 @@ export function columnDragon(kit: DragonKit, high: boolean) {
   const points = Array.from({ length: n + 1 }, (_, i) => {
     const k = i / n;
     const a = FACING - (1 - k) * TURNS * Math.PI * 2;
-    const r = 0.8 + 0.02 * Math.sin(k * 31);
+    // Its body lies against the column, down to the thin end of the tail
+    const r = 0.57 + 0.23 * girth(k * 0.94) + 0.02 * Math.sin(k * 31);
     return V(Math.cos(a) * r, 1.8 + k * 3.9 + Math.sin(k * 37) * 0.07, Math.sin(a) * r);
   });
   // It lets go of the column and stretches toward the visitor

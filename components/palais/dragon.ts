@@ -85,7 +85,7 @@ export type DragonOptions = {
   legScale?: number;
 };
 
-const girth = (t: number) => {
+export const girth = (t: number) => {
   const s = THREE.MathUtils.smoothstep;
   return 0.1 + 0.9 * s(t, 0, 0.42) - 0.34 * s(t, 0.74, 0.97);
 };
