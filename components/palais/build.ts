@@ -108,7 +108,8 @@ export class Pile {
   /** `round`: soften the edges, so that they catch the light. */
   constructor(private round = false) {}
   add(m: THREE.Material, g: THREE.BufferGeometry, at?: THREE.Matrix4) {
-    const n = plain(g);
+    // A copy: the same piece may be put down in several places
+    const n = plain(g.index ? g : g.clone());
     if (at) n.applyMatrix4(at);
     if (!this.piles.has(m)) this.piles.set(m, []);
     this.piles.get(m)!.push(n);

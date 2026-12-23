@@ -25,25 +25,6 @@ function texture(el: HTMLCanvasElement, { color = false, repeat = [1, 1] as [num
   return t;
 }
 
-/** One auspicious cloud head (ruyi): two curls meeting under a lobe. */
-function cloud(c: CanvasRenderingContext2D, x: number, y: number, s: number, flip = 1) {
-  c.save();
-  c.translate(x, y);
-  c.scale(s * flip, s);
-  c.beginPath();
-  for (const d of [-1, 1]) {
-    c.moveTo(0, 0.55);
-    c.bezierCurveTo(d * 0.75, 0.6, d * 1.0, -0.05, d * 0.55, -0.12);
-    c.bezierCurveTo(d * 0.25, -0.15, d * 0.22, 0.25, d * 0.5, 0.2);
-  }
-  c.moveTo(-0.55, -0.12);
-  c.bezierCurveTo(-0.5, -0.75, 0.5, -0.75, 0.55, -0.12);
-  c.moveTo(0.5, 0.55);
-  c.bezierCurveTo(1.1, 0.7, 1.4, 0.4, 1.7, 0.6);
-  c.stroke();
-  c.restore();
-}
-
 type Tone = { ground: string; mid: string; high: string };
 const HEIGHT: Tone = { ground: '#383838', mid: '#8c8c8c', high: '#f4f4f4' };
 
@@ -180,44 +161,55 @@ export function bronze(art: DragonArt) {
   return sculpt(height, { depth: 3.4, soft: 2.2 });
 }
 
-/** The braid along the carpet: gold lozenges on a dark ground, some of them enamelled. */
+/**
+ * The braid along the carpet, as in the film: on black silk, a vine of pale gold that winds from one side to the
+ * other and curls up in each of its bends, between two plain threads. Its colours change along the way: see `hall`.
+ */
 export function braid() {
   const [W, H] = [128, 512];
   const cloth = canvas(W, H, (c) => {
-    c.fillStyle = '#0d1420';
+    c.fillStyle = '#0a0b0c';
     c.fillRect(0, 0, W, H);
-    for (let i = 0; i < 8; i++) {
-      c.fillStyle = ['#0f3f4a', '#5a1a18', '#123a6b', '#47501c'][i % 4]!;
-      c.beginPath();
-      c.arc(W / 2, (i + 0.5) * 64, 13, 0, 7);
-      c.fill();
-    }
   });
   const height = canvas(W, H, (c) => {
     c.fillStyle = '#000';
     c.fillRect(0, 0, W, H);
     c.strokeStyle = c.fillStyle = '#fff';
-    c.lineWidth = 6;
-    for (const x of [6, W - 6]) c.fillRect(x - 5, 0, 10, H);
-    for (const x of [22, W - 22]) c.fillRect(x - 2, 0, 4, H);
-    for (let i = -1; i < 9; i++) {
-      for (const r of [38, 24]) {
+    c.lineCap = c.lineJoin = 'round';
+    for (const x of [0, W - 7]) c.fillRect(x, 0, 7, H);
+    // One bend of it; the next is its mirror
+    const LOOP = 128;
+    type Points = [number, number][];
+    /** Closes in on its middle as it turns, after the way that leads to it. */
+    const curl = (x: number, y: number, r: number, from: number, turns: number, first: Points): Points => [
+      ...first,
+      ...Array.from({ length: 37 }, (_, k): [number, number] => {
+        const a = from + (turns * Math.PI * 2 * k) / 36, q = r * (1 - (0.86 * k) / 36);
+        return [x + q * Math.cos(a), y + q * Math.sin(a)];
+      })
+    ];
+    const BEND: [number, Points][] = [
+      [8, Array.from({ length: 33 }, (_, k): [number, number] => [W / 2 + 31 * Math.sin((k / 32) * Math.PI), k * 4])],
+      [7, curl(50, 66, 29, -0.25, 1.45, [[60, -6], [68, 6], [75, 20], [79, 36], [80, 48]])],
+      [5, curl(28, 22, 12, -0.9, -1.05, [[66, 3], [58, 8], [47, 9]])],
+      [5, curl(30, 111, 12, 0.5, -1.1, [[79, 106], [68, 115], [54, 119]])]
+    ];
+    for (let i = -1; i <= H / LOOP; i++) {
+      const at = ([x, y]: [number, number]): [number, number] => [i % 2 ? W - x : x, y + i * LOOP];
+      for (const [wide, points] of BEND) {
+        const way = points.map(at);
+        c.lineWidth = wide;
         c.beginPath();
-        c.moveTo(W / 2, i * 64 + 32 - r * 0.9);
-        c.lineTo(W / 2 + r, i * 64 + 32);
-        c.lineTo(W / 2, i * 64 + 32 + r * 0.9);
-        c.lineTo(W / 2 - r, i * 64 + 32);
-        c.closePath();
+        c.moveTo(...way[0]!);
+        for (let k = 1; k < way.length - 1; k++) {
+          const [p, q] = [way[k]!, way[k + 1]!];
+          c.quadraticCurveTo(...p, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        }
         c.stroke();
-      }
-      for (const d of [-1, 1]) {
-        c.beginPath();
-        c.arc(W / 2 + d * 32, i * 64, 5, 0, 7);
-        c.fill();
       }
     }
   });
-  return sculpt(height, { base: cloth, depth: 3, soft: 1.4, high: [226, 172, 84], rough: [0.6, 0.3] });
+  return sculpt(height, { base: cloth, depth: 3, soft: 1.4, high: [236, 206, 142], rough: [0.6, 0.3] });
 }
 
 /** Ground tone of a drawing, read off its corner. */
@@ -442,11 +434,11 @@ export function glowSprite() {
   return texture(el);
 }
 
-// ── The emperor ────────────────────────────────────────────────────────────
+// ── Gold over paint ────────────────────────────────────────────────────────
 
 type Paint = (c: CanvasRenderingContext2D) => void;
 
-/** Cloth with gold thread: `cloth` paints the silk, `gold` draws the embroidery in white on black. */
+/** `cloth` paints the ground, `gold` draws what is raised on it, in white on black. */
 const embroidery = (w: number, h: number, cloth: Paint, gold: Paint, depth = 2.2, repeat: [number, number] = [1, 1]) => {
   const height = canvas(w, h, (c) => {
     c.fillStyle = '#000';
@@ -458,44 +450,11 @@ const embroidery = (w: number, h: number, cloth: Paint, gold: Paint, depth = 2.2
   return sculpt(height, { base: canvas(w, h, cloth), depth, soft: 2, high: [238, 178, 78], rough: [0.62, 0.33], repeat });
 };
 
-/** Silk damask: a cloud pattern woven tone on tone. */
-function damask(c: CanvasRenderingContext2D, w: number, h: number, ground: string, thread: string, step: number) {
-  c.fillStyle = ground;
-  c.fillRect(0, 0, w, h);
-  c.strokeStyle = thread;
-  c.lineCap = 'round';
-  c.lineWidth = 0.16;
-  for (let j = 0; j * step * 0.6 < h + step; j++)
-    for (let i = 0; i * step < w + step; i++) cloud(c, i * step + (j % 2 ? step / 2 : 0), j * step * 0.6, step * 0.26, j % 2 ? 1 : -1);
-}
-
-/** Rows of rolling waves, each hiding the one behind. */
-function sea(c: CanvasRenderingContext2D, w: number, y: number, r: number, rows: number) {
-  const n = Math.round(w / (r * 1.7));
-  const step = w / n;
-  for (let j = 0; j < rows; j++)
-    for (let i = -1; i <= n; i++) {
-      const x = i * step + (j % 2 ? step / 2 : 0);
-      const cy = y + j * r * 0.62 + r;
-      c.fillStyle = '#000';
-      c.beginPath();
-      c.arc(x, cy, r, Math.PI, 0);
-      c.fill();
-      for (const k of [0.94, 0.68, 0.42, 0.18]) {
-        c.lineWidth = r * 0.075;
-        c.beginPath();
-        c.arc(x, cy, r * k, Math.PI, 0);
-        c.stroke();
-      }
-    }
-  c.fillStyle = '#fff';
-}
-
 const stamp = (c: CanvasRenderingContext2D, art: HTMLCanvasElement, x: number, y: number, w: number, h: number, turn = 0) => {
   c.save();
   c.translate(x, y);
   c.rotate(turn);
-  // Twice: the drawing is a relief, and faint thread would not read as gold
+  // Twice: the drawing is a relief, and a faint one would not read as gold
   c.drawImage(art, -w / 2, -h / 2, w, h);
   c.globalCompositeOperation = 'lighter';
   c.globalAlpha = 0.25;
@@ -503,185 +462,7 @@ const stamp = (c: CanvasRenderingContext2D, art: HTMLCanvasElement, x: number, y
   c.restore();
 };
 
-/** Around: u, front in the middle. Up: from the hem to the neck. */
-export function robe(art: DragonArt, size = 2048) {
-  const k = size / 2048;
-  const S = 2048;
-  const scaled = (f: Paint): Paint => (c) => {
-    c.save();
-    c.scale(k, k);
-    f(c);
-    c.restore();
-  };
-  const hem = 120;
-  return embroidery(
-    size,
-    size,
-    scaled((c) => {
-      damask(c, S, S, '#120d14', '#1d1620', 118);
-      const g = c.createLinearGradient(0, S - 470, 0, S - hem);
-      g.addColorStop(0, 'rgba(16,40,74,0)');
-      g.addColorStop(1, 'rgba(16,44,84,1)');
-      c.fillStyle = g;
-      c.fillRect(0, S - 470, S, 470);
-      c.fillStyle = '#7d120d';
-      c.fillRect(0, S - hem, S, hem);
-    }),
-    scaled((c) => {
-      // Hem: fretted border, waves above, clouds drifting up the robe
-      sea(c, S, S - 330, 74, 5);
-      c.fillStyle = '#000';
-      c.fillRect(0, S - hem, S, hem);
-      c.fillStyle = '#fff';
-      c.fillRect(0, S - hem, S, 9);
-      c.fillRect(0, S - 26, S, 14);
-      for (let i = 0; i < 32; i++) curl(stamp, c, art, i * 64 + 32, S - 70, 58);
-      const clouds: [number, number, number][] = [
-        [560, 1560, 44], [760, 1400, 36], [1290, 1400, 36], [1490, 1560, 44], [560, 1040, 40], [1490, 1040, 40],
-        [800, 880, 32], [1250, 880, 32], [180, 1500, 44], [1870, 1500, 44], [330, 800, 36], [1720, 800, 36],
-        [120, 1000, 40], [1930, 1000, 40], [860, 620, 28], [1190, 620, 28], [380, 380, 34], [1670, 380, 34]
-      ];
-      for (const [x, y, s] of clouds) drift(stamp, c, art, x, y, s * 4.6);
-      // Dragons: chest, back, both shoulders, and climbing each side of the skirt
-      const medal = (x: number, y: number, w: number, h: number) => {
-        c.fillStyle = '#000';
-        c.beginPath();
-        c.ellipse(x, y, w / 2, h / 2, 0, 0, 7);
-        c.fill();
-        c.fillStyle = '#fff';
-        c.lineWidth = 9;
-        c.stroke();
-        stamp(c, art.round, x, y, w * 0.95, h * 0.95);
-      };
-      medal(S / 2, 372, 560, 330);
-      for (const x of [0, S]) {
-        medal(x, 372, 560, 330);
-        medal(x, 1230, 620, 640);
-      }
-      for (const x of [S * 0.25, S * 0.75]) medal(x, 236, 330, 200);
-      stamp(c, art.tall, S * 0.335, 1250, 330, 780);
-      c.save();
-      c.translate(S * 0.665, 1250);
-      c.scale(-1, 1);
-      stamp(c, art.tall, 0, 0, 330, 780);
-      c.restore();
-    })
-  );
-}
-
-/** Around: u. Along: from the shoulder to the wide cuff. */
-export function sleeve(art: DragonArt, S = 1024) {
-  const cuff = S * 0.17;
-  return embroidery(
-    S,
-    S,
-    (c) => {
-      damask(c, S, S, '#120d14', '#1d1620', 92);
-      c.fillStyle = '#7d120d';
-      c.fillRect(0, 0, S, cuff);
-    },
-    (c) => {
-      c.lineWidth = 7;
-      for (const y of [8, cuff - 8]) c.fillRect(0, y - 5, S, 10);
-      c.lineWidth = 6;
-      const n = 12;
-      for (let i = 0; i < n; i++) curl(stamp, c, art, ((i + 0.5) * S) / n, cuff / 2, S / n);
-      // The two flat faces of the sleeve, each upright once the arm is raised
-      for (const [x, a] of [[0, -1], [S, -1], [S / 2, 1]] as const) {
-        c.lineWidth = 6;
-        c.beginPath();
-        c.ellipse(x, S * 0.45, S * 0.17, S * 0.21, 0, 0, 7);
-        c.stroke();
-        stamp(c, art.round, x, S * 0.45, S * 0.4, S * 0.32, (a * Math.PI) / 2);
-      }
-      for (const x of [S * 0.25, S * 0.75])
-        for (let i = 0; i < 4; i++) drift(stamp, c, art, x + (i % 2 ? 24 : -24), S * (0.28 + i * 0.17), 130);
-    }
-  );
-}
-
-/** Collar and edging (red and gold scrolls), or the belt (dark leather, gold plates, jade). */
-export function band(art: DragonArt, belt: boolean) {
-  const W = 128;
-  const H = 512;
-  return embroidery(
-    W,
-    H,
-    (c) => {
-      c.fillStyle = belt ? '#0f0a0a' : '#86150e';
-      c.fillRect(0, 0, W, H);
-      if (belt)
-        for (let i = 0; i < 2; i++) {
-          c.fillStyle = '#2f8a6d';
-          c.beginPath();
-          c.ellipse(W / 2, i * 256 + 128, 26, 44, 0, 0, 7);
-          c.fill();
-        }
-    },
-    (c) => {
-      c.fillRect(0, 0, 9, H);
-      c.fillRect(W - 9, 0, 9, H);
-      if (!belt) {
-        for (let i = 0; i < 6; i++) curl(stamp, c, art, W / 2, (i + 0.5) * (H / 6), 84);
-        return;
-      }
-      for (let i = 0; i < 2; i++) {
-        const y = i * 256 + 128;
-        c.fillRect(18, y - 84, W - 36, 168);
-        c.fillStyle = '#000';
-        c.beginPath();
-        c.ellipse(W / 2, y, 30, 50, 0, 0, 7);
-        c.fill();
-        c.fillStyle = '#fff';
-      }
-    },
-    2.4,
-    [1, belt ? 5 : 3]
-  );
-}
-
 // ── Around the throne ──────────────────────────────────────────────────────
-
-/** Processional fan: a gold dragon on crimson silk, ringed with feathers. */
-export function fan(art: DragonArt) {
-  const S = 768;
-  return embroidery(
-    S,
-    S,
-    (c) => {
-      c.fillStyle = '#113b34';
-      c.fillRect(0, 0, S, S);
-      c.lineCap = 'round';
-      for (let i = 0; i < 72; i++) {
-        const a = (i / 72) * Math.PI * 2;
-        c.strokeStyle = i % 2 ? '#1a6152' : '#0e4a6a';
-        c.lineWidth = 15;
-        c.beginPath();
-        c.moveTo(S / 2 + Math.cos(a) * 270, S / 2 + Math.sin(a) * 270);
-        c.lineTo(S / 2 + Math.cos(a) * 380, S / 2 + Math.sin(a) * 380);
-        c.stroke();
-      }
-      c.fillStyle = '#86140d';
-      c.beginPath();
-      c.arc(S / 2, S / 2, 268, 0, 7);
-      c.fill();
-    },
-    (c) => {
-      c.lineWidth = 9;
-      c.beginPath();
-      c.arc(S / 2, S / 2, 268, 0, 7);
-      c.stroke();
-      for (let i = 0; i < 36; i++) {
-        const a = (i / 36) * Math.PI * 2;
-        c.lineWidth = 6;
-        c.beginPath();
-        c.arc(S / 2 + Math.cos(a) * 332, S / 2 + Math.sin(a) * 332, 13, 0, 7);
-        c.stroke();
-      }
-      stamp(c, art.round, S / 2, S / 2, 500, 500);
-    }
-  );
-}
 
 /** The carved marble slab in the middle of the steps: a dragon rising from the waves. */
 export function ramp(art: DragonArt) {
@@ -732,100 +513,4 @@ export function paper(centre: string, edge: string) {
     c.fillRect(0, 0, 128, 128);
   });
   return texture(el, { color: true });
-}
-
-/** White marble, carved deep: a dragon in the clouds, as the moon would draw it. */
-export function waves() {
-  const [W, H] = [512, 640];
-  const c = document.createElement('canvas');
-  [c.width, c.height] = [W, H];
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#10141f';
-  g.fillRect(0, 0, W, H);
-  g.lineCap = g.lineJoin = 'round';
-  let seed = 11;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // Clouds: curls of three or four strokes, each lit from above
-  const curl = (x: number, y: number, r: number, turn: number) => {
-    for (const [dx, dy, tone, w] of [[2, 4, '#05070c', 13], [0, 0, '#a3adc4', 11], [-1, -2, '#ffffff', 6]] as const) {
-      g.strokeStyle = tone;
-      g.lineWidth = (w * r) / 34;
-      g.beginPath();
-      for (let i = 0; i <= 34; i++) {
-        const a = turn + (i / 34) * 7.4;
-        const k = r * (1 - (i / 34) * 0.86);
-        g.lineTo(x + dx + Math.cos(a) * k * 1.25, y + dy + Math.sin(a) * k * 0.8);
-      }
-      g.stroke();
-    }
-  };
-  for (let j = 0; j < 15; j++) for (let i = 0; i < 10; i++) curl(i * 60 + (j % 2) * 30 + rnd() * 24 - 14, j * 46 + rnd() * 20, 20 + rnd() * 22, rnd() * 6.3);
-  // The dragon: a body that turns three times on itself, scale by scale
-  const at = (t: number): [number, number] => [W / 2 + Math.sin(t * 11.5 + 0.9) * (165 - 50 * t), H * (0.92 - 0.8 * t) + Math.cos(t * 11.5) * 34];
-  for (const [o, tone, grow] of [[7, '#04060a', 12], [0, '#5a637a', 4], [-3, '#a9b3ca', 0]] as const)
-    for (let i = 0; i <= 260; i++) {
-      const t = i / 260;
-      const [x, y] = at(t);
-      g.fillStyle = tone;
-      g.beginPath();
-      g.arc(x + o * 0.4, y + o, 9 + 19 * Math.sin(Math.min(1, t * 1.25) * 2.4) + grow, 0, 7);
-      g.fill();
-    }
-  for (let i = 6; i < 250; i += 3) {
-    const t = i / 260;
-    const [[x, y], [x2, y2]] = [at(t), at(t + 0.004)];
-    const a = Math.atan2(y2 - y, x2 - x);
-    const r = 9 + 19 * Math.sin(Math.min(1, t * 1.25) * 2.4);
-    for (let k = -2; k <= 2; k++) {
-      const q = (k + (i % 2 ? 0.5 : 0)) * r * 0.42;
-      const [px, py] = [x - Math.sin(a) * q, y + Math.cos(a) * q];
-      g.strokeStyle = '#1b2233';
-      g.lineWidth = 2.6;
-      g.beginPath();
-      g.arc(px, py, r * 0.27, a - 1.3, a + 1.3);
-      g.stroke();
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 1.8;
-      g.beginPath();
-      g.arc(px - 1, py - 2, r * 0.2, a - 1.1, a + 0.9);
-      g.stroke();
-    }
-  }
-  // Its head and claws
-  const [hx, hy] = at(1);
-  for (const [o, tone] of [[6, '#04060a'], [0, '#dfe6f6']] as const) {
-    g.fillStyle = g.strokeStyle = tone;
-    g.beginPath();
-    g.ellipse(hx - 6, hy + 6 + o, 50, 34, -0.4, 0, 7);
-    g.ellipse(hx - 50, hy + 26 + o, 34, 19, -0.5, 0, 7);
-    g.fill();
-    g.lineWidth = 9;
-    for (const [x1, y1, x2, y2] of [[10, -22, 78, -58], [20, -10, 92, -22], [-70, 34, -120, 74], [-64, 40, -84, 96]] as const) {
-      g.beginPath();
-      g.moveTo(hx + x1, hy + y1 + o);
-      g.quadraticCurveTo(hx + (x1 + x2) / 2, hy + y2 + o - 14, hx + x2, hy + y2 + o);
-      g.stroke();
-    }
-    for (const t of [0.3, 0.62]) {
-      const [x, y] = at(t);
-      for (const d of [-0.7, -0.2, 0.3, 0.8]) {
-        g.lineWidth = 11;
-        g.beginPath();
-        g.moveTo(x + 24, y + 24 + o);
-        g.quadraticCurveTo(x + 60, y + 34 + o, x + 74 + Math.cos(d) * 24, y + 42 + Math.sin(d) * 34 + o);
-        g.stroke();
-      }
-    }
-  }
-  g.fillStyle = '#0a0d15';
-  g.beginPath();
-  g.arc(hx - 16, hy - 2, 6, 0, 7);
-  g.fill();
-  g.strokeStyle = '#5d6780';
-  g.lineWidth = 16;
-  g.strokeRect(8, 8, W - 16, H - 16);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
 }

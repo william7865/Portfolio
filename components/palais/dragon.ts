@@ -166,13 +166,17 @@ export function dragon(kit: DragonKit, points: THREE.Vector3[], o: DragonOptions
 
 // ── The same in low relief, to be carved and sewn ──────────────────────────
 
-/** Pictures of heights, white on transparent: rising through a tall panel, curled in a medallion, and the clouds around. */
-export type DragonArt = Record<'tall' | 'round' | 'clouds' | 'cloud' | 'curl', HTMLCanvasElement>;
+/**
+ * Pictures of heights, white on transparent: rising through a tall panel, curled in a medallion, and the clouds around.
+ * `sewn` is another one, for the back of a cloak: see rooms/embroidery.ts. `slab` faces whoever climbs to the giant:
+ * already carved, and lit (red the moon, green the open sky, blue the gold above it; square roots).
+ */
+export type DragonArt = Record<'tall' | 'round' | 'clouds' | 'cloud' | 'curl' | 'sewn' | 'slab', HTMLCanvasElement>;
 
 export async function dragonArt(base: string): Promise<DragonArt> {
   const load = (name: string) => drawing(`${base}${name}.webp`);
-  const [tall, round, clouds, cloud, curl] = await Promise.all([
-    load('dragon-tall'), load('dragon-round'), load('clouds'), load('cloud'), load('curl')
+  const [tall, round, clouds, cloud, curl, sewn, slab] = await Promise.all([
+    load('dragon-tall'), load('dragon-round'), load('clouds'), load('cloud'), load('curl'), load('dragon-sewn'), load('dragon-slab')
   ]);
-  return { tall, round, clouds, cloud, curl };
+  return { tall, round, clouds, cloud, curl, sewn, slab };
 }

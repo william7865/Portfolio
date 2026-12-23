@@ -559,7 +559,7 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
         center: [x, y + 6, z],
         velocity: [0.1, 1.5, 0],
         sway: 0.3,
-        size: 0.06,
+        size: 0.11,
         color: [5, 1.8, 0.5],
         opacity: 1,
         sprite: glow

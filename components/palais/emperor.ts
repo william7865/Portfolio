@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NIGHT } from '@/lib/palais/night';
 import { lathe, merged } from './build';
+import type { DragonArt } from './dragon';
 import * as fx from './effects';
 import { HAZE } from './rooms/air';
 import { loadPack, picture } from './sculpted';
@@ -39,6 +40,11 @@ export async function loadGiant(base: string) {
 const SCALE = 6.95;
 /** How much longer his legs are than those of an ordinary man, before that. */
 const SHINS = 0.055;
+
+/** From afar he looms: how much broader and taller the film shows him than he is to whoever stands at his feet. */
+const LOOMS = [0.08, 0.065] as const;
+/** How high the soles of his boots were before his legs were lengthened: where he is measured from. */
+const feet = (tall: number) => NIGHT.throne.y + SHINS * tall;
 
 /** Beard, brows and hair: strands stored as lines, rounded here. `every`: keep one in so many. */
 function hairs({ meta, raw }: Giant, every: number) {
@@ -81,18 +87,21 @@ function hairs({ meta, raw }: Giant, every: number) {
   return g;
 }
 
-/** Black lacquer cap, rising in two steps, a band of gold around its brow. Origin at the middle of the skull. */
+/** Black lacquer cap: it holds the skull down to the brow, then rises in a dome; two thin pale rings. Origin at the middle of the skull. */
 function cap() {
-  const turned = (points: [number, number][]) => lathe(points, 48).scale(1, 1, 1.12).translate(0, 0, -0.008);
+  const turned = (points: [number, number][]) =>
+    lathe(new THREE.SplineCurve(points.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(points.length * 3).map((q) => [Math.max(0, q.x), q.y]), 48)
+      .scale(1, 1, 1.12)
+      .translate(0, 0, -0.008);
   const black = merged(
-    turned([[0.09, 0.03], [0.098, 0.05], [0.098, 0.08], [0.092, 0.104], [0.081, 0.11], [0.079, 0.13], [0.08, 0.2], [0.084, 0.25], [0.083, 0.262], [0.07, 0.272], [0.03, 0.276], [0, 0.277]]),
-    new THREE.SphereGeometry(0.022, 12, 8).translate(0, 0.273, -0.008)
+    turned([[0.092, -0.005], [0.102, 0.02], [0.106, 0.05], [0.103, 0.078], [0.094, 0.098]]),
+    turned([[0.09, 0.126], [0.0885, 0.16], [0.0885, 0.195], [0.087, 0.224], [0.082, 0.25], [0.071, 0.272], [0.052, 0.288], [0.028, 0.297], [0, 0.3]])
   );
-  const band = merged(
-    turned([[0.0965, 0.072], [0.1, 0.076], [0.0995, 0.1], [0.094, 0.104]]),
-    turned([[0.0835, 0.252], [0.0855, 0.254], [0.0855, 0.257], [0.0835, 0.259]])
+  const rings = merged(
+    turned([[0.094, 0.097], [0.0995, 0.0985], [0.1005, 0.104], [0.0985, 0.1095], [0.0955, 0.1115], [0.0985, 0.1135], [0.0998, 0.119], [0.0985, 0.1245], [0.092, 0.127]]),
+    turned([[0.086, 0.224], [0.0895, 0.227], [0.0893, 0.234], [0.0845, 0.238]])
   );
-  return { black, band };
+  return { black, rings };
 }
 
 type Look = {
@@ -108,21 +117,26 @@ type Look = {
   gloss?: number;
   /** Woven, and it knows how much of the lamp it sees. */
   cloth?: 'robe' | 'panel' | 'under' | 'tail' | 'trousers' | 'boots' | 'bracers' | 'inner' | 'collar';
+  /** What of his head. */
+  head?: 'dome' | 'ring' | 'face' | 'eye';
 };
 
-export function createEmperor(a: Giant, high: boolean) {
+/** @param still without motion: he does not breathe */
+export function createEmperor(a: Giant, high: boolean, art: DragonArt, still = false) {
   const { meta, raw } = a;
   const seen = { value: 0 };
   const breath = { value: 0 };
+  const woven = new THREE.CanvasTexture(art.round);
+  woven.anisotropy = 4;
 
   /** One lamp, straight above: his shoulders and his lap are golden, his chest and his face stay in the dark. */
-  const matter = ({ color, map, normal, key = 1, fill = 1, near = 1, gloss = 0, cloth }: Look) =>
+  const matter = ({ color, map, normal, key = 1, fill = 1, near = 1, gloss = 0, cloth, head }: Look) =>
     new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: { uColor: { value: new THREE.Color(color) }, uMap: { value: map ?? null }, uNormal: { value: normal ?? null }, uSeen: seen, uBreath: breath },
-      defines: { ...(map && { MAP: '' }), ...(normal && { BENT: '' }), ...(cloth && { CLOTH: '', [cloth.toUpperCase()]: '' }) },
+      defines: { ...(map && { MAP: '' }), ...(normal && { BENT: '' }), ...(cloth && { CLOTH: '', [cloth.toUpperCase()]: '' }), ...(head && { [head.toUpperCase()]: '' }) },
       vertexShader: /* glsl */ `
-        attribute vec2 aLit; uniform float uBreath; varying vec3 vN, vP, vOwn; varying vec2 vUv, vLit;
+        attribute vec2 aLit; uniform float uBreath; varying vec3 vN, vP, vOwn, vGlint; varying vec2 vUv, vLit;
         void main(){
           vec3 p = position; vLit = vec2(1.0);
           #ifdef CLOTH
@@ -130,24 +144,35 @@ export function createEmperor(a: Giant, high: boolean) {
           #endif
           #if defined(ROBE) || defined(COLLAR) || defined(INNER)
             // His chest rises
-            p += normal * uBreath * smoothstep(0.78, 0.95, p.y) * smoothstep(0.24, 0.10, abs(p.x)) * smoothstep(-0.50, -0.38, p.z);
-          #endif
-          #ifdef PANEL
-            // Over his knees, never through them
-            p += normal * 0.04 * smoothstep(0.08, 0.20, abs(p.x));
+            p += normal * uBreath * smoothstep(0.78, 0.95, p.y) * (1.0 - smoothstep(0.10, 0.24, abs(p.x))) * smoothstep(-0.50, -0.38, p.z);
           #endif
           vUv = uv; vOwn = p; vN = mat3(modelMatrix) * normal;
           vec4 w = modelMatrix * vec4(p, 1.0); vP = w.xyz;
-          gl_Position = projectionMatrix * viewMatrix * w;
+          #ifdef EYE
+            // Where the bulge of his eye mirrors the lit silk, wherever he looks
+            vec3 at = modelMatrix[3].xyz;
+            vGlint = normalize(transpose(mat3(modelMatrix)) * normalize(normalize(cameraPosition - at) + normalize(vec3(-0.60, -0.22, 0.77))));
+          #endif
+          vec4 q = viewMatrix * w; gl_Position = projectionMatrix * q;
+          #ifndef BOOTS
+            // As deep as the end of the stairs, and nearly flat there: what stands before him hides him, the mist that lies on his dais passes behind him
+            q.xyz *= (cameraPosition.z + ${(0.41 - NIGHT.upper.to).toFixed(2)} - 0.13 * (w.z + ${(-NIGHT.throne.z).toFixed(1)})) / (cameraPosition.z - w.z);
+            q = projectionMatrix * q; gl_Position.z = q.z / q.w * gl_Position.w;
+          #endif
         }`,
       fragmentShader: /* glsl */ `
-        varying vec3 vN, vP, vOwn; varying vec2 vUv, vLit; uniform vec3 uColor; uniform float uSeen;
+        varying vec3 vN, vP, vOwn, vGlint; varying vec2 vUv, vLit; uniform vec3 uColor; uniform float uSeen;
         uniform sampler2D uMap, uNormal; ${HAZE} ${fx.NOISE}
+        // A crease: sharp on one side, soft on the other
+        float crush(float f, float wide){ return smoothstep(0.0, 0.32 * wide, f) * (1.0 - smoothstep(0.36 * wide, wide, f)); }
+        #ifdef PANEL
+          float thread(vec2 q){ vec4 t = texture2D(uMap, q); return t.r * t.a * step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); }
+        #endif
         void main(){
           vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
           if (!gl_FrontFacing) n = -n;
           vec3 c = uColor;
-          #ifdef MAP
+          #if defined(MAP) && !defined(PANEL)
             c *= texture2D(uMap, vUv).rgb;
           #endif
           #ifdef BENT
@@ -159,11 +184,16 @@ export function createEmperor(a: Giant, high: boolean) {
           #endif
           vec3 lamp = vec3(1.0, 0.80, 0.26);
           float y = vOwn.y, side = abs(vOwn.x);
+          // He stands out of the haze, wherever one looks at him from: his feet less than his shoulders
+          float far = mix(0.50, 0.28, smoothstep(0.35, 0.75, (vP.y - ${feet(SCALE).toFixed(3)}) / ${SCALE.toFixed(2)}));
           float top = pow(max(0.0, dot(n, normalize(vec3(0.0, 1.0, 0.16)))), 1.3) * vLit.x;
           vec3 light = lamp * top * ${(key * 2.6).toFixed(2)};
           // The little there is before him; a little more once one stands at his feet
           light += vec3(1.0, 0.52, 0.24) * max(0.0, dot(n, normalize(vec3(-0.25, 0.25, 1.0)))) * vLit.y * (0.045 + ${(0.1 * near).toFixed(2)} * uSeen) * ${fill.toFixed(2)};
-          float sheen = pow(1.0 - max(0.0, dot(n, v)), 3.0);
+          float sheen = pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 3.0);
+          #if defined(ROBE) || defined(PANEL)
+            sheen *= 0.35;
+          #endif
           light += vec3(0.05, 0.12, 0.42) * sheen * 0.35;
           #ifdef CLOTH
             float weave = 0.80 + 0.26 * noise(vOwn.xy * vec2(46.0, 15.0) + vOwn.z * 24.0) + 0.16 * noise(vOwn.xy * 160.0 + vOwn.z * 90.0);
@@ -171,59 +201,141 @@ export function createEmperor(a: Giant, high: boolean) {
           #endif
           #ifdef ROBE
             // The lamp stops at his shoulders: his chest is a dark brown
-            float chest = smoothstep(0.285, 0.225, side + 0.04 * noise(vOwn.xy * 14.0)) * smoothstep(1.085, 1.035, y + 0.05 * noise(vOwn.xy * vec2(22.0, 5.0) + 9.0));
-            // Down his arms it goes from gold to rust
-            light *= mix(vec3(1.0), vec3(0.50, 0.34, 0.30), smoothstep(0.27, 0.46, side));
-            light = light * mix(1.0, 0.03, chest) + vec3(0.075, 0.082, 0.090) * chest * vLit.y * (0.75 + 0.5 * noise(vOwn.xy * vec2(60.0, 4.0)));
+            float chest = (1.0 - smoothstep(0.225, 0.285, side + 0.04 * noise(vOwn.xy * 14.0))) * (1.0 - smoothstep(1.02, 1.10, y + 0.07 * noise(vOwn.xy * vec2(24.0, 4.0) + 9.0)));
+            // Down his arms it goes from gold to orange. One brown crease crosses the upper arm, others spread from the bend of the elbow
+            light *= mix(vec3(1.0), vec3(0.60, 0.40 + 0.06 * uSeen, 0.22), smoothstep(0.20, 0.42, side));
+            vec2 arm = vec2(side, y) - vec2(0.175, 1.055), bend = vec2(side, y) - vec2(0.395, 0.835);
+            float own = sign(vOwn.x), turn = atan(bend.y, bend.x);
+            float ray = fract(turn * 2.05 + 0.5 * noise(vec2(length(bend) * 16.0, turn * 2.0 + own * 7.0)) - 0.25 + 0.12 * own);
+            float over = dot(arm, vec2(0.874, -0.485)) - 0.105 - 0.015 * own + 0.35 * dot(arm, vec2(0.485, 0.874)) + 0.03 * noise(arm * 30.0 + own * 5.0);
+            float crease = max(crush(ray, 0.70) * (1.0 - smoothstep(1.85, 2.10, turn)), crush(over, 0.062)) * smoothstep(0.20, 0.26, side);
+            light *= 1.0 + 0.35 * smoothstep(0.72, 0.96, ray) * smoothstep(0.26, 0.36, side);
+            // One fold of it, right of the middle, is warmer
+            float warm = smoothstep(-0.01, 0.04, vOwn.x) * (1.0 - smoothstep(0.120, 0.150, vOwn.x));
+            light = light * mix(1.0, 0.03, chest) + mix(vec3(0.145, 0.122, 0.105), vec3(0.115, 0.090, 0.050), uSeen) * mix(vec3(1.0), vec3(1.75, 1.45, 1.10), warm) * chest * vLit.y * (0.70 + 0.6 * noise(vOwn.xy * vec2(36.0, 3.0)));
             c = mix(c, vec3(0.42, 0.33, 0.27), chest);
           #endif
           #ifdef PANEL
-            // Across his lap it hangs in full light, strongest where it turns over his knees, and goes out toward its hem
-            float mid = smoothstep(0.215, 0.165, abs(vOwn.x - 0.012));
-            float hang = 0.16 + 0.34 * smoothstep(0.44, 0.60, y) + 0.75 * smoothstep(0.57, 0.71, y);
-            light += lamp * max(0.0, 0.25 + 0.75 * n.z) * hang * mix(0.07, 0.95, mid) * (0.75 + 0.35 * smoothstep(0.02, 0.17, side) * mid);
-            light *= mix(0.28, 1.0, mid);
-            // A pale thread along its hem, and the lining under it
-            c = mix(c, vec3(0.62, 0.40, 0.26), smoothstep(0.60, 0.46, y) * 0.8);
-            light *= smoothstep(0.425, 0.435, y);
-            light += vec3(0.62, 0.55, 0.42) * smoothstep(0.012, 0.004, abs(y - 0.44)) * (0.25 + 0.75 * mid) * vLit.y;
-            light *= 1.0 - 0.35 * smoothstep(0.55, 0.75, noise(vOwn.xy * vec2(7.0, 11.0) + 3.0)) * smoothstep(0.70, 0.5, y);
+            // Across his lap it hangs in full light between two darker folds: gold where it turns over his knees, longest along each of them, then orange, then rust in its own shade; its hem comes out of it a little
+            float off = abs(vOwn.x - 0.028) + 0.050 * (noise(vec2(y * 8.0, sign(vOwn.x) * 3.0 + 7.0)) - 0.5);
+            float mid = 1.0 - smoothstep(0.166, 0.218, off), crest = 1.0 - smoothstep(0.004, 0.022, abs(off - 0.166)), low = y + 0.030 * smoothstep(0.07, 0.14, off);
+            float hang = 0.26 - 0.08 * smoothstep(0.44, 0.51, y) + 0.51 * smoothstep(0.54, 0.635, low) + 0.96 * smoothstep(0.625, 0.735, low);
+            light = light * mix(0.25, 1.0, mid) * smoothstep(0.40, 0.70, low) + lamp * max(0.0, 0.25 + 0.75 * n.z) * hang * (mix(0.04 + 0.12 * noise(vec2(vOwn.x * 42.0, y * 3.0)), 0.94, mid) + 0.15 * crest);
+            light *= 1.0 + mix(0.5, 0.9, uSeen) * n.x;
+            light *= 1.0 - 0.30 * smoothstep(0.55, 0.75, noise(vOwn.xy * vec2(7.0, 11.0) + 3.0)) * (1.0 - smoothstep(0.5, 0.70, y));
+            // A pale thread along its hem
+            float edge = (1.0 - smoothstep(0.006, 0.015, abs(vUv.y - 0.007))) * (0.30 + 0.70 * mid);
+            c = mix(mix(vec3(0.84, 0.325, 0.060), vec3(0.96, 0.38, 0.007), smoothstep(0.42, 0.62, y)), vec3(0.85, 0.40, 0.12), edge);
+            light += 0.28 * edge;
+            far = mix(0.26, 0.18 - 0.08 * smoothstep(0.45, 0.62, y), mid);
+            // A dragon is woven in it, in darker gold: one only makes it out from his feet
+            vec2 q = (vUv - vec2(0.515, 0.150)) / vec2(0.395, 0.250) + 0.5;
+            light *= 1.0 + mix(0.08, 0.60, uSeen) * (1.6 * (thread(q) - thread(q + vec2(0.0, 0.008))) - 0.75 * thread(q));
           #endif
           #ifdef UNDER
-            light += vec3(1.0, 0.50, 0.40) * max(0.0, n.z) * 0.10 * smoothstep(0.30, 0.18, side);
+            // In the shade of the first, and it melts into the haze
+            float left = smoothstep(0.30, 0.42, y);
+            light = (0.4 * light + (0.14 + 0.07 * uSeen) * max(0.0, n.z) * (1.0 + 1.1 * n.x) * (0.70 + 0.6 * noise(vec2(vOwn.x * 15.0 + 4.0, y * 3.0))) * (1.0 - smoothstep(0.18, 0.34, side))) * left;
+            far = mix(1.0, 0.36, left);
           #endif
           #ifdef TAIL
-            light += lamp * max(0.0, 0.3 + 0.7 * dot(n, normalize(vec3(sign(vOwn.x) * -0.5, 0.5, 0.7)))) * smoothstep(0.10, 0.62, y) * 0.30;
+            // Brown: the lamp only finds the folds that turn outward where they leave his thighs. The broad one is creased across, dark above the crease and with one bright edge below
+            float broad = step(vOwn.x, 0.0), below = vUv.y - mix(0.10, 0.30 + 0.18 * vUv.x, broad);
+            float ridge = pow(max(0.0, dot(n, normalize(vec3(sign(vOwn.x) * 0.75, 0.35, 0.55)))), 4.0) * mix(1.35 - 0.8 * broad * vUv.x, mix(0.30 * broad, 0.80, uSeen), smoothstep(-0.12, 0.02, below));
+            ridge += 0.6 * broad * vUv.x * smoothstep(0.0, 0.03, below) * (1.0 - smoothstep(0.03, 0.12, below));
+            light = vec3(0.15, 0.16, 0.16) * (1.0 - 0.4 * uSeen) + lamp * ((0.14 + 0.72 * noise(vec2(side * 12.0, y * 6.0))) * ridge * mix(0.35, 1.0, vLit.y) + 0.5 * (1.0 - broad) * smoothstep(0.01, 0.08, vUv.y) * (1.0 - smoothstep(-0.02, 0.08, below)));
+            light *= weave * (1.0 - 0.7 * broad * smoothstep(-0.14, -0.04, below) * (1.0 - smoothstep(-0.02, 0.015, below))) * smoothstep(-0.05, 0.40, y);
+            far = mix(1.0, 0.25, smoothstep(-0.06, 0.18, y) * mix(1.0 - 0.6 * smoothstep(0.0, 0.10, below), 1.0, max(broad, uSeen)));
           #endif
           #ifdef BRACERS
-            // Lacquered leather, chased with silver
-            float chase = smoothstep(0.62, 0.78, noise(vec2(vUv.x * 26.0, vUv.y * 13.0)) + 0.35 * abs(sin(vUv.y * 40.0)));
-            c = mix(c, vec3(0.75, 0.66, 0.62), chase * 0.8);
+            // Lacquered leather, laced with silver. Never thinner than a pixel: far away it grows dim, it does not come and go
+            vec2 knot = vUv.x * 7.0 + vec2(1.4, -1.4) * vUv.y, thin = max(vec2(0.06), 1.4 * fwidth(knot));
+            vec2 lace = (1.0 - smoothstep(0.5 * thin, 1.5 * thin, abs(fract(knot) - 0.5))) * 0.06 / thin;
+            float rim = max(0.035, 1.4 * fwidth(vUv.y));
+            float chase = (1.0 - smoothstep(0.5 * rim, 1.5 * rim, min(abs(vUv.y - 0.10), abs(vUv.y - 0.90)))) * 0.035 / rim;
+            chase = max(chase, max(lace.x, lace.y) * step(0.10, vUv.y) * step(vUv.y, 0.90));
           #endif
           #if defined(TROUSERS) || defined(BOOTS)
             // Down there the night has him: his legs are blue
-            float down = smoothstep(0.74, 0.60, y);
-            light = light * (1.0 - 0.93 * down) + vec3(0.022, 0.062, 0.150) * down * (0.25 + 0.75 * max(0.0, n.z)) * (0.35 + 0.65 * vLit.y) * (1.0 + 0.5 * dot(n, vec3(-0.6, 0.0, 0.0)));
+            float down = 1.0 - smoothstep(0.60, 0.74, y);
+            #ifdef TROUSERS
+              vec3 night = vec3(0.044, 0.130, 0.365);
+            #else
+              vec3 night = vec3(0.040, 0.095, 0.210);
+            #endif
+            light = light * vec3(1.0, 0.88, 1.6) * (1.0 - 0.95 * down) + night * down * (0.25 + 0.75 * max(0.0, n.z)) * (0.35 + 0.65 * vLit.y) * (1.0 + 0.5 * dot(n, vec3(-0.6, 0.0, 0.0)));
+            light *= 0.70 + 0.45 * noise(vec2(vOwn.x * 60.0, y * 7.0));
+            #ifdef TROUSERS
+              // From close, silk that falls straight from his knees: long folds, dark between them; the gold above runs down the first of them
+              float f = fract(side * 26.0 + 0.55 * noise(vec2(side * 9.0, y * 3.2)) + 0.12 * sin(y * 17.0)), fold = smoothstep(0.0, 0.30, f) * (1.0 - smoothstep(0.42, 1.0, f));
+              light = mix(light, vec3(0.022, 0.058, 0.150) * down * (0.16 + 1.5 * fold * fold) * (0.45 + 0.55 * max(0.0, n.z)) * (0.4 + 0.6 * vLit.y) + lamp * top * 0.40 + vec3(0.55, 0.20, 0.045) * fold * fold * smoothstep(0.50, 0.72, y) * (0.25 + 0.75 * max(0.0, dot(n, normalize(vec3(-sign(vOwn.x), 0.4, 0.6))))), uSeen);
+              far = mix(far, 0.16, uSeen);
+            #endif
           #endif
           #ifdef COLLAR
-            // Two fine lines along its edges
-            float line = smoothstep(0.10, 0.04, abs(vUv.x - 0.16)) + smoothstep(0.10, 0.04, abs(vUv.x - 0.86));
-            c = mix(c, vec3(1.0, 0.55, 0.42), line * 0.9); light += vec3(0.16, 0.09, 0.05) * line;
+            // One wide gold edge, never thinner than a pixel; what shows inside it, and its back, are wine red
+            float wide = max(0.05, fwidth(vUv.x)), to = 0.25 + max(wide, 0.21 + 0.12 * smoothstep(0.45, 0.80, vUv.y));
+            float from = clamp((vUv.x - 0.25) / wide + 0.5, 0.0, 1.0), line = from * clamp((to - vUv.x) / wide + 0.5, 0.0, 1.0);
+            float red = gl_FrontFacing ? 1.0 - from : 1.0;
+            c = mix(mix(c, vec3(1.0, 0.62, 0.08), line), vec3(0.30, 0.035, 0.03), red);
+            light += vec3(0.75, 0.62, 0.45) * line * (1.0 - red) + 0.35 * red;
           #endif
-          vec3 h = normalize(v + normalize(vec3(0.0, 1.0, 0.3)));
-          c = c * light + lamp * pow(max(0.0, dot(n, h)), 50.0) * vLit.x * ${gloss.toFixed(2)};
+          #ifdef INNER
+            light += 0.35;
+          #endif
+          #ifdef FACE
+            // The gold of his lap lights him from below, most when one stands at his feet; his brow is under the cap
+            float under = max(0.0, dot(n, normalize(vec3(0.0, -0.75, 0.66))));
+            light += under * under * mix(vec3(0.035, 0.020, 0.009), vec3(1.10, 1.05, 0.70), uSeen);
+            light *= mix(0.35, 1.0, 1.0 - smoothstep(0.045, 0.10, y));
+          #endif
+          vec3 half_ = normalize(v + normalize(vec3(0.0, 1.0, 0.3)));
+          c = c * light + lamp * pow(max(0.0, dot(n, half_)), 50.0) * vLit.x * ${gloss.toFixed(2)};
           #if defined(BOOTS) || defined(BRACERS)
-            c += vec3(0.35, 0.52, 0.85) * pow(max(0.0, dot(n, normalize(v + vec3(-0.5, 0.9, -0.2)))), 26.0) * 0.45;
+            c += vec3(0.35, 0.52, 0.85) * pow(max(0.0, dot(n, normalize(v + vec3(-0.5, 0.9, -0.2)))), 26.0) * 0.30;
           #endif
-          // He stands out of the haze, wherever one looks at him from
-          gl_FragColor = vec4(mix(c, haze(c, vP), 0.42), 1.0);
+          #ifdef BRACERS
+            c += vec3(0.13, 0.105, 0.10) * chase * (0.4 + 0.6 * max(0.0, n.y + 0.4));
+          #endif
+          #ifdef TROUSERS
+            // The mist climbs along his legs
+            c = mix(c, vec3(0.040, 0.105, 0.400), 0.32 * (1.0 - 0.6 * uSeen) * (1.0 - smoothstep(0.18, 0.55, y)));
+          #endif
+          #ifdef BOOTS
+            c += vec3(0.20, 0.28, 0.37) * smoothstep(0.10, 0.17, vOwn.z) * max(0.0, n.y);
+          #endif
+          #ifdef FACE
+            c += vec3(0.030, 0.005, 0.014) * (1.0 - smoothstep(-0.06, 0.05, y)) * smoothstep(0.02, 0.09, vOwn.z) * (1.0 - uSeen);
+          #endif
+          #ifdef EYE
+            // Never smaller than a pixel: far away it grows dim, it does not come and go
+            float point = max(0.0018, fwidth(vOwn.x));
+            c += vec3(0.42, 0.48, 0.60) * sqrt(0.0018 / point) * (1.0 - smoothstep(0.2 * point, point, length(vOwn.xy - vGlint.xy * 0.0085))) * step(0.0, vOwn.z) * uSeen;
+          #endif
+          #ifdef DOME
+            // The lamp is right above him
+            c += vec3(0.16, 0.17, 0.09) * smoothstep(0.55, 0.95, n.y);
+          #endif
+          #ifdef RING
+            // Polished: it sends back the gold of his lap
+            c += uColor * vec3(0.70, 0.54, 0.17) * mix(1.7, 0.9, uSeen) * pow(max(0.0, dot(n, normalize(vec3(0.0, -0.25, 1.0)))), 2.0);
+          #endif
+          #if defined(ROBE) || defined(PANEL) || defined(TAIL)
+            // Gold stays gold: past a certain light it would turn to cream
+            c /= pow(1.0 + pow(max(0.0, c.r) / 1.5, 4.0), 0.25);
+            #ifdef ROBE
+              c *= mix(vec3(1.0), vec3(0.20, 0.23, 0.26), crease);
+            #endif
+          #elif defined(COLLAR)
+            c /= pow(1.0 + pow(max(0.0, c.r) / 0.9, 4.0), 0.25);
+          #endif
+          gl_FragColor = vec4(mix(c, haze(c, vP), far), 1.0);
         }`
     });
 
   const root = new THREE.Group();
   root.name = 'emperor';
-  root.position.set(0, NIGHT.throne.y + SHINS * SCALE, NIGHT.throne.z);
-  root.scale.set(SCALE * 0.8, SCALE, SCALE);
+  root.position.z = NIGHT.throne.z;
   const piece = (name: Piece) => {
     const g = new THREE.BufferGeometry();
     const [u, v, w, h] = meta[name].uv;
@@ -242,14 +354,14 @@ export function createEmperor(a: Giant, high: boolean) {
   const AMBER = '#ffac22';
   const looks: Record<(typeof CLOTHES)[number], Look> = {
     robe: { color: AMBER, cloth: 'robe' },
-    panel: { color: AMBER, cloth: 'panel' },
-    under: { color: '#8a4a34', cloth: 'under' },
-    tailr: { color: '#d98a3c', cloth: 'tail', key: 0.4 },
-    taill: { color: '#d98a3c', cloth: 'tail', key: 0.4 },
-    trousers: { color: '#9fb4c8', cloth: 'trousers', key: 0.22 },
+    panel: { color: AMBER, cloth: 'panel', map: woven },
+    under: { color: '#a5623a', cloth: 'under' },
+    tailr: { color: '#c88a62', cloth: 'tail' },
+    taill: { color: '#c88a62', cloth: 'tail' },
+    trousers: { color: '#cdbfae', cloth: 'trousers', key: 0.38 },
     boots: { color: '#8fa6bf', cloth: 'boots' },
     bracers: { color: '#14100f', cloth: 'bracers', gloss: 0.35 },
-    inner: { color: '#120b10', cloth: 'inner', key: 0.4 },
+    inner: { color: '#4a1210', cloth: 'inner', key: 0.6 },
     collar: { color: '#6b3a1c', cloth: 'collar', key: 0.8 }
   };
   for (const name of CLOTHES) {
@@ -262,7 +374,7 @@ export function createEmperor(a: Giant, high: boolean) {
     g.setAttribute('aLit', new THREE.BufferAttribute(Float32Array.from(raw(`${name}_l`), (x) => x / 255), 2));
     const o = add(g, matter(looks[name]));
     // The black stone only sends back the gold of his arms
-    if (name === 'panel') o.layers.set(1);
+    if (name === 'panel' || name.startsWith('tail')) o.layers.set(1);
   }
   const skin = matter({ map: a.hands, color: '#e8c7ae', key: 0.55 });
   for (const h of ['hand_l', 'hand_r'] as const) add(piece(h), skin);
@@ -270,21 +382,22 @@ export function createEmperor(a: Giant, high: boolean) {
   const neck = new THREE.Group();
   neck.position.set(...meta.neck);
   neck.quaternion.set(...meta.nod);
-  neck.scale.set(1.5, 1.29, 1.25);
+  neck.scale.set(1.4, 1.29, 1.25);
   const head = new THREE.Group();
   neck.add(head);
   root.add(neck);
-  add(piece('head'), matter({ map: a.skin, normal: a.skinN, color: '#e6bfa4', key: 0.12, fill: 0.5, near: 6 }), head);
+  add(piece('head'), matter({ map: a.skin, normal: a.skinN, color: '#e6bfa4', key: 0.12, fill: 0.25, near: 3, head: 'face' }), head);
   add(hairs(a, high ? 1 : 3), matter({ color: '#0d0a0a', key: 0.4, gloss: 0.04 }), head);
-  const { black, band } = cap();
+  const { black, rings } = cap();
   const hat = new THREE.Group();
   hat.position.y = meta.eyes[0][1] + 0.05;
   hat.scale.set(0.86, 0.62, 0.98);
+  hat.rotation.x = -0.12;
   head.add(hat);
-  add(black, matter({ color: '#0a0a10', key: 0.25, gloss: 0.2 }), hat);
-  add(band, matter({ color: '#e6b94a', key: 0.8, fill: 3, gloss: 0.3 }), hat);
+  add(black, matter({ color: '#07070b', key: 0.25, gloss: 0.2, head: 'dome' }), hat);
+  add(rings, matter({ color: '#b5cdee', key: 0.8, fill: 1.2, gloss: 0.3, head: 'ring' }), hat);
   const eyeball = piece('eye');
-  const iris = matter({ map: a.eye, color: '#ffffff', key: 0.3, fill: 1.6, gloss: 0.3 });
+  const iris = matter({ map: a.eye, color: '#ffffff', key: 0.3, fill: 1.1, gloss: 0.3, head: 'eye' });
   const eyes = meta.eyes.map((at) => {
     const e = add(eyeball, iris, head);
     e.position.set(...at);
@@ -300,8 +413,11 @@ export function createEmperor(a: Giant, high: boolean) {
       const dt = THREE.MathUtils.clamp(t - last, 0.001, 0.05);
       last = t;
       seen.value = close;
+      const [wide, tall] = LOOMS.map((k) => SCALE * (1 + k * (1 - close))) as [number, number];
+      root.scale.set(wide * 0.86, tall, tall);
+      root.position.y = feet(tall);
       // Slowly: he is ten metres tall
-      const air = Math.sin(t * 0.8);
+      const air = still ? 0 : Math.sin(t * 0.8);
       breath.value = air * 0.0045;
       look.x = THREE.MathUtils.damp(look.x, gaze.x * close, 1.6, dt);
       look.y = THREE.MathUtils.damp(look.y, gaze.y * close, 1.6, dt);

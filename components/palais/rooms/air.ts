@@ -16,15 +16,16 @@ export const HAZE = /* glsl */ `
     float low = exp(-max(w.y - ${P.toFixed(2)}, 0.0) * 0.20);
     d = max(0.0, d - 6.0);
     float f = 1.0 - exp(-d * d * mix(0.00008, 0.00185, low));
-    return mix(c, mix(vec3(0.0065, 0.018, 0.062), vec3(0.085, 0.165, 0.520), low), f);
+    return mix(c, mix(vec3(0.0085, 0.0185, 0.050), vec3(0.082, 0.142, 0.345), low), f);
   }`;
 
 /**
  * Gives that air to an ordinary material, instead of the fog of the courtyard.
- * `woven`: more to do to its colour before (GLSL; `vHall` is where one is).
+ * `woven`: more to do to its colour before (GLSL; `vHall` is where one is). Its `name` stands for its text, not for its `uniforms`.
  */
-export function hazy<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(m: M, woven = { name: '', head: '', body: '' }): M {
+export function hazy<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(m: M, woven: { name: string; head: string; body: string; uniforms?: Record<string, THREE.IUniform> } = { name: '', head: '', body: '' }): M {
   m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, woven.uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHall;').replace(
       '#include <project_vertex>',
       /* glsl */ `#include <project_vertex>
@@ -42,6 +43,13 @@ export function hazy<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMater
   return m;
 }
 
+/**
+ * 0 from the gate and in the film, 1 from the foot of the stairs: what one only makes out from there. It is never seen
+ * to come: on the way one crosses the study.
+ */
+export const AT_HIS_FEET = /* glsl */ `
+  float atHisFeet(){ return 1.0 - smoothstep(-32.0, -25.0, cameraPosition.z); }`;
+
 /** Where a vertex is in the hall, for shaders of our own. */
 export const PLACE = /* glsl */ `
   vec4 place(vec3 p){
@@ -52,25 +60,31 @@ export const PLACE = /* glsl */ `
     return modelMatrix * q;
   }`;
 
-/** The sky behind the pavilion: deep blue, brightest where the roof stands against it. */
+/** The sky behind the pavilion: deep blue as high as its roof, and night above. */
 export function backdrop() {
   const reach = { value: new THREE.Vector2(200, 340) };
   const mat = new THREE.ShaderMaterial({
     depthWrite: false,
     uniforms: { uTime: fx.time, uReach: reach },
-    vertexShader: `varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
+    vertexShader: `varying vec2 vP; varying vec2 vAt; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); vAt=gl_Position.yw;} `,
     fragmentShader: /* glsl */ `
-      varying vec2 vP; uniform float uTime; uniform vec2 uReach; ${fx.NOISE}
+      varying vec2 vP; varying vec2 vAt; uniform float uTime; uniform vec2 uReach; ${fx.NOISE} ${AT_HIS_FEET}
       void main(){
         if (abs(vP.x) > uReach.x || vP.y > uReach.y) discard;
-        vec2 p = vP - vec2(0.0, 62.0);
-        float r = length(p * vec2(0.8, p.y > 0.0 ? 1.0 : 0.55));
-        vec3 c = mix(vec3(0.0016, 0.0046, 0.014), vec3(0.018, 0.042, 0.105), exp(-r * r * 0.00055));
-        c += vec3(0.052, 0.125, 0.270) * exp(-r * r * 0.0011);
+        // It glows as high as the ridge of the roof; above, night comes quickly. From his feet the dragons of the pillars stand out against it
+        float near = atHisFeet();
+        vec2 p = vec2(vP.x * 0.8, min(vP.y - 62.0, 0.0) * 0.55 + max(vP.y - 62.0, 0.0) * near);
+        float r2 = dot(p, p);
+        vec3 c = mix(vec3(0.0016, 0.0046, 0.014), mix(vec3(0.020, 0.045, 0.082), vec3(0.014, 0.042, 0.105), near), exp(-r2 * 0.00055));
+        c += mix(vec3(0.043, 0.102, 0.228), vec3(0.040, 0.125, 0.274), near) * exp(-r2 * 0.0011);
+        c *= 1.0 - 0.67 * (1.0 - near) * smoothstep(66.0, 90.0, vP.y);
+        // And the lens darkens towards the top of the picture
+        float in_ = clamp((1.0 - vAt.x / max(0.001, vAt.y)) * 2.236, 0.0, 1.0);
+        c *= mix(0.34 + 0.66 * in_ * in_, 1.0, near);
         // Low clouds drift across
         vec2 q = vP * vec2(0.016, 0.05) + vec2(uTime * 0.006, 0.0);
         float cloud = smoothstep(0.42, 0.8, fbm(q + fbm(q * 1.7) * 0.6));
-        c *= 1.0 - 0.25 * cloud * smoothstep(70.0, 8.0, vP.y);
+        c *= 1.0 - 0.25 * cloud * (1.0 - smoothstep(8.0, 70.0, vP.y));
         gl_FragColor = vec4(c, 1.0);
       }`
   });

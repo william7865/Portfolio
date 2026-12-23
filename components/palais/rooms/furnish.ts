@@ -111,8 +111,8 @@ const CLOTH = {
       float rim = min(own.x, own.y);
       if (rim < 0.15) {
         float t = rim / 0.15, k = (own.x < own.y ? own.y : run) * 23.0;
-        float braid = max(smoothstep(0.17, 0.05, abs(t - 0.5 - 0.3 * sin(k))), smoothstep(0.17, 0.05, abs(t - 0.5 + 0.3 * sin(k))));
-        braid = max(braid, smoothstep(0.12, 0.04, abs(abs(t - 0.5) - 0.44)));
+        float braid = max((1.0 - smoothstep(0.05, 0.17, abs(t - 0.5 - 0.3 * sin(k)))), (1.0 - smoothstep(0.05, 0.17, abs(t - 0.5 + 0.3 * sin(k)))));
+        braid = max(braid, (1.0 - smoothstep(0.04, 0.12, abs(abs(t - 0.5) - 0.44))));
         c *= mix(0.22, 1.25 + 0.5 * noise(vec2(k * 2.0, t * 9.0)), braid);
       }
       return c;

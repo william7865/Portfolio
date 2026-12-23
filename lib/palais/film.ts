@@ -23,10 +23,13 @@ export const FILM_FROM = FROM.hall + 0.6;
 export const FILM_LEADS = BLOCKS.hall[0] + 0.08;
 export const LENS = 48.6;
 
-/** The camera turns around whoever it follows: it goes down as it looks up, and to the right as it looks to the left. */
-const pitch = track([[0, 2.7], [0.5, 6], [1, 11.3], [1.5, 13.9], [7, 13.9], [7.5, 11.3], [8, 5.2], [8.5, 1.3], [15, 1.3], [16, 1.1], [19, 1.5], [19.6, 3.2], [20.4, 5.7], [LENGTH, 5.7]]);
-const height = track([[0, 1.85], [0.5, 1.74], [1, 1.57], [1.5, 1.49], [7, 1.49], [7.5, 1.57], [8, 1.77], [8.5, 1.89], [15, 1.89], [16.2, 1.85], [19, 1.83], [20.4, 1.7], [LENGTH, 1.7]]);
-const yaw = track([[0, -3], [0.5, -3.1], [1, -0.2], [2, 3], [7.4, 3.4], [8.2, -1.4], [8.6, -3.3], [15, -3.1], [15.5, 5.6], [16, 19.3], [17.5, 23.2], [19, 8.9], [20, -1], [24, 0.4], [LENGTH, 0.8]]);
+/**
+ * The camera turns around whoever it follows, the lower the more it looks up. Degrees up, then degrees to the left,
+ * where the lap of the giant in the video tells they are, picture by picture.
+ */
+const pitch = track([[0, 2.75], [0.45, 2.95], [0.6, 4.4], [1, 8.9], [1.4, 13.3], [1.56, 14.5], [7.46, 14.6], [7.62, 12.9], [8, 7.7], [8.38, 2.2], [8.54, 0.95], [15, 0.9], [16.3, 1.15], [18.5, 1.2], [18.68, 1.6], [18.8, 2.3], [19, 3.6], [19.25, 4.75], [19.6, 5.5], [20, 6.6], [20.4, 6.7], [22, 6.5], [24, 6.25], [26, 5.9], [28, 5.6], [31, 5.25], [LENGTH, 4.6]]);
+const height = (e: number) => 1.895 - 0.0297 * pitch(e);
+const yaw = track([[0, -3.5], [0.5, -3.5], [0.75, -1.8], [1, -0.5], [1.52, 2.9], [7.5, 2.9], [7.75, 1.4], [8, -0.2], [8.54, -3.8], [15.14, -3.7], [15.3, 1], [15.5, 7], [15.8, 15.6], [16.1, 22.3], [16.24, 23.4], [18.56, 23.1], [18.72, 20.3], [18.94, 12.6], [19.1, 7.4], [19.25, 4.8], [19.5, 3.1], [19.7, 1.2], [19.9, -1.1], [20.08, -2.1], [20.4, -2.2], [21, -0.3], [21.6, 0.5], [24, 0.3], [26, 0.6], [LENGTH, 0.4]]);
 /** From the camera to them: how far ahead they are, and how far to the left. */
 const AWAY = { ahead: 2.7, left: 0.37 };
 

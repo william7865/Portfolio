@@ -48,6 +48,8 @@ export const NIGHT_COURT: Courtier[] = Array.from({ length: 13 }, (_, i) => -10 
 
 /** The hall, instant by instant. */
 export type Night = {
+  /** Seconds since the film started, 0 before it. */
+  at: number;
   /** Metres its dragon has flown past the place where it first stops to look, and how open its jaws are. */
   dragon: number;
   jaws: number;
@@ -69,6 +71,10 @@ export type Night = {
   walked: number;
   leads: number;
   strays: number;
+  /** 0..1: how briskly the child walks; radians he turns his head to his left, and up. */
+  hurry: number;
+  glance: number;
+  looks: number;
 };
 
 const line = (e: number, a: number, b: number) => Math.min(1, Math.max(0, (e - a) / (b - a)));
@@ -102,10 +108,17 @@ const DRAGON = { comes: 2.9, stops: 4.2, gone: 8.4 };
 const flight = track([[DRAGON.comes, -19], [3.6, -6.5], [DRAGON.stops, -0.6], [5.2, 0], [5.6, 0.1], [6.2, 0.6], [6.8, 1.2], [7.6, 3.2], [8.2, 4.6], [9.4, 5.6]]);
 const jaws = track([[DRAGON.comes, 0.3], [5.2, 0.26], [6, 0], [6.4, 0.2], [6.8, 0.5], [7.2, 0.62], [8.1, 0.56], [9.4, 0.56]]);
 const rears = track([[DRAGON.stops, 0], [5.3, 0], [6.2, -0.06], [6.8, -0.12], [7.4, -0.05], [8.2, -0.03], [9.4, 0]]);
-/** Half hidden by the visitor's double, the child goes first, lets them catch up, then goes on alone toward the giant. */
-const strays = track([[14.9, 0], [16, 0.36], [17.5, 0.36], [18.4, 0.43], [19, 0.27], [19.5, 0.06], [20, -0.08], [21, -0.12], [24, -0.19], [26, -0.15], [31, -0.42], [33, -0.4]]);
-const leads = track([[14.9, 1], [16, 0.6], [17.5, 1.05], [18.4, 1.2], [19, 0.75], [20.5, 0.9], [24, 3.9], [26, 4], [31, 6.1], [33, 6.5]]);
 const walk = track([[14.9, 0], [16, 0.75], [18.6, 2.5], [20, 3.55], [33.4, 5.3]]);
+/**
+ * The child waits a few steps ahead, sets off as the visitor comes near, then goes on alone toward the giant.
+ * Measured on his outline in the film: how far to the right, and metres along the carpet from where the visitor first stands.
+ */
+const strays = track([[15.5, -0.09], [16, -0.08], [17.5, 0.034], [18.1, -0.09], [19.5, -0.02], [20.5, -0.01], [22, 0.01], [24, -0.16], [27, -0.2], [31, -0.255], [33.3, -0.26]]);
+const gone = track([[15.5, 1.96], [16, 2.06], [17.5, 3.66], [19, 4.93], [20.5, 6], [22, 6.78], [24, 7.56], [27, 8.84], [31, 10.2], [33.3, 10.72]]);
+/** He looks back once, to see whether they follow, and raises his head as the giant grows. The film never shows it: `false`, and he only looks ahead. */
+export const LOOKS_BACK: boolean = true;
+const glance = track([[18.3, 0], [18.75, 0.66], [19.3, 0.66], [19.9, 0]]);
+const looks = track([[22.5, 0], [25, 0.12], [31, 0.19], [33, 0.19]]);
 
 /** Seconds at which the court goes to ash, and at which the lightning strikes. */
 export const ASH = { from: 7.8, to: 10, reach: 36 };
@@ -117,6 +130,7 @@ export function nightAt(e: number): Night {
   // It never burns evenly
   const flicker = 0.8 + 0.2 * Math.sin(s * 41) * Math.sin(s * 23 + 1);
   return {
+    at: Math.max(0, e),
     dragon: flight(e),
     jaws: jaws(e),
     rears: rears(e),
@@ -131,8 +145,11 @@ export function nightAt(e: number): Night {
     bolt: s < 0.05 || s > 0.91 ? -1 : Math.floor((s - 0.05) / 0.123),
     rests: smooth(s, 0.35, 0.85),
     walked: walk(e),
-    leads: leads(e),
-    strays: strays(e)
+    leads: gone(e) - walk(e),
+    strays: strays(e),
+    hurry: line((gone(e + 0.1) - gone(e - 0.1)) / 0.2, 0.03, 0.55),
+    glance: LOOKS_BACK ? glance(e) : 0,
+    looks: LOOKS_BACK ? looks(e) : 0
   };
 }
 

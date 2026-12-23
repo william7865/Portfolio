@@ -63,7 +63,7 @@ export async function buildGallery({ high, m, glow }: Workshop, furnish: Furnish
     s.position.set(-19.85, 5.6, z);
     group.add(s);
   }
-  group.add(fx.drift({ count: high ? 80 : 36, box: [7, 5, 18], center: [-15.9, 2.8, -15.5], velocity: [0.05, -0.06, 0.04], sway: 0.3, size: 0.026, color: [0.75, 0.95, 1.5], opacity: 0.7, sprite: glow }));
+  group.add(fx.drift({ count: high ? 80 : 36, box: [7, 5, 18], center: [-15.9, 2.8, -15.5], velocity: [0.05, -0.06, 0.04], sway: 0.3, size: 0.045, color: [0.75, 0.95, 1.5], opacity: 0.7, sprite: glow }));
   return {
     ...room,
     update(camera: THREE.Camera, u: number) {

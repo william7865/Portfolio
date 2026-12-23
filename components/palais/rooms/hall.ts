@@ -1,22 +1,26 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ashFrom, NIGHT, NIGHT_COURT, type Night } from '@/lib/palais/night';
 import { DOOR, DOORS, TERRACE as P } from '@/lib/palais/rooms';
-import { instances, lathe, mat4, merged, Pile, plain, random, std } from '../build';
+import { instances, lathe, mat4, merged, Pile, random, std } from '../build';
 import { createBowed, type Bowed } from '../bowed';
-import { taper } from '../dragon';
 import * as fx from '../effects';
 import { GlossyFloor } from '../GlossyFloor';
 import type { Workshop } from '../materials';
 import { matterProps } from '../relief';
-import { buildRoof } from '../roof';
 import { createSpirit } from '../spirit';
 import * as tex from '../textures';
-import { columnDragon } from '../wound';
-import { backdrop, hazy } from './air';
-import { bronze, column, felt } from './bronze';
+import { clingingDragon } from '../wound';
+import { AT_HIS_FEET, backdrop, hazy } from './air';
+import { buildBeyond } from './beyond';
+import { bronze, column, felt, marble } from './bronze';
+import { buildBurners, stands } from './burners';
+import { buildCanopy } from './canopy';
+import type { Companions } from './companions';
 import { buildDouble } from './double';
+import { footing } from './footing';
+import { buildPavilion, PAVILION } from './pavilion';
 import { buildSilk } from './silk';
+import type { Visitor } from './visitor';
 
 /**
  * The great hall, under the sky, where the emperor is a giant: a black mirror
@@ -60,29 +64,33 @@ function embers(high: boolean, ash: THREE.IUniform, court: typeof NIGHT_COURT) {
       ...fx.ADDED,
       uniforms: { uTime: fx.time, uAsh: ash },
       vertexShader: /* glsl */ `
-        attribute vec4 aFrom, seed; uniform float uTime, uAsh; varying vec2 vUv, vOwn; varying float vA, vFlame;
+        attribute vec4 aFrom, seed; uniform float uTime, uAsh; varying vec2 vUv, vOwn; varying float vA, vFlame, vLow;
         void main(){
           vUv = uv; vFlame = seed.w; vOwn = seed.xy * 40.0;
           float t = clamp((uAsh - aFrom.w) / mix(38.0, 26.0, seed.w), 0.0, 1.0);
           float r = 1.0 - pow(1.0 - t, 1.8), a = seed.x * 6.283 + r * 2.2;
           vec3 p = aFrom.xyz + vec3(cos(a) * (0.3 + seed.y), 0.0, sin(a) * (0.3 + seed.y)) * r * mix(0.9, 0.25, seed.w);
-          p.y += r * mix(0.3 + 2.2 * seed.z, 0.9 + 1.3 * seed.z, seed.w);
+          // Most flames lick the ground around them, others run up the cloths behind
+          float low = seed.w * step(seed.y, 0.62), high = seed.w - low;
+          p.xz += vec2(cos(a), sin(a)) * 0.7 * r * low; p.x += sign(p.x) * 1.5 * r * high;
+          p.y += r * (seed.w < 0.5 ? 0.3 + 2.2 * seed.z : low > 0.5 ? 0.10 + 0.30 * seed.z : 0.9 + 1.4 * seed.z); vLow = low;
           vA = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.4, 1.0, t)) * mix(0.5 + 0.5 * sin(uTime * 9.0 + seed.y * 50.0), 1.0, seed.w);
           vec4 mv = viewMatrix * vec4(p, 1.0);
           // Far away they pile up on one another: each counts for less
-          vA *= min(1.0, pow(mix(14.0, 10.0, seed.w) / -mv.z, 1.3));
+          vA *= min(1.0, pow(mix(14.0, 10.0, seed.w) / max(0.1, -mv.z), 1.3));
           float c = cos(a * 3.0), s = sin(a * 3.0);
-          mv.xy += mix(mat2(c, -s, s, c) * position.xy * (0.03 + 0.065 * seed.y * seed.y), position.xy * vec2(0.8 + 0.5 * seed.y, 1.5 + 0.9 * seed.z) * (0.6 + 0.5 * r), seed.w);
+          mv.xy += seed.w < 0.5 ? mat2(c, -s, s, c) * position.xy * (0.05 + 0.09 * seed.y * seed.y) : (position.xy + vec2(0.0, 0.34 * low)) * (low > 0.5 ? vec2(0.9 + 0.6 * seed.z, 0.8 + 0.6 * seed.x) : vec2(0.7 + 0.5 * seed.y, 1.1 + 0.8 * seed.z)) * (0.6 + 0.5 * r);
           gl_Position = t > 0.0 && t < 1.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vUv, vOwn; varying float vA, vFlame; uniform float uTime; ${fx.NOISE}
+        varying vec2 vUv, vOwn; varying float vA, vFlame, vLow; uniform float uTime; ${fx.NOISE}
         void main(){
           vec2 q = vUv * 2.0 - 1.0;
-          float spark = smoothstep(1.0, 0.75, abs(q.x) + abs(q.y));
+          // A spark: a white heart in a violet halo
+          float d = dot(q, q); vec3 spark = (vec3(0.8, 0.22, 2.2) * exp(-5.0 * d) + vec3(1.6, 1.1, 2.4) * exp(-26.0 * d)) * (1.0 - smoothstep(0.6, 1.0, d));
           float lick = fbm(vec2(q.x * 2.8 + vOwn.x, q.y * 2.3 - uTime * 1.9 + vOwn.y));
-          float flame = smoothstep(0.46, 0.98, lick + 0.42 * (1.0 - length(q * vec2(1.25, 0.95)))) * smoothstep(1.0, 0.3, length(q));
-          gl_FragColor = vec4(mix(vec3(0.9, 0.3, 2.2) * spark, vec3(0.20, 0.012, 0.70) * flame * 0.27, vFlame) * vA, 1.0);
+          float flame = smoothstep(0.46, 0.98, lick + 0.42 * (1.0 - length(q * vec2(1.25, 0.95)))) * (1.0 - smoothstep(0.3, 1.0, length(q)));
+          gl_FragColor = vec4(mix(spark, mix(vec3(0.075, 0.004, 0.22), vec3(0.085, 0.004, 0.42), vLow) * flame, vFlame) * vA, 1.0);
         }`
     })
   );
@@ -106,7 +114,8 @@ function doorway(p: Pile, m: { lacquer: THREE.Material; dark: THREE.Material; go
   p.box(m.chased, 0.74, 0.16, w + 0.9, d * 11.6, P + h + 0.21, z);
 }
 
-export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, likeness: Bowed) {
+export async function buildHall(shop: Workshop, likeness: Bowed, someone: Visitor, others: Companions, calm: boolean) {
+  const { high, m, art, kit, glow, pause } = shop;
   const group = new THREE.Group();
   group.name = 'hall';
   const court = NIGHT_COURT;
@@ -122,8 +131,11 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
   const gold = hazy(std({ color: '#d99a35', metalness: 1, roughness: 0.33, emissive: '#c77a1e', emissiveIntensity: 0.06 }));
   const chased = hazy(m.goldChased.clone());
   chased.userData.tile = 0.62;
+  // In a slit between two cloths it would be a string of lamps
+  const reveal = hazy(m.goldChased.clone(), { name: 'reveal', head: '', body: 'gl_FragColor.rgb *= 1.0 - smoothstep(6.5, 10.0, length(vHall - cameraPosition));' });
+  reveal.userData.tile = 0.62;
   const bronzed = tex.bronze(art);
-  const cast = bronze(bronzed);
+  const cast = bronze(bronzed, { rings: true, cold: 0.45 });
   const worn = bronze(bronzed, { amber: 0.16, cold: 0.22, flat: true });
 
   // ── Ground ───────────────────────────────────────────────────────────────
@@ -131,8 +143,17 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
   for (const t of Object.values(slate)) t.repeat.set(3.4, 18);
   const floor = new GlossyFloor(
     new THREE.PlaneGeometry(M * 2, long).rotateX(-Math.PI / 2),
-    std({ ...slate, color: '#0b0f18', roughness: 0.2, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.1 }),
-    { resolution: high ? 720 : 360, strength: 0.7, ripple: 0.03, blur: 0.04, dull: true }
+    std({ ...slate, color: '#0b0f18', roughness: 0.12, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.1 }),
+    {
+      resolution: high ? 720 : 360, strength: 1.05, ripple: 0.012, blur: 0, dull: true,
+      // The blue of the air lies on it, thicker as one looks further
+      mist: {
+        name: 'air',
+        uniforms: { uTime: fx.time },
+        head: `uniform float uTime; ${fx.NOISE}`,
+        body: `{ float away = length(vFloor - cameraPosition); outgoingLight += vec3(0.030, 0.061, 0.166) * smoothstep(2.0, 17.0, away) * (0.55 + 0.9 * fbm(vFloor.xz * vec2(0.5, 0.22) + vec2(uTime * 0.02, 0.0))); }`
+      }
+    }
   );
   floor.position.set(0, P + 0.005, mid);
   group.add(floor);
@@ -140,24 +161,28 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
   const ground = new Pile();
   const lanes = new Pile();
   const blue = felt();
+  // The edge of the step: a white line for the film, a thread of gold from his feet
+  const trim = hazy(new THREE.MeshBasicMaterial({ fog: false }), { name: 'trim', head: AT_HIS_FEET, body: 'gl_FragColor.rgb = mix(vec3(0.15, 0.19, 0.30), vec3(0.085, 0.036, 0.010), atHisFeet());' });
   /** Where the cloths open, the step they lie on sinks into the ground. */
   const steps: { mesh: THREE.Object3D; door: number }[] = [];
   const WAY = 2.9;
   for (const d of [-1, 1]) {
     lanes.box(blue, L - M - 0.2, CURB, long, d * (M + 0.2 + (L - M - 0.2) / 2), P + CURB / 2, mid);
     ground.box(dark, 0.14, CURB + 0.02, long, d * (M + 0.09), P + CURB / 2, mid);
+    // (its bare corner: what the black floor gives back of it)
+    ground.box(trim, 0.02, 0.022, long, d * (M + 0.012), P + CURB - 0.004, mid);
     // A step up to the cloths, cut before each door
     const doors = DOORS.map((o, i) => ({ ...o, i })).filter((o) => o.side === d).sort((a, b) => b.z - a.z);
     let from = NEAR;
     for (const to of [...doors.map((o) => o.z + WAY / 2), S_END]) {
       ground.box(dark, W - L, LEDGE, from - to, d * (L + (W - L) / 2), P + LEDGE / 2, (from + to) / 2);
-      ground.box(gold, 0.05, 0.03, from - to, d * (L - 0.01), P + LEDGE - 0.02, (from + to) / 2);
+      ground.box(trim, 0.05, 0.03, from - to, d * (L - 0.01), P + LEDGE - 0.02, (from + to) / 2);
       from = to - WAY;
     }
     for (const { z, i } of doors) {
       const p = new Pile();
       p.box(dark, W - L, LEDGE, WAY, d * (L + (W - L) / 2), P + LEDGE / 2, z);
-      p.box(gold, 0.05, 0.03, WAY, d * (L - 0.01), P + LEDGE - 0.02, z);
+      p.box(trim, 0.05, 0.03, WAY, d * (L - 0.01), P + LEDGE - 0.02, z);
       const step = new THREE.Group();
       p.into(step, still);
       group.add(step);
@@ -169,8 +194,21 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
   const pale = felt(true);
   const way = new THREE.PlaneGeometry(R * 2, long).rotateX(-Math.PI / 2);
   const thread = matterProps(tex.braid(), 1);
-  const braided = hazy(std({ ...thread, emissive: '#ffffff', emissiveMap: thread.map, emissiveIntensity: 0.42 }));
-  const inlaid = hazy(std({ ...thread, color: '#8a7d55', emissive: '#a8a070', emissiveMap: thread.map, emissiveIntensity: 0.34 }));
+  // Its dye goes from gold to moss, to rose and to cream along the way; far off, all one sees of it is how pale it is
+  const silken = (k: number) => ({
+    name: 'silken',
+    uniforms: { uSilk: { value: k } },
+    head: `uniform float uSilk; ${fx.NOISE}`,
+    body: /* glsl */ `{
+      float far = smoothstep(3.0, 15.0, length(vHall - cameraPosition)), at = vHall.z * 0.62 + 3.0 * sign(vHall.x), dye = noise(vec2(at, 2.0)), one = noise(vec2(at * 1.7, 9.0));
+      vec3 tint = mix(vec3(1.0, 0.92, 0.80), vec3(0.72, 1.08, 0.72), smoothstep(0.50, 0.68, dye)); tint = mix(tint, vec3(1.15, 0.72, 0.62), (1.0 - smoothstep(0.20, 0.34, dye)) * 0.8); tint = mix(tint, vec3(1.15, 0.86, 0.50), smoothstep(0.62, 0.80, one) * 0.7);
+      // Between the threads the silk is black
+      float sewn = smoothstep(0.015, 0.12, dot(totalEmissiveRadiance, vec3(0.3, 0.5, 0.2)));
+      gl_FragColor.rgb *= tint * mix(mix(0.12, 1.0, sewn), 1.0, 0.75 * far) * mix(vec3(1.9, 1.8, 1.6), vec3(4.3, 4.7, 5.2), far) * uSilk; gl_FragColor.rgb /= 1.0 + 0.35 * gl_FragColor.rgb;
+    }`
+  });
+  const braided = hazy(std({ ...thread, color: '#4a4a4a', emissive: '#ffe7a6', emissiveMap: thread.map, emissiveIntensity: 0.46 }), silken(1));
+  const inlaid = hazy(std({ ...thread, color: '#4a4a4a', emissive: '#ffe7a6', emissiveMap: thread.map, emissiveIntensity: 0.46 }), silken(0.5));
   const edge = new THREE.PlaneGeometry(EDGE, long).rotateX(-Math.PI / 2);
   const euv = edge.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < euv.count; i++) euv.setY(i, euv.getY(i) * (long / 1.05));
@@ -183,48 +221,88 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
   await pause();
 
   // ── The stairs ───────────────────────────────────────────────────────────
-  const lip = hazy(std({ color: '#c9b46a', metalness: 0.3, roughness: 0.5, emissive: '#d8cc86', emissiveIntensity: 0.5 }));
+  // From close, their edges are gold, brighter as one comes up to him; the lower thread lies in the shade of the step
+  const gilt = (k: number) =>
+    hazy(std({ color: '#c9b46a', metalness: 0.3, roughness: 0.5, emissive: '#e2d290', emissiveIntensity: 0.95 }), {
+      name: 'gilt',
+      uniforms: { uGilt: { value: k } },
+      head: `uniform float uGilt; ${AT_HIS_FEET}`,
+      body: `gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.71, 0.38, 0.037) * uGilt * mix(0.35, 1.0, smoothstep(1.2, 4.4, vHall.y)) * mix(1.0, 0.45, smoothstep(1.5, 5.5, abs(vHall.x))), atHisFeet());`
+    });
+  const lip = gilt(1);
+  const thin = gilt(0.25);
+  // Stone worn by all those who went up, and on it the gold of his knees
+  const tread = hazy(std({ color: '#0a0d16', roughness: 0.42 }), {
+    name: 'tread',
+    head: AT_HIS_FEET + fx.NOISE,
+    body: /* glsl */ `{
+      float near = atHisFeet(), stone = 0.60 + 0.80 * noise(vHall.xz * vec2(1.7, 6.0)) * (0.7 + 0.6 * noise(vHall.xz * vec2(7.0, 19.0)));
+      vec3 to = vec3(0.0, ${(T.y + 7.2).toFixed(2)}, ${(T.z + 3.6).toFixed(2)}) - vHall; float d2 = dot(to, to);
+      gl_FragColor.rgb *= mix(1.0, stone, near);
+      gl_FragColor.rgb += vec3(0.115, 0.052, 0.012) * stone * near * exp(-vHall.x * vHall.x / 7.5) * max(0.0, dot(transformDirectionByInverseViewMatrix(normal, viewMatrix), to)) * 110.0 / (d2 * sqrt(d2));
+    }`
+  });
   const TOP = T.y - P;
+  const bars = new Pile();
   const flight = ({ from, to, half, steps: n }: { from: number; to: number; half: number; steps: number }, y0: number, rise: number, hole: number) => {
     const run = (from - to) / n;
     for (let i = 0; i < n; i++) {
       const h = y0 + ((i + 1) * rise) / n;
-      ground.box(dark, half * 2, h, run + 0.02, 0, P + h / 2, from - (i + 0.5) * run);
+      ground.box(tread, half * 2, h, run + 0.02, 0, P + h / 2, from - (i + 0.5) * run);
       // Their edges are inlaid with short bars of gold
-      const bars = Math.round((half - hole) / 0.62);
+      const count = Math.round((half - hole) / 0.62);
       for (const d of [-1, 1])
-        for (let k = 0; k < bars; k++) {
-          const w = (half - hole) / bars;
-          for (const [dy, dz] of [[-0.03, 0.012], [-0.13, 0.012]] as const) ground.box(lip, w * 0.74, 0.045, 0.03, d * (hole + (k + 0.5) * w), P + h + dy, from - i * run + dz);
+        for (let k = 0; k < count; k++) {
+          const w = (half - hole) / count;
+          for (const [mat, dy] of [[lip, -0.03], [thin, -0.13]] as const) bars.box(mat, w * 0.74, 0.045, 0.03, d * (hole + (k + 0.5) * w), P + h + dy, from - i * run + 0.012);
         }
     }
   };
+  // The film sees them from too far for that: rows of short pale dashes, closer together, along the line of their edges
+  const rows = new Pile();
+  const chalk = hazy(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.05, 1.22, 1.45), fog: false }));
+  const dashes = ({ from, to, half, steps: n }: { from: number; to: number; half: number; steps: number }, y0: number, rise: number, hole: number, seen: number) => {
+    const count = Math.round((half - hole) / 0.62);
+    const w = (half - hole) / count;
+    for (let i = 0; i < seen; i++) {
+      const up = ((i + 0.62) * rise) / seen;
+      const z = from - (Math.max(0, (up * n) / rise - 1) * (from - to)) / n + 0.03;
+      for (const d of [-1, 1]) for (let k = 0; k < count; k++) rows.box(chalk, w * 0.60, 0.066, 0.02, d * (hole + (k + 0.5) * w), P + y0 + up, z);
+    }
+  };
+  dashes(A, 0, A.rise, 0, 6);
+  dashes(B, A.rise, TOP - A.rise, B.slab + 0.12, 14);
   flight(A, 0, A.rise, 0);
   ground.box(dark, A.half * 2, A.rise, A.to - B.from + 0.02, 0, P + A.rise / 2, (A.to + B.from) / 2);
   flight(B, A.rise, TOP - A.rise, B.slab + 0.12);
+  // The black stone does not send them back: there they would look like lit windows
+  const inlays = new THREE.Group();
+  bars.into(inlays, still);
+  const dashed = new THREE.Group();
+  rows.into(dashed, still);
+  for (const o of [...inlays.children, ...dashed.children]) o.layers.set(1);
+  group.add(inlays, dashed);
   ground.box(dark, 25, TOP, 30, 0, P + TOP / 2, B.to - 15);
   for (const d of [-1, 1]) {
     // On either side of the narrow flight, the terrace, and what stands on its edge
     ground.box(dark, 12.5 - B.half, TOP, 1.6, d * (B.half + (12.5 - B.half) / 2), P + TOP / 2, B.to + 0.8);
     ground.box(matt, 12.5 - A.half, A.rise, 5.4, d * (A.half + (12.5 - A.half) / 2), P + A.rise / 2, A.to - 1.2);
-    ground.box(chased, 12.5 - B.half, 0.4, 0.08, d * (B.half + (12.5 - B.half) / 2), T.y - 0.45, B.to + 1.62);
     ground.box(gold, 12.5 - B.half, 0.05, 0.1, d * (B.half + (12.5 - B.half) / 2), T.y - 0.08, B.to + 1.62);
   }
   // A dragon of white marble rises in the middle of the narrow flight
   const rise = TOP - A.rise;
   const slope = Math.atan2(rise, B.from - B.to);
   const slant = Math.hypot(rise, B.from - B.to) + 0.5;
-  const white = hazy(new THREE.MeshBasicMaterial({ map: tex.waves(), color: new THREE.Color(0.52, 0.62, 0.86), fog: true }));
   const [sy, sz] = [P + A.rise + rise / 2, (B.from + B.to) / 2];
-  const waves = instances(new THREE.PlaneGeometry(B.slab * 2, slant).rotateX(-Math.PI / 2), white, [mat4(0, sy + 0.42, sz + 0.12, 0, 1, slope)], still);
+  const carving = instances(new THREE.PlaneGeometry(B.slab * 2, slant).rotateX(-Math.PI / 2), marble(art.slab), [mat4(0, sy + 0.42, sz + 0.12, 0, 1, slope)], still);
   // Too bright a stain for the black stone
-  waves.layers.set(1);
+  carving.layers.set(1);
   group.add(
-    waves,
+    carving,
     instances(new THREE.BoxGeometry(B.slab * 2 + 0.24, 0.3, slant + 0.16), dark, [mat4(0, sy + 0.24, sz + 0.1, 0, 1, slope)], still)
   );
   // Balusters along both flights and the edge of the terrace
-  const post = merged(new THREE.BoxGeometry(0.2, 0.95, 0.2).translate(0, 0.47, 0), lathe([[0, 0.95], [0.14, 0.97], [0.09, 1.05], [0.14, 1.17], [0.11, 1.32], [0, 1.42]], 10));
+  const post = merged(new THREE.BoxGeometry(0.2, 0.95, 0.2).translate(0, 0.47, 0), lathe([[0, 0.93], [0.12, 0.93], [0.14, 0.97], [0.09, 1.05], [0.14, 1.17], [0.11, 1.32], [0, 1.42]], 10));
   const posts: THREE.Matrix4[] = [];
   const rail = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, n: number) => {
     for (let i = 0; i <= n; i++) posts.push(mat4(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, z0 + ((z1 - z0) * i) / n));
@@ -236,45 +314,46 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
   for (const d of [-1, 1]) {
     rail(d * (A.half + 0.1), P, A.from, d * (A.half + 0.1), P + A.rise, A.to, 2);
     rail(d * (B.half + 0.1), P + A.rise, B.from, d * (B.half + 0.1), T.y, B.to, 3);
-    rail(d * (B.half + 0.1), T.y, B.to + 1.5, d * 12.3, T.y, B.to + 1.5, 6);
-    rail(d * (A.half + 0.1), P + A.rise, A.to - 0.1, d * 12.3, P + A.rise, A.to + 1.4, 4);
+    rail(d * (B.half + 0.1), T.y, B.to + 1.5, d * 12.3, T.y, B.to + 1.5, 7);
+    // It stops where the last cloth lies on the ground
+    rail(d * (A.half + 0.1), P + A.rise, A.to - 0.1, d * (L - 0.15), P + A.rise, A.to + 0.36, 1);
   }
   group.add(instances(post, dark, posts, still));
 
-  // Burners as tall as a man, and low tables between them
-  const burner = merged(
-    lathe([[0, 0], [0.5, 0], [0.52, 0.12], [0.3, 0.22], [0.2, 0.5], [0.24, 0.62], [0.52, 0.86], [0.66, 1.2], [0.58, 1.5], [0.7, 1.58], [0.5, 1.72], [0.56, 1.86], [0.42, 2.1], [0.28, 2.24], [0.34, 2.36], [0.16, 2.56], [0.2, 2.66], [0.05, 2.84], [0, 2.86]], high ? 28 : 16),
-    ...[-1, 1].map((d) => taper([V(d * 0.6, 1.25, 0), V(d * 0.92, 1.4, 0), V(d * 0.86, 1.86, 0), V(d * 0.66, 1.72, 0)], () => 0.05, 10, 6)),
-    ...Array.from({ length: 9 }, (_, i) => new THREE.SphereGeometry(0.085, 8, 6).translate(Math.cos(i * 0.698) * 0.64, 1.2, Math.sin(i * 0.698) * 0.64))
-  );
-  const at = [-1, 1].flatMap((d) => [mat4(d * 7.3, P + A.rise, A.to - 0.7, 0.3, 1.15), mat4(d * 6.9, T.y, B.to - 0.4, -0.2, 1.3), mat4(d * 4.2, T.y, B.to - 11, 0.5, 1.4)]);
-  group.add(instances(burner, worn, at, still));
-  const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 0.42, 0.10), fog: false });
-  group.add(instances(new THREE.SphereGeometry(0.09, 10, 8).scale(1, 1.15, 1), lit, at.map((x) => x.clone().multiply(mat4(0.05, 1.22, 0.62))), still));
-  for (const d of [-1, 1])
-    for (const [x, z, y] of [[8.9, A.to - 0.9, P + A.rise], [9.2, B.to - 1, T.y]] as const) {
-      ground.box(dark, 2.1, 0.14, 0.9, d * x, y + 0.95, z);
-      for (const e of [-0.9, 0.9]) ground.box(dark, 0.14, 0.95, 0.7, d * x + e, y + 0.47, z);
-      ground.box(chased, 1.7, 0.26, 0.06, d * x, y + 0.76, z + 0.4);
-      ground.box(lit, 0.34, 0.1, 0.04, d * x, y + 1.1, z + 0.3);
-    }
+  // Censers at the head of each flight; a lamp on a stand below, on a long table above
+  const censers = [-1, 1].flatMap((d) => [stands(d * 6.2, P + A.rise, A.to - 0.95, 0.3 * d), stands(d * 5.6, T.y, B.to - 4.2, -0.2 * d)]);
+  const tables = [-1, 1].flatMap((d) => [[d * 7.5, A.to - 1.1, P + A.rise, 0.8], [d * 9.2, B.to - 1, T.y, 2.1]] as const);
+  const fires = buildBurners(high, bronzed, censers, tables.map(([x, z, y, w]) => stands(x + (w > 1 ? 0.45 : 0), y + 1.02, z + 0.1)));
+  group.add(fires.group);
+  for (const [x, z, y, w] of tables) {
+    ground.box(dark, w, 0.14, 0.9, x, y + 0.95, z);
+    for (const e of [-1, 1]) ground.box(dark, 0.14, 0.95, 0.7, x + e * (w / 2 - 0.15), y + 0.47, z);
+    ground.box(chased, w - 0.4, 0.26, 0.06, x, y + 0.76, z + 0.4);
+  }
+  // The faces of both terraces
+  const [wide, tall] = [12.5 - A.half - 0.2, 12.5 - B.half - 0.2];
+  const faces = [-1, 1].flatMap((d) => [
+    { x: d * (B.half + 0.2 + tall / 2), y: P + A.rise, z: B.to + 1.61, w: tall, h: TOP - A.rise - 0.08 },
+    { x: d * (A.half + 0.2 + wide / 2), y: P, z: A.to + 1.51, w: wide, h: A.rise }
+  ]);
+  const near = [...censers.filter((_, i) => i % 2 === 0).map((c) => V().setFromMatrixPosition(c).add(V(0, 2.2, 0.3))), ...tables.filter(([, , , w]) => w < 1).map(([x, z, y]) => V(x, y + 1.3, z + 0.4))];
+  group.add(footing(faces, m.goldChased, near));
   ground.into(group, still);
   await pause();
 
   // ── Columns of bronze ────────────────────────────────────────────────────
-  const UNIT = tex.BRONZE.tall;
   const seg = high ? 40 : 22;
   const { profile, trunk, crown } = column(high);
   const stood = ROWS.flatMap((z) => [mat4(-C, P + 0.02, z), mat4(C, P + 0.02, z, Math.PI)]);
-  group.add(instances(trunk, cast, stood, still), instances(crown, worn, ROWS.flatMap((z) => [mat4(-C, P + H - 1.4, z), mat4(C, P + H - 1.4, z, Math.PI)]), still));
+  group.add(instances(trunk, cast, stood, still), instances(crown, worn, ROWS.slice(0, -1).flatMap((z) => [mat4(-C, P + H - 1.4, z), mat4(C, P + H - 1.4, z, Math.PI)]), still));
   await pause();
-  // Dragons wound around them, at the height where one looks up
-  const coil = columnDragon(kit, false);
-  const beast = bronze({ map: (kit.material as THREE.MeshStandardMaterial).map!, normal: (kit.material as THREE.MeshStandardMaterial).normalMap! }, { amber: 2, cold: 0.7 });
-  const scaly = bronze({ map: m.goldScales.map!, normal: m.goldScales.normalMap! }, { amber: 2.2, cold: 0.6 });
+  // Dragons cling to them, at the height where one looks up
+  const coil = clingingDragon(kit, high);
+  const beast = bronze({ map: (kit.material as THREE.MeshStandardMaterial).map!, normal: (kit.material as THREE.MeshStandardMaterial).normalMap! }, { amber: 2, cold: 0.7, glints: true });
+  const scaly = bronze({ map: m.goldScales.map!, normal: m.goldScales.normalMap! }, { amber: 2.2, cold: 0.6, glints: true });
   for (const d of [1, -1])
     for (const [g, mat] of [[coil.scales, scaly], [coil.rest, beast]] as const) {
-      const mesh = instances(g, mat, ROWS.slice(1).filter((_, i) => high || i > 2).map((z, i) => mat4(-C, P + 5.2 + (i % 3) * 0.9, z, 0.4 + (i % 2) * 0.5, [0.66, 1.0, 0.66])), { cast: false, receive: false });
+      const mesh = instances(g, mat, ROWS.slice(1).map((z, i) => mat4(-C, P + 7.9 + (i % 3) * 0.3, z, 0.2 * (i % 2))), { cast: false, receive: false });
       mesh.scale.x = d;
       group.add(mesh);
     }
@@ -295,105 +374,14 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
     }
     for (const { z } of doors) {
       walls.box(night, 0.16, H - DOOR.h - 0.4, DOOR.w + 0.2, d * (W + 0.1), P + DOOR.h + 0.4 + (H - DOOR.h - 0.4) / 2, z);
-      doorway(walls, { lacquer: hazy(m.lacquerDark.clone()), dark: matt, gold, chased }, d, z);
+      doorway(walls, { lacquer: hazy(m.lacquerDark.clone()), dark: matt, gold, chased: reveal }, d, z);
     }
   }
   walls.into(group, still);
 
   // ── The pavilion ─────────────────────────────────────────────────────────
-  const tiles = hazy(std({ color: '#0c1326', roughness: 0.55, side: THREE.DoubleSide }));
-  const FRONT = B.to - 0.2;
-  const EAVE = P + 16.1;
-  const BEAM = EAVE - 1.1;
-  const POST = 5.5;
-  const deep = FRONT - 10;
-  const BEHIND = 0.4;
-  /** The far side of the pavilion. */
-  const REAR = deep - 11 * BEHIND + 0.6;
-  const pillars = [-1, 1].flatMap((d) => [mat4(d * POST, T.y, FRONT, d > 0 ? Math.PI : 0), mat4(d * 5.1, T.y, REAR, d > 0 ? Math.PI : 0), mat4(d * 3.4, T.y, REAR - 1.4, 0)]);
-  const shaft = lathe(profile.filter(([, y]) => y < BEAM - T.y + 1), seg);
-  const suv = shaft.getAttribute('uv') as THREE.BufferAttribute;
-  const sp = shaft.getAttribute('position');
-  for (let i = 0; i < suv.count; i++) suv.setXY(i, suv.getX(i) * 5, (sp.getY(i) - 0.5) / UNIT);
-  group.add(instances(shaft, cast, pillars, still));
-  const frame = new Pile();
-  for (const [z, up] of [[FRONT, 0], [REAR, 1.6]] as const) {
-    frame.box(matt, 2 * POST + 3, 0.6, 0.9, 0, EAVE - 0.25 + up, z);
-    frame.box(matt, 2 * POST + 1.6, 0.8, 0.7, 0, BEAM + 0.4 + up, z);
-  }
-  // A great dark mass of brackets under the eaves, its outline cut like clouds
-  const cloud = new THREE.Shape();
-  const [bx, by] = [POST + 5.2, EAVE + 0.4];
-  cloud.moveTo(-bx, by);
-  const lobes: [number, number][] = [[-bx - 0.2, by - 1.1], [-bx + 1.1, by - 2.3], [-bx + 2.7, by - 3.1], [-POST - 0.9, BEAM - 0.3], [-POST + 0.8, BEAM + 0.1]];
-  let [px, py] = [-bx, by];
-  const lobe = ([x, y]: [number, number], k: number) => {
-    const [mx, my] = [(px + x) / 2, (py + y) / 2];
-    const [dx, dy] = [x - px, y - py];
-    cloud.bezierCurveTo(px + dx * 0.1 + dy * k, py + dy * 0.1 - dx * k, mx + dx * 0.4 + dy * k, my + dy * 0.4 - dx * k, x, y);
-    [px, py] = [x, y];
-  };
-  for (const p of lobes) lobe(p, 0.42);
-  cloud.lineTo(POST - 0.8, BEAM + 0.2);
-  [px, py] = [POST - 0.8, BEAM + 0.2];
-  for (const [x, y] of [...lobes.slice(0, -1).reverse(), [-bx, by] as [number, number]]) lobe([-x, y], 0.42);
-  frame.add(matt, new THREE.ExtrudeGeometry(cloud, { depth: 0.7, bevelEnabled: false, curveSegments: 7 }), mat4(0, 0, FRONT + 0.6));
-  // Rows of small brackets on it, a phoenix of gold wire above the beam
-  for (let i = 0; i < 17; i++)
-    for (const [y, z] of [[EAVE - 0.5, 1.5], [EAVE + 0.2, 2]] as const) {
-      frame.box(dark, 0.5, 0.36, 0.7, (i - 8) * 0.92 + (y > EAVE ? 0.46 : 0), y, FRONT + z);
-      frame.box(dark, 0.18, 0.7, 0.5, (i - 8) * 0.92, y - 0.3, FRONT + z - 0.2);
-    }
-  const wire = hazy(std({ color: '#8a6a30', metalness: 0.4, roughness: 0.6, emissive: '#8c6a34', emissiveIntensity: 0.14 }));
-  const plume = [-1, 1].flatMap((d) => [0, 1, 2, 3].map((k) => taper([V(d * 0.15, 0, 0), V(d * (0.9 + k * 0.12), -0.25 + k * 0.2, 0), V(d * (1.9 - k * 0.1), 0.15 + k * 0.28, 0)], (t) => 0.045 * (1 - 0.7 * t), 12, 5)));
-  frame.add(wire, mergeGeometries(plume), mat4(0.1, EAVE - 0.45, FRONT + 0.75));
-  frame.add(wire, taper([V(-0.8, 0.1, 0), V(-0.3, -0.12, 0), V(0, 0.08, 0), V(0.3, -0.12, 0), V(0.8, 0.1, 0)], () => 0.05, 20, 5), mat4(0, EAVE - 0.85, FRONT + 0.75));
-  frame.box(wire, 4.2, 0.04, 0.04, 0, EAVE - 0.65, FRONT + 0.72);
-  // A fringe hangs from the beam
-  const rnd = random(3);
-  const fringe = Array.from({ length: 74 }, (_, i) => {
-    const x = ((i + 0.5) / 74 - 0.5) * (2 * POST - 0.7);
-    const l = 0.28 + 0.3 * rnd() + (i % 7 ? 0 : 0.22);
-    return new THREE.ConeGeometry(0.075, l, 4).rotateX(Math.PI).translate(x, BEAM - l / 2 + 0.02, FRONT + 0.32);
-  });
-  frame.add(matt, mergeGeometries(fringe.map(plain)));
-
-  // The roof: a low ridge between four horns, a row of tiles the moon has found, eaves like claws
-  const RIDGE = 6.6;
-  const over = mat4(0, 0, deep);
-  const roof = buildRoof({ topX: RIDGE, topZ: 0.4, eaveX: 9.4, eaveZ: 11, yTop: EAVE + 6.4, yEave: EAVE, lift: 0.7, pitch: high ? 0.62 : 0.9, simple: true });
-  // Nobody ever sees it from behind: cut short there, it lets the sky show around his cap
-  for (const g of [roof.tiles, roof.under]) {
-    const p = g.getAttribute('position');
-    for (let i = 0; i < p.count; i++) if (p.getZ(i) < 0) p.setZ(i, p.getZ(i) * BEHIND);
-  }
-  group.add(instances(roof.tiles, tiles, [over], still), instances(roof.under, matt, [over], still));
-  frame.box(matt, RIDGE * 2, 1.7, 1.1, 0, EAVE + 7, deep);
-  frame.box(matt, RIDGE * 2 + 1, 0.8, 11.2 * (1 + BEHIND), 0, EAVE - 0.1, deep + 5.6 * (1 - BEHIND));
-  const horn = taper([V(0.35, -0.6, 0), V(0.75, 0.5, 0), V(0.55, 1.7, 0), V(-0.15, 2.45, 0), V(-1.0, 2.5, 0), V(-1.35, 2.05, 0), V(-1.1, 1.75, 0)], (t) => 0.86 * (1 - 0.7 * t), 26, 8, 0.7);
-  frame.add(matt, horn, mat4(RIDGE, EAVE + 7.5, deep));
-  frame.add(matt, horn, mat4(-RIDGE, EAVE + 7.5, deep, Math.PI));
-  frame.add(matt, horn, mat4(RIDGE - 1.9, EAVE + 7.6, deep, 0, 0.6));
-  frame.add(matt, horn, mat4(-RIDGE + 1.9, EAVE + 7.6, deep, Math.PI, 0.6));
-  const claw = (l: number) => taper([V(0, 0, 0), V(l * 0.35, l * 0.12, 0), V(l * 0.7, l * 0.36, 0), V(l, l * 0.8, 0)], (t) => 0.3 * (1 - 0.93 * t), 14, 7);
-  for (const d of [-1, 1])
-    for (const [x, y, z, l] of [[7.2, 0.4, FRONT + 1.4, 4.4], [6.6, 1.5, FRONT - 0.4, 3.4], [6.2, 2.7, FRONT - 2.4, 2.6], [7.6, 0.3, FRONT - 3.5, 4.2]] as const) frame.add(matt, claw(l), mat4(d * x, EAVE + y, z, d > 0 ? -0.18 : Math.PI + 0.18));
-  frame.into(group, still);
-  const moonlit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 1.12, 1.6), fog: false });
-  const faint = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.10, 0.17, 0.33), fog: false });
-  const ends: THREE.Matrix4[] = [];
-  const steepness: THREE.Matrix4[] = [];
-  const rows = 30;
-  for (let i = 0; i < rows; i++) {
-    const x = ((i + 0.5) / rows - 0.5) * 2 * 5.1;
-    const j = 0.75 + 0.5 * rnd();
-    ends.push(mat4(x, EAVE + 0.72, FRONT + 1.05, 0, [0.12 * j, 0.66 * j, 0.1], -0.72));
-    if (i % 2) steepness.push(mat4(x * 0.96, EAVE + 1.7, FRONT - 0.1, 0, [0.1, 1.3, 0.1], -0.86));
-  }
-  ends.push(mat4(7.3, EAVE + 0.3, FRONT + 1.2, 0, [1.3, 0.12, 0.1], 0, 0.06));
-  steepness.push(mat4(-7.6, EAVE + 0.3, FRONT + 1.2, 0, [1.4, 0.07, 0.1], 0, -0.06));
-  const bead = new THREE.CapsuleGeometry(0.5, 0.6, 3, 8);
-  group.add(instances(bead, moonlit, ends, still), instances(bead, faint, steepness, still));
+  const pavilion = buildPavilion(high, { cast, matt, dark, beast, scaly, tiles: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.0024, 0.0088, 0.0165), side: THREE.DoubleSide, fog: false }) }, { shade: profile, dragon: coil, seg });
+  group.add(pavilion.group);
   await pause();
 
   // ── His seat ─────────────────────────────────────────────────────────────
@@ -417,41 +405,40 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
     seams.add(outline, new THREE.BoxGeometry(1.2, 0.05, 0.05), mat4(d * 3.3, T.y + 8.38, T.z - 4.95, 0, 1, 0, -d * 0.72));
     seams.box(outline, 0.9, 0.05, 0.05, d * 4.1, T.y + 4.96, T.z - 1.4);
   }
-  seams.into(group, still);
+  // Up close the carving takes their place
+  const drawn = new THREE.Group();
+  seams.into(drawn, still);
+  group.add(drawn);
+
+  // From his feet one sees more of it, and what is over his head
+  const canopy = buildCanopy(shop, { y: PAVILION.eave - 0.52, half: PAVILION.ridge + 0.9, front: PAVILION.front - 0.4, rear: PAVILION.middle - 4.5 }, { y: sy + 0.42, z: sz + 0.12, slope, half: B.slab, long: slant });
+  group.add(canopy.group);
 
   // ── Behind him ───────────────────────────────────────────────────────────
-  // What the night lets one guess: hangings, a long roof on the left, another on the right, two bracketed posts
-  const guess = (r: number, g: number, b: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: false });
-  const [close, further] = [guess(0.0062, 0.0155, 0.052), guess(0.0085, 0.024, 0.082)];
-  const behind = new Pile();
-  for (const [x, w, z] of [[-3.9, 2.5, -77], [4.2, 2.9, -77], [-8.6, 1.5, -80], [8.4, 1.3, -80]] as const) behind.box(close, w, 18, 0.6, x, P + 10, z);
-  const slab = (points: [number, number][], z: number, mat: THREE.Material) => {
-    const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
-    behind.add(mat, new THREE.ShapeGeometry(s), mat4(0, 0, z));
-  };
-  slab([[-34, 25], [-19, 21.2], [-6, 15.4], [2, 12.8], [2, 11.2], [-9, 9.4], [-23, 10.4], [-34, 9]], -88, close);
-  slab([[-46, 30], [-31, 22], [-31, 9], [-46, 6]], -92, further);
-  slab([[7, 13], [15, 10.6], [26, 5.2], [40, 2.5], [40, -2], [7, -2]], -90, close);
-  slab([[24, 15], [40, 9], [40, -2], [24, -2]], -98, further);
-  for (const [x, z, k] of [[-18.4, -84, 1], [19.5, -84, 1.02], [-30, -96, 1.2], [33, -96, 1.15]] as const) {
-    behind.box(further, 1.1 * k, 12 * k, 1, x, P + 6 * k, z);
-    for (const [i, w] of [2.2, 3.2, 4.4].entries()) behind.box(further, w * k, 0.55 * k, 1, x, P + (11.4 + i * 0.95) * k, z);
-  }
-  for (let i = 0; i < 40; i++) behind.box(further, 0.18, 1.1, 0.1, -33 + i * 1.7, P + 3.6, -82);
-  behind.box(further, 70, 0.16, 0.1, 0, P + 4.2, -82);
-  behind.box(close, 150, 5, 2, 0, P + 0.9, -83);
-  behind.into(group, still);
+  const beyond = buildBeyond(art);
+  group.add(beyond.group);
 
   // ── Air ──────────────────────────────────────────────────────────────────
-  for (const [i, [z, w, h, a]] of ([[-26, 18, 2.4, 0.10], [-32, 18, 3.2, 0.16], [-38, 19, 4.2, 0.22], [-44.5, 20, 5.2, 0.26], [-52.5, 22, 5, 0.18], [-74, 60, 11, 0.28]] as const).entries()) {
-    const s = fx.mist(w, h, '#4c74e0', a, i * 9.7);
-    s.position.set(0, P + (z < -50 ? T.y - P : 0) + h * 0.42, z);
+  for (const [i, [z, w, h, a]] of ([[-26, 18, 2.4, 0.13], [-32, 18, 3.2, 0.21], [-38, 19, 4.2, 0.26], [-44.5, 20, 5.2, 0.26], [-52.5, 22, 5, 0.18], [-74, 60, 11, 0.28]] as const).entries()) {
+    const ground = z < -50 ? T.y : P;
+    const s = fx.mist(w, h, z > -40 ? '#7590d2' : '#5475bc', a, i * 9.7, ground);
+    s.position.set(0, ground + h * 0.42, z);
     group.add(s);
   }
+  // On the left the lamps catch in it: from the gate it is almost white there
+  const milky = new THREE.Group();
+  for (const [i, [x, z, w, h, a]] of ([[-5.6, -35, 9, 2.6, 0.44], [-4.9, -42, 11, 3.4, 0.62]] as const).entries()) {
+    const s = fx.mist(w, h, '#8db4ea', a, 61 + i * 7.3, P);
+    s.position.set(x, P + h * 0.42, z);
+    milky.add(s);
+  }
+  group.add(milky);
   // Sparks of snow, very few
   group.add(fx.drift({ count: high ? 130 : 60, box: [18, 12, 34], center: [0, P + 6, -30], velocity: [0.14, -0.22, 0.1], sway: 0.4, size: 0.05, color: [0.75, 0.95, 1.5], opacity: 0.8, sprite: glow }));
+  // and a few large flakes, over there
+  group.add(fx.drift({ count: high ? 34 : 20, box: [17, 10, 20], center: [0, P + 5.5, -40], velocity: [0.10, -0.20, 0.06], sway: 0.5, size: 0.17, color: [0.9, 1.05, 1.5], opacity: 1, sprite: glow }));
 
-  const double = buildDouble();
+  const double = buildDouble(someone, others, high, art, calm, glow);
   const dragon = createSpirit(kit.skin, high);
   const ash = { value: -1 };
   const gone = embers(high, ash, high ? court : court.filter((_, i) => i % 4 < 2));
@@ -471,6 +458,13 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, li
       double.update(night, t, here, show);
       dragon.update(night, show);
       bowed.update(night, eye);
+      const near = show || eye.z < -28;
+      canopy.update(near);
+      drawn.visible = dashed.visible = milky.visible = show || !near;
+      inlays.visible = near;
+      pavilion.show(eye.z < -28, show);
+      beyond.show(eye.z < -28, show);
+      fires.update(near);
       ash.value = night.ash;
       gone.visible = show || (night.ash >= 0 && night.ash < 99);
       DOORS.forEach((d, i) => {

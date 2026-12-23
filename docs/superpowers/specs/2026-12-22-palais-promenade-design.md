@@ -296,5 +296,21 @@ du début à la fin. Ce qui suit remplace le trône tel que décrit en 4 et 5.3.
 - **Rien ne vient du jeu ni de la vidéo** : modèles, textures et sons sont faits pour ce site. Dans les paroles, le nom
   du personnage est remplacé par Lin.
 
+**Suite, le 23/12/2026** : William demande de reprendre les deux salles, dans la nuit bleue de la grande, et le dessin du
+personnage du milieu, « que ce soit bien du détail à la fin ».
+
+- **L'homme à la cape** est un vrai corps habillé de tissus simulés (cape, manteau, plaques, ceinture, fourreau), avec ses
+  cheveux mèche à mèche et sa démarche ; sa pose, sa silhouette et ses éclairs sont ceux de la vidéo. L'enfant et le vieux
+  serviteur sont refaits de la même façon. Le géant garde sa pose ; ses habits, son bonnet et son visage gagnent en détail.
+- **Aux pieds du géant**, là où finit la visite, on voit ce que le film laisse dans le noir : une dalle de marbre sculptée,
+  un plafond à caissons, des dragons sur le trône, des brûle-parfums, des toits et des fenêtres au loin. Pendant le film,
+  on n'en devine que ce que montre la vidéo.
+- **Le film se rapproche encore de la vidéo** : caméra recalée image par image, taille du géant, marches en rangs de traits
+  clairs, brume plus pâle à gauche, couleurs du ciel et des tapis bleus. L'homme et l'enfant y sont presque noirs, comme dans
+  la vidéo : leurs détails se voient de près et dans la lumière de l'éclair.
+- **Mouvement réduit** : plus rien ne bouge de soi-même, ni tissus, ni brume, ni cheveux.
+- **Ajouts qui ne sont pas dans la vidéo** : le dragon brodé et la doublure rouge de la cape, l'ourlet brodé de l'enfant, et
+  toute la vue finale aux pieds du géant.
+
 Mesuré sur le Mac de William : 60 images/s pendant la scène, 50 à 60 ailleurs ; 4,7 Mo sur ordinateur et 3,7 Mo sur
 téléphone avant l'ouverture ; prête en 2 s environ quand le site est servi par le Mac.

@@ -2,7 +2,7 @@
 // node publish.mjs [gallery] [study] [pictures]
 import { createRequire } from 'module';
 import fs from 'fs';
-import zlib from 'zlib';
+import { tight } from '../tight.mjs';
 const sharp = createRequire(import.meta.url)('sharp');
 const S = process.env.PALAIS_WORK + '/rooms/';
 const out = new URL('../../../public/palais/rooms/', import.meta.url).pathname;
@@ -11,39 +11,7 @@ const what = process.argv.slice(2);
 const all = !what.length;
 const kb = (n) => Math.round(n / 1024) + ' KB';
 const STRIDE = { p: 3, n: 3, t: 2, l: 2, i: 1 };
-const BYTES = { i2: 2, u2: 2, i1: 1, u4: 4 };
-
-/** Each value becomes its step from the one before, high and low bytes apart: that packs three times tighter */
-function pack(name, extra) {
-  const b = fs.readFileSync(`${S}out/${name}.bin`);
-  const n = b.readUInt32LE(0);
-  const head = JSON.parse(b.subarray(4, 4 + n).toString());
-  Object.assign(head.meta, extra);
-  const planes = [];
-  let at = 0;
-  for (const [k, [kind, from, count]] of Object.entries(head.arrays)) {
-    const size = BYTES[kind];
-    const st = STRIDE[k.at(-1)];
-    const read = { i2: 'readInt16LE', u2: 'readUInt16LE', i1: 'readInt8', u4: 'readUInt32LE' }[kind];
-    const v = (i) => b[read](4 + n + from + i * size);
-    const plane = Buffer.alloc(count * size);
-    const each = count / st;
-    for (let i = 0; i < count; i++) {
-      const d = (v(i) - (i >= st ? v(i - st) : 0)) >>> 0;
-      const s = i % st;
-      for (let q = 0; q < size; q++) plane[(s * size + q) * each + (i - s) / st] = (d >>> (8 * q)) & 255;
-    }
-    head.arrays[k] = [kind, st, at, count];
-    planes.push(plane);
-    at += plane.length;
-  }
-  let json = Buffer.from(JSON.stringify(head));
-  const size = Buffer.alloc(4);
-  size.writeUInt32LE(json.length);
-  const z = zlib.deflateSync(Buffer.concat([size, json, ...planes]), { level: 9 });
-  fs.writeFileSync(`${out}${name}.bin`, z);
-  return `${name}.bin ${kb(z.length)}`;
-}
+const pack = (name, extra) => `${name}.bin ${kb(tight(`${S}out/${name}.bin`, `${out}${name}.bin`, (k) => STRIDE[k.at(-1)], extra))}`;
 
 /** What Cycles measured, as a picture: divided by its brightest useful value, which the site multiplies back */
 async function light(name) {

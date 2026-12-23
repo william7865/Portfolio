@@ -2,8 +2,8 @@
 
 import { createElement, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Bloom, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
-import { ToneMappingMode, type EffectComposer as Composer } from 'postprocessing';
+import { Bloom, EffectComposer, EffectGroup, N8AO, Noise, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { EffectPass, SMAAEffect, SMAAPreset, ToneMappingMode, type EffectComposer as Composer } from 'postprocessing';
 import * as THREE from 'three';
 import { buildWorld, type Tier, type World } from './world';
 import { breathe, compile, compileMaterials, materialsOf } from './compile';
@@ -99,7 +99,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     camera.layers.enable(1);
     // The effects compile while the textures come down. Their composer appears a few renders late.
     const effects = (async () => {
-      for (let i = 0; i < 60 && !gone && (composer.current?.passes.length ?? 0) < 2; i++) await breathe();
+      for (let i = 0; i < 60 && !gone && (composer.current?.passes.filter((p) => p instanceof EffectPass).length ?? 0) < 2; i++) await breathe();
       const found = composer.current ? materialsOf(composer.current) : [];
       // Everything is drawn into pictures, but for the last copy, made on the canvas
       await Promise.all([
@@ -107,7 +107,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
         compileMaterials(gl, found.filter((m) => m.name === 'CopyMaterial'), { toScreen: true })
       ]);
     })();
-    buildWorld(gl, scene, camera, tier)
+    buildWorld(gl, scene, camera, tier, still)
       .then(async (w) => {
         built = w;
         if (gone) return w.dispose();
@@ -193,7 +193,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
         s.u = FILM_LEADS;
         onFilm(false);
       }
-    } else if (!busy && s.started && Math.abs(wanted - s.u) > (still ? 0.01 : JUMP)) close();
+    } else if (!busy && s.started && (Math.abs(wanted - s.u) > (still ? 0.01 : JUMP) || !world.ready(s.u))) close();
     else {
       if (!busy && !still) s.u = damp(s.u, wanted, 3.4, step);
       s.held = damp(s.held, 0, 1.6, step);
@@ -261,6 +261,19 @@ function Print() {
   return primitive(grade);
 }
 
+/**
+ * Smooth edges, down to the faintest: most of them are dark blue on dark blue. In a pass of its own, on the finished
+ * colours: a pass runs first whatever looks at its neighbours, so together with the others it would smooth raw light.
+ */
+function Smooth({ preset }: { preset: SMAAPreset }) {
+  const smooth = useMemo(() => {
+    const e = new SMAAEffect({ preset });
+    e.edgeDetectionMaterial.edgeDetectionThreshold = 0.022;
+    return e;
+  }, [preset]);
+  return primitive(smooth);
+}
+
 /** Memoised: drawing anew the <Canvas> would empty the picture, and the page changes often. */
 export default memo(function Scene(props: Props) {
   const high = props.tier === 'high';
@@ -289,20 +302,28 @@ export default memo(function Scene(props: Props) {
       {high ? (
         <EffectComposer ref={composer} multisampling={0}>
           <N8AO halfRes quality="performance" aoRadius={1.6} distanceFalloff={0.8} intensity={2.6} color="#0a0204" />
-          <Bloom mipmapBlur intensity={0.85} luminanceThreshold={0.95} luminanceSmoothing={0.3} radius={0.78} />
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-          <Print />
-          <SMAA />
-          <Vignette offset={0.22} darkness={0.72} />
-          <Noise opacity={0.028} />
+          <EffectGroup>
+            <Bloom mipmapBlur intensity={0.85} luminanceThreshold={0.95} luminanceSmoothing={0.3} radius={0.78} />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+            <Print />
+          </EffectGroup>
+          <EffectGroup>
+            <Smooth preset={SMAAPreset.ULTRA} />
+            <Vignette offset={0.22} darkness={0.72} />
+            <Noise opacity={0.028} />
+          </EffectGroup>
         </EffectComposer>
       ) : (
         <EffectComposer ref={composer} multisampling={0}>
-          <Bloom mipmapBlur intensity={0.8} luminanceThreshold={0.95} luminanceSmoothing={0.3} radius={0.7} />
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-          <Print />
-          <SMAA />
-          <Vignette offset={0.25} darkness={0.65} />
+          <EffectGroup>
+            <Bloom mipmapBlur intensity={0.8} luminanceThreshold={0.95} luminanceSmoothing={0.3} radius={0.7} />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+            <Print />
+          </EffectGroup>
+          <EffectGroup>
+            <Smooth preset={SMAAPreset.MEDIUM} />
+            <Vignette offset={0.25} darkness={0.65} />
+          </EffectGroup>
         </EffectComposer>
       )}
     </Canvas>

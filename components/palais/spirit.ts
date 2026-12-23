@@ -104,12 +104,12 @@ export function createSpirit(relief: HTMLCanvasElement, high: boolean) {
           float worn = 0.65 + 0.7 * fbm(vP.zy * 0.7 + vP.x);
           // Dark against the sky, a little blue where the haze of the hall lights it from below
           vec3 c = vec3(0.0055, 0.0110, 0.034) * (0.45 + 0.55 * n.y * n.y) * (0.6 + 0.6 * relief) * worn;
-          c += vec3(0.007, 0.013, 0.040) * smoothstep(0.35, -0.75, n.y) * worn;
-          c += vec3(0.006, 0.011, 0.034) * pow(1.0 - abs(dot(n, v)), 2.0);
+          c += vec3(0.007, 0.013, 0.040) * (1.0 - smoothstep(-0.75, 0.35, n.y)) * worn;
+          c += vec3(0.006, 0.011, 0.034) * pow(max(0.0, 1.0 - abs(dot(n, v))), 2.0);
           // What the moon finds on its back: a few scales at a time
           float spot = smoothstep(0.52, 0.80, noise(vec2(vP.z * 1.3, vP.x * 2.6) + 4.0)) * smoothstep(0.35, 0.8, noise(vec2(vP.z * 6.0, vP.x * 9.0)));
           c += vec3(0.62, 0.80, 1.15) * smoothstep(0.55, 0.95, n.y) * spot * (0.25 + relief) * 1.5;
-          c += vec3(0.5, 0.75, 1.5) * smoothstep(0.06, 0.0, eaten) * 1.2;
+          c += vec3(0.5, 0.75, 1.5) * (1.0 - smoothstep(0.0, 0.06, eaten)) * 1.2;
           gl_FragColor = vec4(haze(c, vW), 1.0);
         }`
     })
@@ -119,7 +119,7 @@ export function createSpirit(relief: HTMLCanvasElement, high: boolean) {
 
   // ── What is left of it: petals that catch the light as they turn, and a few long tears ──
   const rnd = random(23);
-  const many = high ? 210 : 90;
+  const many = high ? 150 : 70;
   const from = new Float32Array(many * 4);
   const seed = new Float32Array(many * 4);
   for (let i = 0; i < many; i++) {
@@ -155,7 +155,8 @@ export function createSpirit(relief: HTMLCanvasElement, high: boolean) {
           vec3 p = aFrom.xyz + out3 * (1.0 - exp(-2.2 * t));
           p.y -= (0.7 + 1.5 * seed.y) * t * (1.0 - exp(-1.2 * t)) * mix(1.0, 3.2, vTear);
           p.x += sin(t * (1.0 + seed.z) + a) * 0.5 * min(1.0, t);
-          vA = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(1.9 + seed.z * 0.9, 2.7 + seed.z * 1.2, t));
+          float gone = 1.15 + 1.45 * seed.y * seed.y * seed.y;
+          vA = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(gone - 0.35, gone, t));
           vA *= mix(0.12, 1.0, lit) * mix(0.45 + 0.55 * abs(sin(t * (3.0 + 5.0 * seed.y) + a)), 0.5 * smoothstep(0.3, 0.9, t), vTear);
           vec4 mv = viewMatrix * vec4(p, 1.0);
           float turn = t * (1.0 + 2.0 * seed.x) + a, c = cos(turn), s = sin(turn);
@@ -167,7 +168,7 @@ export function createSpirit(relief: HTMLCanvasElement, high: boolean) {
         varying vec2 vUv; varying float vA, vTear;
         void main(){
           vec2 q = abs(vUv * 2.0 - 1.0);
-          float a = mix(smoothstep(1.0, 0.72, q.x + q.y * 0.6), (1.0 - q.x) * (1.0 - q.y) * 0.6, vTear);
+          float a = mix((1.0 - smoothstep(0.72, 1.0, q.x + q.y * 0.6)), (1.0 - q.x) * (1.0 - q.y) * 0.6, vTear);
           gl_FragColor = vec4(vec3(0.75, 1.0, 1.35) * a * vA, 1.0);
         }`
     })

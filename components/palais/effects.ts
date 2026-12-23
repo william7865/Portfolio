@@ -40,11 +40,11 @@ export function sky() {
         col = mix(col, vec3(0.004,0.007,0.02), smoothstep(0.25, 0.9, h));
         vec2 sp = vec2(atan(d.x, -d.z), d.y);
         vec2 g = floor(sp * 190.0); float s = hash(g);
-        float star = step(0.9965, s) * smoothstep(0.5, 0.0, length(fract(sp*190.0)-0.5));
+        float star = step(0.9965, s) * (1.0 - smoothstep(0.0, 0.5, length(fract(sp*190.0)-0.5)));
         col += star * (0.5 + 0.5*sin(uTime*(1.0+s*3.0)+s*90.0)) * smoothstep(0.08,0.35,h) * vec3(0.8,0.9,1.2);
         float a = acos(clamp(dot(d, uMoon), -1.0, 1.0));
         vec2 mp = (sp - vec2(atan(uMoon.x, -uMoon.z), uMoon.y)) * 17.0;
-        float disc = smoothstep(0.0625, 0.0600, a);
+        float disc = (1.0 - smoothstep(0.0600, 0.0625, a));
         float mare = disc > 0.0 ? 0.45 + 1.0 * fbm(mp * 1.5 + 3.0) : 0.0;
         vec2 cp = vec2(sp.x*2.6 + uTime*0.006, sp.y*9.0);
         float cl = 0.52*noise(cp) + 0.27*noise(cp*2.03+17.1) + 0.15*noise(cp*4.1+5.3);
@@ -99,19 +99,28 @@ export function mountains(z: number, height: number, seed: number, low: string, 
   return new THREE.Mesh(g, mat);
 }
 
-export function mist(w: number, h: number, color: string, opacity: number, seed: number) {
+/** A sheet of mist. `ground`: the height it lies on, for those one walks through: they never show as sheets. */
+export function mist(w: number, h: number, color: string, opacity: number, seed: number, ground?: number) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    defines: ground === undefined ? {} : { GROUND: ground.toFixed(2) },
     uniforms: { uTime: time, uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
+    vertexShader: `varying vec2 vUv; varying vec3 vP; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;} `,
     fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform float uTime, uOpacity; uniform vec3 uColor; ${NOISE}
+      varying vec2 vUv; varying vec3 vP; uniform float uTime, uOpacity; uniform vec3 uColor; ${NOISE}
       void main(){
         vec2 p = vec2(vUv.x*${(w / 9).toFixed(1)}, vUv.y*${(h / 4).toFixed(1)}) + ${seed.toFixed(1)};
         vec2 q = p + vec2(uTime*0.035, -uTime*0.008) + noise(p*0.7 - uTime*0.02);
         float n = 0.52*noise(q) + 0.28*noise(q*2.1+4.0) + 0.16*noise(q*4.3+9.0);
-        float m = smoothstep(0.32,0.85,n) * smoothstep(0.0,0.22,vUv.y) * smoothstep(1.0,0.3,vUv.y) * smoothstep(0.0,0.15,vUv.x) * smoothstep(1.0,0.85,vUv.x);
+        float m = smoothstep(0.32,0.85,n) * smoothstep(0.0,0.22,vUv.y) * (1.0 - smoothstep(0.3, 1.0, vUv.y)) * smoothstep(0.0,0.15,vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x));
+        #ifdef GROUND
+          // Nothing where it meets the ground, nothing when seen from its side or from too close
+          vec3 v = cameraPosition - vP; float far = length(v);
+          m *= smoothstep(0.0, 1.1, vP.y - GROUND) * smoothstep(0.30, 0.70, abs(v.z) / far) * smoothstep(1.0, 4.5, far);
+          // From the foot of the stairs it would hide what is carved there
+          m *= mix(0.4, 1.0, smoothstep(-32.0, -25.0, cameraPosition.z));
+        #endif
         gl_FragColor = vec4(uColor, m*uOpacity);
       }`
   });
@@ -135,8 +144,8 @@ export function flame() {
         vec2 p = vUv; p.x = (p.x-0.5)*2.0;
         float n = fbm(vec2(p.x*2.2 + uSeed, p.y*2.6 - uTime*2.1));
         p.x += (n-0.5)*0.9*p.y;
-        float w = 0.62*pow(1.0-p.y, 0.7)*smoothstep(-0.02,0.12,p.y);
-        float f = smoothstep(w, w*0.15, abs(p.x)) * smoothstep(1.0, 0.25, p.y + (n-0.5)*0.8);
+        float w = 0.62*pow(max(0.0, 1.0-p.y), 0.7)*smoothstep(-0.02,0.12,p.y);
+        float f = w < 0.001 ? 0.0 : (1.0 - smoothstep(w*0.15, w, abs(p.x))) * (1.0 - smoothstep(0.25, 1.0, p.y + (n-0.5)*0.8));
         vec3 c = mix(vec3(1.6,0.22,0.02), vec3(4.2,2.0,0.55), smoothstep(0.25,0.95,f*(1.15-p.y*0.7)));
         gl_FragColor = vec4(c*f, f);
       }`
@@ -144,26 +153,27 @@ export function flame() {
   return new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.3).translate(0, 1.05, 0), mat);
 }
 
-/** A thread of incense, rising and coming undone. */
-export function smoke() {
+/** A thread of incense, rising and coming undone. `ember`: what colours it where it leaves the fire. */
+export function smoke(tint: [number, number, number] = [0.31, 0.33, 0.39], ember = tint) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { uTime: time, uSeed: { value: Math.random() * 20 } },
+    uniforms: { uTime: time, uSeed: { value: Math.random() * 20 }, uTint: { value: tint }, uEmber: { value: ember } },
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
     fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform float uTime, uSeed; ${NOISE}
+      varying vec2 vUv; uniform float uTime, uSeed; uniform vec3 uTint, uEmber; ${NOISE}
       void main(){
         float y = vUv.y; float a = 0.0;
         for (int i = 0; i < 3; i++) {
           float k = float(i)*3.7 + uSeed;
           float path = (noise(vec2(y*2.3 - uTime*0.24, k)) - 0.5)*0.75*y + (noise(vec2(y*6.0 - uTime*0.5, k+5.0)) - 0.5)*0.22*y;
           float w = 0.012 + 0.085*y*y;
-          a += exp(-pow((vUv.x - 0.5 - path)/w, 2.0)) * (0.55 + 0.45*noise(vec2(y*5.0 - uTime*0.6, k+9.0)));
+          float off = (vUv.x - 0.5 - path)/w;
+          a += exp(-off*off) * (0.55 + 0.45*noise(vec2(y*5.0 - uTime*0.6, k+9.0)));
         }
-        a *= smoothstep(0.0, 0.05, y) * pow(1.0 - y, 1.4) * 0.30;
-        gl_FragColor = vec4(vec3(0.62, 0.66, 0.78)*0.5, a);
+        a *= smoothstep(0.0, 0.05, y) * pow(max(0.0, 1.0 - y), 1.4) * 0.30;
+        gl_FragColor = vec4(mix(uTint, uEmber, exp(-y * 14.0)), a);
       }`
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.9), mat);
@@ -186,7 +196,7 @@ export function doorGlow() {
       void main(){
         float x = abs(vUv.x-0.5)*2.0;
         float y = vUv.y;
-        float body = smoothstep(0.02,0.16,y)*smoothstep(1.0,0.72,y);
+        float body = smoothstep(0.02,0.16,y)*(1.0 - smoothstep(0.72, 1.0, y));
         float line = exp(-x*mix(150.0, 5.5, smoothstep(0.0,0.6,uOpen)));
         float halo = exp(-x*4.2)*0.22;
         float dust = 0.75+0.5*fbm(vec2(vUv.x*8.0, y*5.0-uTime*0.12));
@@ -221,7 +231,7 @@ export function shaft(color: string, strength: number, { tall = 4, drop = 8.6, f
     fragmentShader: /* glsl */ `
       varying vec2 vUv; varying vec3 vP; uniform float uTime; uniform vec3 uColor; ${NOISE}
       void main(){
-        float edge = smoothstep(0.0,0.3,vUv.y)*smoothstep(1.0,0.7,vUv.y);
+        float edge = smoothstep(0.0,0.3,vUv.y)*(1.0 - smoothstep(0.7, 1.0, vUv.y));
         float bars = 0.62+0.38*sin(vUv.y*34.0);
         float d = 0.55+0.8*fbm(vP.xy*0.55+vec2(uTime*0.03,-uTime*0.05)+vP.z);
         float f = edge*bars*d*(1.0-vUv.x)*smoothstep(0.0,0.05,vUv.x+0.03);
@@ -232,79 +242,6 @@ export function shaft(color: string, strength: number, { tall = 4, drop = 8.6, f
   m.layers.set(1);
   m.renderOrder = 6;
   return m;
-}
-
-/** Embers that rise around someone, turning, and are blown away from them when they sit. */
-export function embers(count: number, sprite: THREE.Texture) {
-  const quad = new THREE.PlaneGeometry(1, 1);
-  const g = new THREE.InstancedBufferGeometry();
-  g.index = quad.index;
-  g.setAttribute('position', quad.getAttribute('position'));
-  g.setAttribute('uv', quad.getAttribute('uv'));
-  g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, Math.random), 4));
-  const uniforms = {
-    uTime: time,
-    uAt: { value: new THREE.Vector3() },
-    uPower: { value: 0 },
-    /** Seconds since they sat down, or -1. */
-    uSat: { value: -1 },
-    uMap: { value: sprite }
-  };
-  const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    ...ADDED,
-    uniforms,
-    vertexShader: /* glsl */ `
-      attribute vec4 seed; uniform float uTime, uPower, uSat; uniform vec3 uAt; varying vec2 vUv; varying float vA;
-      void main(){
-        vUv = uv;
-        float life = fract(seed.x + uTime * (0.10 + 0.13 * seed.y));
-        float push = uSat < 0.0 ? 0.0 : (1.0 - exp(-uSat * 2.2)) * exp(-uSat * 0.55);
-        float r = 0.5 + 1.5 * seed.z * (0.7 + 0.5 * life) + push * (1.4 + 2.2 * seed.w);
-        float a = seed.w * 6.2832 + uTime * (0.35 + 0.5 * seed.y) * (seed.z > 0.5 ? 1.0 : 0.7) + life * 2.4;
-        vec3 p = uAt + vec3(cos(a) * r, 0.05 + life * (1.6 + 2.9 * seed.y), sin(a) * r * 0.8);
-        float blink = 0.55 + 0.45 * sin(uTime * (3.0 + seed.x * 5.0) + seed.y * 40.0);
-        // Few of them at first, all of them in his glory
-        vA = smoothstep(0.0, 0.12, life) * (1.0 - life) * blink * step(seed.w * 0.96, uPower) * (0.5 + 0.5 * uPower + push);
-        vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += position.xy * (0.022 + 0.036 * seed.z * seed.z);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `varying vec2 vUv; varying float vA; uniform sampler2D uMap; void main(){ float a=texture2D(uMap,vUv).r*vA; gl_FragColor=vec4(vec3(3.0,1.15,0.24)*a,a); }`
-  });
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.frustumCulled = false;
-  mesh.layers.set(1);
-  mesh.renderOrder = 12;
-  return { mesh, uniforms };
-}
-
-/** On the ground: the pool of light he stands in, and the wave that leaves the throne when he sits. */
-export function wave(size: number) {
-  const uniforms = { uTime: time, uSat: { value: -1 }, uPool: { value: 0 } };
-  const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    ...ADDED,
-    uniforms,
-    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
-    fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform float uTime, uSat, uPool; ${NOISE}
-      void main(){
-        float r = length(vUv-0.5)*${size.toFixed(1)};
-        float i = uPool*exp(-r*r*0.8)*0.16;
-        if (uSat >= 0.0) {
-          float at = 9.0*(1.0-exp(-uSat*0.9));
-          float d = r-at;
-          i += exp(-d*d*(d>0.0?5.0:1.6))*exp(-uSat*1.5)*0.9*(0.6+0.8*noise(vUv*60.0));
-        }
-        gl_FragColor=vec4(vec3(1.0,0.56,0.2)*i, i);
-      }`
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), mat);
-  mesh.layers.set(1);
-  mesh.renderOrder = 3;
-  return { mesh, uniforms };
 }
 
 type Drift = {
@@ -355,7 +292,7 @@ export function drift(o: Drift) {
         vec3 p=uCenter+(q-0.5)*uBox;
         p.x+=sin(uTime*(0.5+seed.w)+seed.x*40.0)*${o.sway.toFixed(3)};
         p.z+=cos(uTime*(0.4+seed.y)+seed.z*40.0)*${o.sway.toFixed(3)};
-        vec3 e=smoothstep(vec3(0.0),vec3(0.12),q)*smoothstep(vec3(1.0),vec3(0.88),q);
+        vec3 e=smoothstep(vec3(0.0),vec3(0.12),q)*(1.0-smoothstep(vec3(0.88),vec3(1.0),q));
         vA=e.x*e.y*e.z*${o.petals ? '1.0' : '(0.55+0.45*sin(uTime*(1.0+seed.x*2.0)+seed.y*30.0))'};
         float s=${o.size.toFixed(4)}*(0.55+seed.z*0.9);
         ${
@@ -372,7 +309,7 @@ export function drift(o: Drift) {
           o.petals
             ? `vec2 p=vUv*2.0-1.0; float d=length(p*vec2(1.0,1.0+0.5*p.x)); if(d>0.95) discard;
                gl_FragColor=vec4(uColor*(0.65+0.5*vUv.x), vA*${o.opacity.toFixed(2)});`
-            : `float a=texture2D(uMap,vUv).r*vA*${o.opacity.toFixed(2)}; gl_FragColor=vec4(uColor*a,a);`
+            : `float a=texture2D(uMap,vUv).a*vA*${o.opacity.toFixed(2)}; gl_FragColor=vec4(uColor*a,a);`
         }
       }`
   });
@@ -403,7 +340,7 @@ export function skyLanterns(count: number) {
         float t=fract(seed.y+uTime*(0.0035+seed.w*0.003));
         vec3 p=vec3((seed.x-0.5)*150.0, 2.0+t*62.0, -58.0-seed.z*50.0);
         p.x+=sin(uTime*0.12+seed.z*20.0)*2.2+t*9.0;
-        vY=position.y+0.5; vA=smoothstep(0.0,0.1,t)*smoothstep(1.0,0.7,t);
+        vY=position.y+0.5; vA=smoothstep(0.0,0.1,t)*(1.0 - smoothstep(0.7, 1.0, t));
         gl_Position=projectionMatrix*viewMatrix*vec4(p+position*(1.3+seed.w*0.9),1.0);
       }`,
     fragmentShader: `varying float vY,vA; void main(){ vec3 c=mix(vec3(3.4,1.5,0.42),vec3(1.0,0.26,0.07),vY); gl_FragColor=vec4(c,vA);} `

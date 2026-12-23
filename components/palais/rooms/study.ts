@@ -262,7 +262,7 @@ export async function buildStudy({ high, m, glow }: Workshop, furnish: Furnish) 
     s.position.set(x, 3.85, -34.4);
     group.add(s);
   }
-  group.add(fx.drift({ count: high ? 80 : 36, box: [6.5, 3.6, 11], center: [15.9, 2.3, -28.4], velocity: [0.015, 0.02, 0.02], sway: 0.22, size: 0.022, color: [0.75, 0.95, 1.5], opacity: 0.6, sprite: glow }));
+  group.add(fx.drift({ count: high ? 80 : 36, box: [6.5, 3.6, 11], center: [15.9, 2.3, -28.4], velocity: [0.015, 0.02, 0.02], sway: 0.22, size: 0.04, color: [0.75, 0.95, 1.5], opacity: 0.6, sprite: glow }));
 
   let last = -1;
   return {

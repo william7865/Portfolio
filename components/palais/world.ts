@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TERRACE as P, type SideRoom } from '@/lib/palais/rooms';
-import { AFTER, type Night } from '@/lib/palais/night';
+import { AFTER, DOUBLE, type Night } from '@/lib/palais/night';
 import { viewAt } from '@/lib/palais/path';
 import { BLOCKS, FROM, opening } from '@/lib/palais/stations';
 import { breathe, compile, nextFrame } from './compile';
@@ -10,15 +10,17 @@ import { dragonArt, loadDragon } from './dragon';
 import { createEmperor, loadGiant } from './emperor';
 import * as fx from './effects';
 import { GlossyFloor } from './GlossyFloor';
-import { torn, veil } from './lens';
+import { axis, torn, veil } from './lens';
 import { createLights } from './lights';
 import { createMaterials, type Workshop } from './materials';
 import { openWorkshop } from './relief';
+import { loadCompanions } from './rooms/companions';
 import { createFurnish, type Furnished } from './rooms/furnish';
 import { buildGallery } from './rooms/gallery';
 import { buildGate } from './rooms/gate';
 import { buildHall } from './rooms/hall';
 import { buildStudy } from './rooms/study';
+import { loadVisitor } from './rooms/visitor';
 import * as tex from './textures';
 
 /**
@@ -73,7 +75,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   const high = tier === 'high';
   const base = '/palais/';
 
-  const [stoneC, stoneN, stoneA, lacN, plaqueMap, workshop, kit, art, giant, courtiers, bowed] = await Promise.all([
+  const [stoneC, stoneN, stoneA, lacN, plaqueMap, workshop, kit, art, giant, courtiers, bowed, someone, others] = await Promise.all([
     load(`${base}large_floor_tiles_02_diffuse.jpg`, { color: true, repeat: [22, 14] }),
     load(`${base}large_floor_tiles_02_nor_gl.jpg`, { repeat: [22, 14] }),
     load(`${base}large_floor_tiles_02_arm.jpg`, { repeat: [22, 14] }),
@@ -84,7 +86,9 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     dragonArt(base),
     loadGiant(base),
     loadCourt(base, high),
-    loadBowed(base)
+    loadBowed(base),
+    loadVisitor(base, high),
+    loadCompanions(base, high)
   ]);
 
   const nightEnv = environment(renderer);
@@ -106,9 +110,9 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   };
   const gate = await buildGate(shop, plaqueMap);
   await pause();
-  const hall = await buildHall(shop, bowed);
+  const hall = await buildHall(shop, bowed, someone, others, still);
   await pause();
-  const emperor = createEmperor(giant, high);
+  const emperor = createEmperor(giant, high, art, still);
   const court = createCourt(courtiers, high, P, shop.glow);
   hall.group.add(emperor.root);
   await pause();
@@ -119,6 +123,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
 
   // ── Frame update ─────────────────────────────────────────────────────────
   const within = (u: number, a: number, b: number) => u > a && u < b;
+  const chest = new THREE.Vector3();
   let lastOpen = -1;
 
   // Rehearsal: before the veil lifts, everything is drawn once, a few pieces per
@@ -255,7 +260,9 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
    * @param now.here  0..1: the visitor's double is still there
    * @param now.close 0..1: one stands at the emperor's feet
    */
-  const update = (t: number, u: number, camera: THREE.PerspectiveCamera, gaze: { x: number; y: number }, now: { night: Night; here: number; close: number }) => {
+  const update = (clock: number, u: number, camera: THREE.PerspectiveCamera, gaze: { x: number; y: number }, now: { night: Night; here: number; close: number }) => {
+    // For whoever wants no movement, the wind, the flames and the petals hold their breath
+    const t = still ? 40 : clock;
     fx.time.value = t;
     const { night } = now;
     const eye = camera.position;
@@ -293,6 +300,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     scene.environment = inside ? hallEnv : nightEnv;
     scene.environmentIntensity = (inside ? 0.6 : 0.32) * Math.min(1, Math.abs(z + 1.6) / 0.6);
     torn.value = night.split;
+    if (night.split) axis.value = 0.5 + chest.set(DOUBLE.x, P + 1.3, DOUBLE.z - night.walked).project(camera).x / 2;
     veil.value = 1 - 0.88 * THREE.MathUtils.smoothstep(-z, -1.6, 3.2);
     gate.update(t, open, 1 - THREE.MathUtils.smoothstep(-z, -3.4, -0.4), camera);
   };

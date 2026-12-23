@@ -10,6 +10,8 @@ type Options = {
   blur: number;
   /** Lamps leave no glare on it: it only mirrors what one sees. */
   dull?: boolean;
+  /** What lies on it (GLSL that adds to `outgoingLight`; `vFloor` is where one is). */
+  mist?: { name: string; head: string; body: string; uniforms?: Record<string, THREE.IUniform> };
   /** Refresh the reflection every n frames. */
   every?: number;
 };
@@ -43,21 +45,22 @@ export class GlossyFloor extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshStan
     this.every = o.every ?? 1;
 
     // What follows depends on these: two floors never share a program by mistake
-    material.customProgramCacheKey = () => `glossy ${o.ripple} ${o.blur} ${o.dull ?? false}`;
+    material.customProgramCacheKey = () => `glossy ${o.ripple} ${o.blur} ${o.dull ?? false} ${o.mist?.name ?? ''}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uReflection = { value: this.target.texture };
       shader.uniforms.uReflectionMatrix = this.matrixUniform;
       shader.uniforms.uStrength = this.strengthUniform;
+      Object.assign(shader.uniforms, o.mist?.uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform mat4 uReflectionMatrix;\nvarying vec4 vReflection;')
+        .replace('#include <common>', '#include <common>\nuniform mat4 uReflectionMatrix;\nvarying vec4 vReflection;\nvarying vec3 vFloor;')
         .replace(
           '#include <project_vertex>',
-          '#include <project_vertex>\nvReflection = uReflectionMatrix * vec4(transformed, 1.0);'
+          '#include <project_vertex>\nvReflection = uReflectionMatrix * vec4(transformed, 1.0); vFloor = (modelMatrix * vec4(transformed, 1.0)).xyz;'
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform sampler2D uReflection;\nuniform float uStrength;\nvarying vec4 vReflection;'
+          `#include <common>\nuniform sampler2D uReflection;\nuniform float uStrength;\nvarying vec4 vReflection;\nvarying vec3 vFloor;\n${o.mist?.head ?? ''}`
         )
         .replace(
           '#include <opaque_fragment>',
@@ -78,6 +81,7 @@ export class GlossyFloor extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshStan
             float fresnel = 0.06 + 0.94 * pow(1.0 - facing, 4.0);
             ${o.dull ? 'outgoingLight -= reflectedLight.directSpecular;' : ''}
             outgoingLight += min(refl, vec3(2.4)) * fresnel * uStrength * (1.0 - roughnessFactor * 0.75);
+            ${o.mist?.body ?? ''}
           }
           #include <opaque_fragment>`
         );

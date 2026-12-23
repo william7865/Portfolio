@@ -1,6 +1,8 @@
-/** Reads the furniture packed by tools/palais/rooms/publish.mjs. No 3D in here: it runs in a worker. */
+/** Reads what tools/palais/tight.mjs has packed. No 3D in here: the furniture is unpacked in a worker. */
 
-type Kind = 'i2' | 'u2' | 'i1' | 'u4';
+const TYPES = { i2: Int16Array, u2: Uint16Array, i1: Int8Array, u1: Uint8Array, u4: Uint32Array };
+type Kind = keyof typeof TYPES;
+export type Raw = Int16Array<ArrayBuffer> | Uint16Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint8Array<ArrayBuffer> | Uint32Array<ArrayBuffer>;
 
 export type Meta = {
   scale: number;
@@ -27,19 +29,19 @@ export type Part = {
 export type Pack = { meta: Meta; parts: Record<string, Part> };
 
 /** Every value is a step from the one before, its bytes laid out apart. */
-export async function unpack(packed: ReadableStream<Uint8Array<ArrayBuffer>>): Promise<Pack> {
+export async function untie<M>(packed: ReadableStream<Uint8Array<ArrayBuffer>>) {
   const file = await new Response(packed.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
   const bytes = new Uint8Array(file);
   const size = new DataView(file).getUint32(0, true);
   const { meta, arrays } = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + size))) as {
-    meta: Meta;
+    meta: M;
     arrays: Record<string, [Kind, stride: number, at: number, count: number]>;
   };
-  const raw = (name: string) => {
+  const raw = (name: string): Raw => {
     const [kind, stride, at, n] = arrays[name]!;
-    const wide = kind === 'u4' ? 4 : kind === 'i1' ? 1 : 2;
+    const out = new TYPES[kind](n);
+    const wide = out.BYTES_PER_ELEMENT;
     const each = n / stride;
-    const out = new { i2: Int16Array, u2: Uint16Array, i1: Int8Array, u4: Uint32Array }[kind](n);
     for (let s = 0; s < stride; s++) {
       let v = 0;
       const from = 4 + size + at + s * wide * each;
@@ -53,6 +55,12 @@ export async function unpack(packed: ReadableStream<Uint8Array<ArrayBuffer>>): P
     }
     return out;
   };
+  return { meta, raw };
+}
+
+/** The furniture of a side room. */
+export async function unpack(packed: ReadableStream<Uint8Array<ArrayBuffer>>): Promise<Pack> {
+  const { meta, raw } = await untie<Meta>(packed);
   const parts: Record<string, Part> = {};
   for (const [k, { uv }] of Object.entries(meta.matters)) {
     const [size, u, v] = uv;
@@ -67,8 +75,10 @@ export async function unpack(packed: ReadableStream<Uint8Array<ArrayBuffer>>): P
   return { meta, parts };
 }
 
-export async function download(url: string) {
+async function body(url: string) {
   const r = await fetch(url);
   if (!r.ok || !r.body) throw new Error(`${url}: ${r.status}`);
-  return unpack(r.body);
+  return r.body;
 }
+export const download = async (url: string) => unpack(await body(url));
+export const fetchTied = async <M>(url: string) => untie<M>(await body(url));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LENGTH } from './film';
-import { AFTER, ALONE, ASH, ashOf, DOUBLE, EVE, NIGHT, NIGHT_COURT, nightAt, STORM, track } from './night';
+import { AFTER, ALONE, ASH, ashOf, DOUBLE, EVE, LOOKS_BACK, NIGHT, NIGHT_COURT, nightAt, STORM, track } from './night';
 
 const every = (from = 0, to = LENGTH, dt = 1 / 30) => Array.from({ length: Math.ceil((to - from) / dt) }, (_, i) => from + i * dt);
 
@@ -67,6 +67,37 @@ describe('what happens in the great hall', () => {
     }
     expect(DOUBLE.z - last.walked - last.leads).toBeGreaterThan(ALONE.z + 6);
     expect(ALONE.z).toBeGreaterThan(NIGHT.lower.from + 2);
+  });
+});
+
+describe('the child who goes ahead', () => {
+  it('never goes back, and never faster than one walks', () => {
+    let last = EVE.walked + EVE.leads;
+    for (const e of every(0, LENGTH + 1)) {
+      const { walked, leads, hurry } = nightAt(e);
+      expect(walked + leads, `at ${e.toFixed(2)}`).toBeGreaterThanOrEqual(last - 1e-9);
+      expect((walked + leads - last) * 30, `at ${e.toFixed(2)}`).toBeLessThan(1.45);
+      expect(hurry).toBeGreaterThanOrEqual(0);
+      expect(hurry).toBeLessThanOrEqual(1);
+      last = walked + leads;
+    }
+  });
+
+  it('stands still until the visitor sets off, and once the film is over', () => {
+    for (const e of every(0, 14.7)) expect(nightAt(e)).toMatchObject({ hurry: 0, leads: EVE.leads, strays: EVE.strays, glance: 0, looks: 0 });
+    expect(nightAt(17).hurry).toBe(1);
+    expect(AFTER.hurry).toBe(0);
+    const { hurry, leads, strays, glance, looks } = nightAt(LENGTH + 60);
+    expect({ hurry, leads, strays, glance, looks }).toEqual({ hurry: 0, leads: AFTER.leads, strays: AFTER.strays, glance: 0, looks: AFTER.looks });
+  });
+
+  it('looks back at them once, then up at the giant', () => {
+    const [glances, looks] = [every().map((e) => nightAt(e).glance), every().map((e) => nightAt(e).looks)];
+    expect(Math.max(...glances)).toBeCloseTo(LOOKS_BACK ? 0.66 : 0);
+    expect(Math.min(...glances)).toBe(0);
+    for (const e of [17.6, 18.2, 20, 24]) expect(nightAt(e).glance).toBe(0);
+    looks.forEach((v, i) => expect(v).toBeGreaterThanOrEqual((looks[i - 1] ?? 0) - 1e-9));
+    expect(Math.max(...looks)).toBeCloseTo(LOOKS_BACK ? 0.19 : 0);
   });
 });
 

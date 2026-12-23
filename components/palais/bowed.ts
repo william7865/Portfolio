@@ -65,7 +65,7 @@ export function createBowed({ meta, raw }: Bowed, high: boolean, glow: THREE.Tex
         vec3 silk = mix(vec3(0.034, 0.020, 0.060), vec3(0.018, 0.022, 0.056), step(0.5, vWho.y));
         vec3 c = mix(vec3(0.010, 0.011, 0.024), silk, robe);
         c = mix(c, vec3(0.115, 0.135, 0.20), sole);
-        float up = max(0.0, n.y), rim = pow(1.0 - max(0.0, dot(n, v)), 3.0);
+        float up = max(0.0, n.y), rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
         vec3 light = vec3(0.16, 0.16, 0.26) + vec3(1.05, 0.95, 1.30) * pow(up, 3.0) * vOpen;
         light += vec3(0.9, 1.0, 1.9) * rim * smoothstep(-0.1, 0.6, n.y) * vOpen * 0.8;
         // The lamps under the cloths warm the side that looks at them
@@ -82,7 +82,7 @@ export function createBowed({ meta, raw }: Bowed, high: boolean, glow: THREE.Tex
           float k = smoothstep(0.0, 0.2, vAsh);
           c *= 1.0 - 0.7 * k;
           float glint = step(0.62, noise(vOwn.xy * 13.0 + vOwn.z * 9.0));
-          c += (vec3(0.24, 0.03, 0.95) * smoothstep(0.05, 0.0, left) * (0.25 + glint) + vec3(0.055, 0.010, 0.26) * smoothstep(0.08, 0.0, cells) * (0.03 + 0.9 * glint)) * k;
+          c += (vec3(0.24, 0.03, 0.95) * (1.0 - smoothstep(0.0, 0.05, left)) * (0.25 + glint) + vec3(0.055, 0.010, 0.26) * (1.0 - smoothstep(0.0, 0.08, cells)) * (0.03 + 0.9 * glint)) * k;
         }
         gl_FragColor = vec4(haze(c, vP), 1.0);
       }`

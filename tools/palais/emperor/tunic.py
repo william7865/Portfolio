@@ -30,8 +30,14 @@ inside = blend(.05, torso, arms)
 # ── What the cloth meets ──
 body = shape('body', blend(.03, inside, legs)); solid(body)
 seat = shape('seat', np.maximum(np.maximum(AX - .62, gy - .455), np.maximum(gz + .16, -.78 - gz))); solid(seat)
-# Between his knees nothing would hold the panel: the coat bunched under it does
-bunch = shape('bunch', blend(.05, legs, np.maximum(np.maximum(np.abs(gx - .015) - .36, np.abs(gy - .60) - .118 + .25 * (gx * gx - .05) * -1.2), np.maximum(gz - .035, -.60 - gz)))); solid(bunch, 6.)
+# The panel lies on his trousers; between his knees nothing would hold it: the coat bunched under it does, in two rolls, and it sinks a little between them
+worn = blend(.05, bone(HIP, KNEE, .118, .108), bone(KNEE, lerp(KNEE, ANKLE, .62), .104, .088))
+rolls = np.exp(-((gx + .165) / .060) ** 2) + .8 * np.exp(-((gx - .195) / .075) ** 2)
+bunch = shape('bunch', blend(.03, worn, np.maximum(np.maximum(np.abs(gx - .015) - .30, np.maximum(gy - .742 - .014 * rolls, .64 - gy)), np.maximum(gz - .010 - .026 * rolls, -.60 - gz)))); solid(bunch, 6.)
+def against(o, *solids):
+    """What this cloth meets, and nothing else."""
+    c = bpy.data.collections.new('for ' + o.name); o.modifiers['cloth'].collision_settings.collection = c
+    for s in solids: c.objects.link(s)
 
 # ── The tunic: loose around the chest, full sleeves gathered above the bracers ──
 CUFF = lerp(ELBOW, WRIST, .52)
@@ -46,7 +52,21 @@ def kept(c):
     # Open in a point on the chest
     return not (c[2] > -.50 and c[1] > 1.02 and abs(c[0]) < .085 * (c[1] - 1.02) / .115)
 tunic = shape('tunic', blend(.045, chest, full), keep=kept)
+def tidy(o, line):
+    """Its open edges follow a clean line, not the steps of the grid."""
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for v in bm.verts:
+        if v.is_boundary: v.co = bl(line(site(np.array(v.co[:]))))
+    bm.to_mesh(o.data); bm.free()
+def cut(q):
+    a = V(abs(q[0]), q[1], q[2]); side = V(-1 if q[0] < 0 else 1, 1, 1)
+    if a[0] > .28: return side * (a + axis * (.012 - (a - CUFF).dot(axis)))
+    if a[1] < .75: return V(q[0], .70, q[2])
+    if a[2] > -.50: y = max(1.02, a[1]); return side * V(.085 * (y - 1.02) / .115, y, a[2])
+    k = .092 / math.hypot(a[0], a[2] + .525); return V(q[0] * k, q[1], (q[2] + .525) * k - .525)
+tidy(tunic, cut)
 trousers = shape('trousers', blend(.05, bone(HIP, KNEE, .116, .100), bone(KNEE, lerp(KNEE, ANKLE, .62), .096, .080), bone(lerp(KNEE, ANKLE, .62), ANKLE, .080, .05)), keep=lambda c: c[1] > .235)
+tidy(trousers, lambda q: V(q[0], .235, q[2]) if q[1] < .30 else q)
 
 rim = edge(tunic, lambda q: True)
 yoke = lambda q: .9 * smooth(q[1], 1.075, 1.12) * (1 - smooth(abs(q[0]), .10, .17))
@@ -61,11 +81,12 @@ cloth(trousers, lambda q: 1. if tuple(np.round(q, 5)) in rim2 or q[2] < -.40 els
 # ── The panel across his lap, cut straight, and the coat on either side ──
 LAP, FALLS = .385, .35
 def panel_at(u, v):
-    d = v * (LAP + FALLS); x = .015 + (u - .5) * .70
+    d = v * (LAP + FALLS); x = .015 + (u - .5) * .74
     bend = np.clip((d - LAP + .05) / .10, 0, 1) * math.pi / 2
     return V(x, .795 - max(0, d - LAP), -.335 + min(d, LAP) + .004 * math.sin(u * 40))
 panel = sheet('panel', 60, 68, panel_at)
-cloth(panel, lambda q: 1. if q[2] < -.328 else 0., .03, 60, mass=.45, bend=2.5)
+cloth(panel, lambda q: 1. if q[2] < -.328 else 0., .04, 60, mass=.45, bend=3.)
+against(tunic, body, seat); against(trousers, body, seat); against(panel, bunch, seat)
 
 t0 = time.time()
 last = played((tunic, trousers, panel), 60)
@@ -74,36 +95,49 @@ print('cloth', round(time.time() - t0), 's', {k: (np.round(v.min(0), 2), np.roun
 pieces = {}
 LIGHT = {'robe': 8000, 'trousers': 2600, 'boots': 1500, 'panel': 5200, 'inner': 500, 'tailr': 1200, 'taill': 1000, 'bracers': 1600}
 def add(name, p, t, uv=None): pieces[name] = dict(p=np.asarray(p, float), t=np.asarray(t, int), uv=np.zeros((len(p), 2)) if uv is None else np.asarray(uv, float))
-ft = faces_of(tunic); p = relax(last['tunic'], ft, 2); add('robe', p, tris(ft))
+ft = faces_of(tunic); p = relax(last['tunic'], ft, 2)
+# Gathered above his bracers, his sleeves go in under their first ring
+arm = p * np.where(p[:, :1] < 0, -1, 1) * [1, 0, 0] + p * [0, 1, 1]; t = (arm - ELBOW) @ axis; d = arm - ELBOW - t[:, None] * axis; t /= np.linalg.norm(WRIST - ELBOW); r = np.linalg.norm(d, axis=1)
+round_ = np.arctan2(d @ np.cross(axis, V(0, 1, 0)), d[:, 1])
+most = lerp(.095, .051, smooth(t, .34, .43)); gather = 1 + .055 * np.sin(round_ * 9 + np.sign(p[:, 0])) * smooth(t, .05, .30) * (1 - smooth(t, .36, .42))
+d = d * (np.minimum(gather, most / np.maximum(r, 1e-6)) - 1)[:, None] * (arm[:, :1] > .30) * smooth(t, -.05, .1)[:, None]
+p = p + d * np.where(p[:, :1] < 0, [-1, 1, 1], [1, 1, 1]); add('robe', p, tris(ft))
 ft = faces_of(trousers); add('trousers', relax(last['trousers'], ft, 2), tris(ft))
-ft = faces_of(panel); pp = relax(last['panel'], ft, 1); nu = 61
-add('panel', pp, tris(ft), [[i / 60, j / 68] for j in range(69) for i in range(61)])
+ft = faces_of(panel); pp = relax(last['panel'], ft, 2).reshape(69, 61, 3); across = np.linspace(-.355, .385, 61); length = np.linspace(0, LAP + FALLS, 69)
+# Its corners slip off his knees
+pp[..., 1] -= .026 * smooth(np.abs(pp[..., 0] - .015), .27, .38) * smooth(pp[..., 1], .64, .73)
+waves = lambda *ws: sum(a * np.sin(across * f + at) for a, f, at in ws)
+def threads(rows, *more):
+    """Where each thread of a hanging cloth passes at these heights (one row of them per line)."""
+    return lambda ys: np.stack([[np.interp(-ys[:, i], -rows[:, i, 1], c[:, i]) for i in range(61)] for c in (rows[..., 0], rows[..., 1], rows[..., 2], *more)]).transpose(2, 1, 0)
+# Its hem is never quite straight: lower in the middle, and higher where the brown of the coat goes on beside the gold
+hem = .426 + .016 * np.minimum(1, np.abs(across - .026) / .19) ** 2 + waves((.004, 23, .5), (.003, 51, 2.)) + .062 * smooth(-across, .165, .205) + .030 * smooth(across, .215, .255)
+cut = threads(pp[40:], np.repeat(length[40:, None], 61, 1))(np.linspace(pp[40, :, 1], hem, 29))
+short = np.concatenate([np.repeat(length[:40, None], 61, 1), cut[..., 3]]); lap = np.concatenate([pp[:40], cut[..., :3]])
+add('panel', lap.reshape(-1, 3), tris(ft), np.stack([np.repeat(np.linspace(0, 1, 61)[None], 69, 0), short[-1] - short], -1).reshape(-1, 2))
 
-# A second panel, longer, shows below the first: it goes on where that one ends
-rows = pp.reshape(69, 61, 3); a0, b0 = rows[-14], rows[-1]
-down = (b0 - a0); down[:, 1] = np.minimum(down[:, 1], -.05); down[:, 0] *= .4; down[:, 2] *= .5; down /= np.linalg.norm(down, axis=1, keepdims=True)
-under = []
-for j in range(13):
-    t = j / 12; row = lerp(a0, b0, np.clip(t * 1.6, 0, 1)) + down * (.105 * max(0, t - .625) / .375) + V(0, 0, -.014)
-    row[:, 0] *= 1.02; row[:, 2] += .008 * np.sin(np.linspace(0, 26, 61)) * t; row[:, 1] -= .012 * np.sin(np.linspace(0, 3.1, 61)) * (t > .63); under.append(row)
-add('under', np.array(under).reshape(-1, 3), tris([(j * 61 + i, j * 61 + i + 1, (j + 1) * 61 + i + 1, (j + 1) * 61 + i) for j in range(12) for i in range(60)]), [[i / 60, j / 12] for j in range(13) for i in range(61)])
+# A second cloth, longer, shows below the first and hangs in loose folds of its own
+goes_on = pp[-1:] + (pp[-1:] - pp[-9:-8]) * [.3, 1, .3]; t = np.linspace(0, 1, 13)[:, None]
+under = threads(np.concatenate([pp[40:], goes_on]))(lerp(hem + .07, .336 - .010 * np.cos(across * 6) + waves((.004, 19, 0.), (.003, 43, 1.)), t))
+under[..., 2] += -.022 + t * waves((.010, 17, 1.3), (.007, 31, .4), (.004, 57, 2.)); under[..., 0] = lerp(under[..., 0], .012, .04) + .007 * np.sin(6 * t + 4 * across)
+add('under', under.reshape(-1, 3), tris([(j * 61 + i, j * 61 + i + 1, (j + 1) * 61 + i + 1, (j + 1) * 61 + i) for j in range(12) for i in range(60)]), [[i / 60, j / 12] for j in range(13) for i in range(61)])
 
-# The tails of his coat fall on either side of his knees, in long pleats, the one on his right down to the ground
-def tail(side, wide, long):
+# The tails of his coat come out from under his thighs, narrow, and open as they fall in a few heavy folds; the one on his right is broad and touches the ground, and a crease crosses it
+def tail(side, start, wide, long, turns, swing, deep, crease):
     N, M = 44, 34; P = []
     for j in range(M + 1):
         t = j / M
         for i in range(N + 1):
-            s = i / N; ph = s * math.pi * 2 * 3.6
-            depth = .006 + .040 * smooth(t, .05, .8)
-            x = .40 + .05 * smooth(t, 0, .3) + wide * s * (.35 + .65 * smooth(t, 0, .7)) + depth * math.sin(ph) * .5
-            z = -.16 - .30 * s + depth * math.cos(ph) * 1.4 + .05 * t
-            y = .70 - .02 * s - long * t * (1 - .10 * s) - .05 * (1 - smooth(t, 0, .25)) * s
+            s = i / N; ph = math.pi * 2 * turns * (s + .09 * math.sin(5 * s)) + .7 * math.sin(2.6 * t + side) + 1.5 * t
+            depth = .006 + deep * smooth(t, .05, .8); fold = (t - .30 - .18 * s) / .055
+            x = start + .020 * smooth(t, 0, .3) + s * (wide * (.30 + .70 * smooth(t, -.10, .30)) + .016 * math.sin(9 * t + .6)) + depth * math.sin(ph + .5 * math.sin(ph)) * swing
+            z = -.09 - .08 * s + depth * math.cos(ph) * .9 + .05 * t - .07 * (1 - smooth(t, 0, .25)) - crease * math.exp(-fold * fold)
+            y = .750 - .02 * s - long * t * (1 - .10 * s) - .05 * (1 - smooth(t, 0, .3)) * s - .05 * s * t
             P.append((side * x, y, z))
     F = [(j * (N + 1) + i, j * (N + 1) + i + 1, (j + 1) * (N + 1) + i + 1, (j + 1) * (N + 1) + i) for j in range(M) for i in range(N)]
     return np.array(P), F
-for k, (side, wide, long) in enumerate(((-1, .15, .60), (1, .07, .50))):
-    P, F = tail(side, wide, long); add('tail' + 'rl'[k], P, tris(F), [[i / 44, j / 34] for j in range(35) for i in range(45)])
+for k, how in enumerate(((-1, .415, .19, .69, 2.4, .35, .055, .035), (1, .416, .070, .70, 1.6, .06, .030, 0.))):
+    P, F = tail(*how); add('tail' + 'rl'[k], P, tris(F), [[i / 44, j / 34] for j in range(35) for i in range(45)])
 
 # Boots with a raised toe, and bracers of lacquered leather
 toe = ANKLE + V(.012, -.045, .19)
@@ -115,7 +149,7 @@ for side in (-1, 1):
     base = len(P); a, w = lerp(ELBOW, WRIST, .42), WRIST + axis * .012
     u1 = np.cross(axis, V(0, 1, 0)); u1 /= np.linalg.norm(u1); u2 = np.cross(u1, axis)
     for j in range(23):
-        t = j / 22; r = lerp(.058, .046, t) + .006 * (j in (1, 2, 20, 21)) + .0035 * (j % 4 == 0)
+        t = j / 22; r = lerp(.058, .046, t) + .006 * (j in (1, 2, 20, 21)) + .0016 * (j % 4 == 0)
         for i in range(29):
             th = i / 28 * 2 * math.pi; q = lerp(a, w, t) + (u1 * math.cos(th) + u2 * math.sin(th)) * r; P.append((side * q[0], q[1], q[2])); U.append((i / 28, t))
     for j in range(22):
@@ -126,31 +160,40 @@ add('bracers', P, tris(F), U)
 # What one sees in the opening of the collar
 ins = shape('inner', inside - .006, keep=lambda c: c[1] > .93 and abs(c[0]) < .13 and c[1] < 1.19); fi = faces_of(ins); add('inner', site(np.array([v.co[:] for v in ins.data.vertices])), tris(fi))
 
-# ── The collar: two bands that cross, laid on the tunic ──
+# ── The collar: it stands around his neck and closes in a point on his chest, his left side over the right; a second one, red, shows inside ──
 rob = pieces['robe']
 tree = BVHTree.FromPolygons([Vector(v) for v in rob['p']], [tuple(t) for t in rob['t']])
-P, F, U = [], [], []
-for side in (1, -1):
-    way = [V(0, 1.165, -.605), V(.052, 1.163, -.592), V(.083, 1.155, -.535), V(.080, 1.140, -.475), V(.055, 1.095, -.42), V(.020, 1.045, -.385), V(-.022, .995, -.36), V(-.05, .955, -.35)]
-    n = 40; pts = []
+def along(way, n):
+    out = []
     for i in range(n + 1):
         t = i / n * (len(way) - 1); k = min(int(t), len(way) - 2); t -= k
         p0, p1, p2, p3 = way[max(0, k - 1)], way[k], way[k + 1], way[min(len(way) - 1, k + 2)]
-        pts.append(.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3) * V(side, 1, 1))
-    base = len(P)
-    for i, q in enumerate(pts):
-        d = pts[min(n, i + 1)] - pts[max(0, i - 1)]; d /= np.linalg.norm(d)
-        out = q - V(0, q[1] - .02, -.52); out[1] = .25 * np.linalg.norm(out); out /= np.linalg.norm(out)
-        across = np.cross(d, out) * side; across /= np.linalg.norm(across)
-        for j in range(7):
-            v = j / 6; r = q + across * (-.002 - .036 * v)
-            hit, no, _, dist = tree.find_nearest(Vector(r))
-            lift = .010 + .004 * math.sin(v * math.pi) + (.004 if side < 0 else 0)
-            r2 = np.array(hit) + out * lift if dist < .05 and v > .3 else r + out * .006
-            P.append(tuple(lerp(r, r2, smooth(v, .1, .5)))); U.append((v, i / n))
+        out.append(.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    return out
+def on_robe(q, lift):
+    hit, no, *_ = tree.find_nearest(Vector(q)); no = np.array(no); return np.array(hit) + no * lift
+def calm(g, k):
+    for _ in range(k): g[1:-1] = .5 * g[1:-1] + .25 * (g[:-2] + g[2:])
+    return g
+n, m = 36, 8
+top = along([V(0, 1.205, -.632), V(.074, 1.206, -.600), V(.106, 1.198, -.530), V(.088, 1.156, -.450), V(.048, 1.096, -.398), V(.010, 1.046, -.368), V(0, 1.030, -.360)], n)
+foot = along([V(0, 1.160, -.645), V(.082, 1.160, -.612), V(.116, 1.152, -.535), V(.110, 1.114, -.452), V(.072, 1.058, -.398), V(.028, 1.000, -.364), V(0, .972, -.350)], n)
+P, F, U = [], [], []
+for side in (1, -1):
+    base = len(P); band = np.zeros((n + 1, m + 1, 3))
+    for i, (e, f) in enumerate(zip(top, foot)):
+        lies = smooth(i / n, .42, .66); f = lerp(on_robe(f, .004), f, .4 * (1 - lies))
+        for j in range(2, m + 1):
+            u = (j - 2) / (m - 2); q = lerp(e, f, u); band[i, j] = lerp(q + V(0, 0, .005 * math.sin(math.pi * u)), on_robe(q, .010 + (.004 if side > 0 else 0)), lies)
+    band = calm(band, 4)
+    for i in range(n + 1):
+        away = band[i, 2] - band[i, 4]; away /= np.linalg.norm(away)
+        for j in (0, 1): band[i, j] = band[i, 2] + away * (.012, .004)[j] + V(0, -.004, -.011) * (1, .8)[j]
+        for j in range(m + 1):
+            q = band[i, j]; q[0] = max(0, q[0]) if i < n else -.003; P.append((side * q[0], q[1], q[2])); U.append((j / m, i / n))
     for i in range(n):
-        for j in range(6):
-            f = (base + i * 7 + j, base + i * 7 + j + 1, base + (i + 1) * 7 + j + 1, base + (i + 1) * 7 + j); F.append(f)
+        for j in range(m):
+            f = (base + i * (m + 1) + j, base + i * (m + 1) + j + 1, base + (i + 1) * (m + 1) + j + 1, base + (i + 1) * (m + 1) + j); F.append(f if side > 0 else f[::-1])
 add('collar', P, tris(F), U)
 
 # ── Normals, and how much of the lamp above him each point sees ──
@@ -173,6 +216,10 @@ for name, q in pieces.items():
         turn = {'panel': V(0, .7, .7), 'under': V(0, 0, 1), 'collar': None}.get(name, V(0, 0, 1))
         score = (n @ turn).sum() if turn is not None else (n * (q['p'] - V(0, 1.05, -.53))).sum()
         if score < 0: q['t'] = q['t'][:, ::-1]; n = -n
+    # On what closes around a limb, outward is away from the middle of that limb
+    if name in ('boots', 'bracers', 'trousers', 'inner'):
+        way = np.concatenate([n[h] * (q['p'][h] - q['p'][h].mean(0)) * ([1, 1, 1] if name in ('boots', 'inner') else [1, 0, 1]) for h in (q['p'][:, 0] < 0, q['p'][:, 0] >= 0)])
+        if way.sum() < 0: q['t'] = q['t'][:, ::-1]; n = -n; print(name, 'turned')
     q['n'] = n; lit, ao = [], []
     for a, b in zip(q['p'], n):
         o = Vector(a) + Vector(b) * .006
