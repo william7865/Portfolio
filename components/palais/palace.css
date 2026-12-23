@@ -1,5 +1,7 @@
 /* The palace: a page of ordinary sections, scrolled over a fixed 3D view. */
 body:has(.palace) { background: #080406; }
+/* On a very large screen the words grow with the picture; below, the size the visitor chose */
+html:has(.palace) { font-size: max(100%, min(0.95vw, 1.75vh)); }
 /* The way back to the gate is in the menu and under the letter */
 body:has(.palace) .fixed.bottom-8.right-8 { display: none; }
 /* The menu already shows how far one has walked */
@@ -203,6 +205,7 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
   letter-spacing: -0.02em;
 }
 .palace-role { margin-top: 0.7rem; font-size: clamp(1.1rem, 1.5vw, 1.4rem); text-shadow: 0 0 4px rgba(8, 3, 4, 0.95), 0 0 14px rgba(8, 3, 4, 0.9), 0 0 26px rgba(8, 3, 4, 0.8); }
+.palace-stay[data-block='title'] .palace-links a { text-shadow: 0 0 4px rgba(8, 3, 4, 0.95), 0 0 14px rgba(8, 3, 4, 0.9); }
 .palace-actions { margin-top: 1.6rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.9rem 2rem; }
 .palace-enter {
   padding: 0.8rem 1.7rem 0.85rem;
@@ -321,6 +324,7 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
   .palace-text { max-width: min(27rem, 42vw); }
   .palace-stay[data-block='skills'] .palace-text { max-width: max(44vw, 22rem); }
   .palace-stay[data-block='path'] .palace-text { max-width: max(60vw, 28rem); }
+  .palace-stay[data-block='contact'] .palace-text { max-width: min(27rem, 50vw); }
 }
 @media (prefers-reduced-motion: reduce) {
   .palace-veil, .palace-dark { transition-duration: 0.3s; }
@@ -330,4 +334,15 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
   .palace-hold,
   .palace-stay[data-block='title'] .palace-hold { padding-bottom: calc(4.9rem + env(safe-area-inset-bottom)); }
   .palace-links a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* On a small screen the name stands on the lit front of the palace, not on the dark ground: dusk falls behind it */
+@media (max-height: 520px), (max-width: 480px) and (max-height: 720px) {
+  .palace-stay[data-block='title'] .palace-text::before {
+    display: block;
+    inset: -2rem -50vw -12rem;
+    background: linear-gradient(180deg, rgba(8, 3, 4, 0), rgba(8, 3, 4, 0.62) 6rem);
+  }
+}
+@media (max-width: 359px) {
+  .palace-nav a { padding-inline: 0.3rem; }
 }

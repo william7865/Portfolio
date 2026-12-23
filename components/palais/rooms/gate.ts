@@ -314,6 +314,11 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
       ...Array.from({ length: 11 }, (_, i) => mat4((i - 5) * 4.3, FLOOR + 3.75, PORCH, 0, [4.3, 0.82, 1]))
     ])
   );
+  // The moon slips under the corner of the roof and lights the end of the upper beam alone, like a flaw: the eave shades it too
+  const shade = new THREE.Mesh(new THREE.BoxGeometry(9, 0.1, 2.4), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  shade.position.set(-22.4, FLOOR + 5.07, PORCH + 1.92);
+  shade.castShadow = true;
+  outside.add(shade);
   const sets = [
     ...Array.from({ length: 35 }, (_, i) => mat4((i - 17) * 1.38, P + COL_H + 0.58, PORCH, 0, 1.08)),
     ...Array.from({ length: 35 }, (_, i) => mat4((i - 17) * 1.38, FLOOR + 4.16, PORCH, 0, 0.94))

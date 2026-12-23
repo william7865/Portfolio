@@ -338,3 +338,5 @@ Remplace la feuille claire décrite en 5.3 ; champs, contrôles et envoi restent
 - Le brouillon est gardé quand on se promène ou qu'on change de langue. Mouvement réduit : pas de sceau qui tombe, seule
   l'empreinte apparaît.
 - L'accueil actuel garde son formulaire et son décor ; les deux partagent les mêmes règles (`lib/letter.ts`, `useLetter.ts`).
+- **Toutes les tailles** : vérifié de 320 × 568 à 2560 × 1440, téléphone couché et tablette compris. Une lettre étroite se règle
+  sur sa propre largeur ; sur un très grand écran, tous les textes grandissent avec l'image.

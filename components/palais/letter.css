@@ -61,10 +61,11 @@
 .letter-roller + .letter-roller { top: calc(var(--sheet, 1) * 100% - 0.85rem); }
 
 .palace-sheet h2 { font-size: 2.15rem; line-height: 1; }
-.palace-sheet h2 + p { margin-top: 0.35rem; font-size: 1.12rem; line-height: 1.35; color: var(--moon); }
+.palace-sheet h2 + p { margin-top: 0.35rem; font-size: 1.12rem; line-height: 1.35; color: var(--moon); text-wrap: balance; }
 
 /* ── What one writes ────────────────────────────────────────────────────── */
-.palace-sheet form { margin-top: 1.05rem; display: grid; gap: 0.95rem; }
+/* minmax: a field never pushes the sheet wider than its paper */
+.palace-sheet form { margin-top: 1.05rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.95rem; }
 .letter-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.8rem; }
 .letter-line label { font-size: 1.05rem; line-height: 1.3; color: var(--moon); }
 .letter-line > p { font-size: 1rem; line-height: 1.3; color: var(--wrong); }
@@ -239,7 +240,7 @@
   background: rgba(5, 9, 26, 0.72);
   font-size: 1.05rem;
 }
-.letter-foot nav { display: flex; gap: 0 1.1rem; }
+.letter-foot nav { display: flex; gap: 0 1.1rem; white-space: nowrap; }
 .letter-foot > a { margin-left: auto; }
 .letter-foot a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--color-ivory); }
 .letter-foot > a { color: var(--color-gold-bright); }
@@ -250,13 +251,22 @@ body:has(.palace) footer { display: none; }
   .palace-sheet { --side: 1.6rem; }
   .letter-roller { inset-inline: -1.1rem; }
 }
-/* On a phone what went wrong takes the place of the seal, and the letter keeps its height.
-   The menu, always there below, already leads back to the gate. */
-@media (max-width: 480px) {
+/* A narrow letter: what went wrong takes the place of the seal, and the letter keeps its height.
+   The menu, always there, already leads back to the gate. */
+.palace-stay[data-block='contact'] .palace-text { container: letter / inline-size; }
+@container letter (max-width: 26rem) {
   .palace-sheet[data-state='error'] .letter-place { display: none; }
-  .letter-foot { justify-content: space-between; }
-  .letter-foot nav { flex: 1; justify-content: space-around; }
+  .letter-foot { gap: 0 0.8rem; padding-inline: 0.7rem; }
+  .letter-foot nav { flex: 1; justify-content: space-around; gap: 0 0.8rem; }
   .letter-foot > a { display: none; }
+}
+/* The narrowest phones: everything a size down, so that each line still holds on one */
+@container letter (max-width: 18rem) {
+  .palace-sheet { --seal: 3.9rem; }
+  .letter-line { column-gap: 0.3rem; }
+  .letter-line label { font-size: 1rem; }
+  .letter-line > p { font-size: 0.9rem; }
+  .letter-send { min-width: 7.5rem; padding-inline: 0.8rem; font-size: 1.15rem; }
 }
 /* Low windows, and phones lying down */
 @media (max-height: 700px) and (min-aspect-ratio: 1/1) {
