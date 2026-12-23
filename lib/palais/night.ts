@@ -102,9 +102,9 @@ const DRAGON = { comes: 2.9, stops: 4.2, gone: 8.4 };
 const flight = track([[DRAGON.comes, -19], [3.6, -6.5], [DRAGON.stops, -0.6], [5.2, 0], [5.6, 0.1], [6.2, 0.6], [6.8, 1.2], [7.6, 3.2], [8.2, 4.6], [9.4, 5.6]]);
 const jaws = track([[DRAGON.comes, 0.3], [5.2, 0.26], [6, 0], [6.4, 0.2], [6.8, 0.5], [7.2, 0.62], [8.1, 0.56], [9.4, 0.56]]);
 const rears = track([[DRAGON.stops, 0], [5.3, 0], [6.2, -0.06], [6.8, -0.12], [7.4, -0.05], [8.2, -0.03], [9.4, 0]]);
-/** Half hidden by the visitor's double, the child goes first, then lets them catch up. */
-const strays = track([[14.9, 0], [16, 0.36], [17.5, 0.36], [18.4, 0.43], [19, 0.29], [19.6, 0.17], [20.5, -0.04]]);
-const leads = track([[14.9, 1], [16, 0.6], [17.5, 1.05], [18.4, 1.2], [19, 0.75], [20.5, 0.85]]);
+/** Half hidden by the visitor's double, the child goes first, lets them catch up, then goes on alone toward the giant. */
+const strays = track([[14.9, 0], [16, 0.36], [17.5, 0.36], [18.4, 0.43], [19, 0.27], [19.5, 0.06], [20, -0.08], [21, -0.12], [24, -0.19], [26, -0.15], [31, -0.42], [33, -0.4]]);
+const leads = track([[14.9, 1], [16, 0.6], [17.5, 1.05], [18.4, 1.2], [19, 0.75], [20.5, 0.9], [24, 3.9], [26, 4], [31, 6.1], [33, 6.5]]);
 const walk = track([[14.9, 0], [16, 0.75], [18.6, 2.5], [20, 3.55], [33.4, 5.3]]);
 
 /** Seconds at which the court goes to ash, and at which the lightning strikes. */

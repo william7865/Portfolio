@@ -347,7 +347,8 @@ export function buildDouble() {
       arms[1]!.visible = show || night.rests >= 0.5;
       // Walking, it hangs closer to them
       arms[1]!.scale.x = 1 - 0.36 * Math.min(1, night.walked * 2.5);
-      page.position.set(DOUBLE.x + 0.02 + night.strays + 0.012 * Math.sin(pace * 1.4), P + 0.02 + 0.018 * Math.abs(Math.sin(pace * 1.4)) * goes, z - night.leads);
+      const small = (night.walked + night.leads) * 6.2;
+      page.position.set(DOUBLE.x + 0.02 + night.strays + 0.012 * Math.sin(small), P + 0.02 + 0.018 * Math.abs(Math.sin(small)), z - night.leads);
       page.scale.x = 0.94;
       page.rotation.z = 0.03 * Math.sin(pace * 1.4) * goes;
       rays.position.set(visitor.position.x - 0.25, P + 0.7, z - 0.7);
