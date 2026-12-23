@@ -6,6 +6,7 @@ import { dragon, girth, taper, type DragonArt, type DragonKit } from './dragon';
 import type { Actor } from './actor';
 import type { Sculpted } from './sculpted';
 import { createEmperor } from './emperor';
+import { lamplit } from './lanterns';
 import { matterProps, type Matter } from './relief';
 import { createSpirit } from './spirit';
 import * as tex from './textures';
@@ -62,7 +63,7 @@ export function candelabra(at: THREE.Matrix4[], gold: THREE.Material, high: bool
     ),
     instances(
       merged(...tips.map((p) => lathe([[0, 0], [0.014, 0.012], [0.02, 0.034], [0.012, 0.068], [0, 0.11]], 8).translate(p.x, p.y + 0.195, p.z))),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 2.9, 1) }),
+      lamplit(new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 2.9, 1) })),
       at,
       { cast: false }
     )
@@ -216,10 +217,8 @@ export function buildThrone(c: Ctx) {
 
   const DISC_Y = top + 5.0;
   const disc = new THREE.Group();
-  const face = solo(
-    new THREE.CircleGeometry(2.3, 80),
-    std({ ...matterProps(c.disc.matter, 1.2), emissive: '#ffb04a', emissiveMap: c.disc.lit, emissiveIntensity: 1.5 })
-  );
+  const sun = std({ ...matterProps(c.disc.matter, 1.2), emissive: '#ffb04a', emissiveMap: c.disc.lit, emissiveIntensity: 1.5 });
+  const face = solo(new THREE.CircleGeometry(2.3, 80), sun);
   face.position.z = 0.1;
   const flames = Array.from({ length: 36 }, (_, i) =>
     taper([V(0, 2.4, 0), V(0.09, 2.58, 0), V(0.02, 2.74, 0), V(0.12, 2.94, 0)], (t) => 0.075 * Math.pow(1 - t, 0.8) + 0.002, 8, 6, 0.5).rotateZ((i / 36) * Math.PI * 2)
@@ -328,18 +327,33 @@ export function buildThrone(c: Ctx) {
     /** Between the throne's two dragons: in the way of a camera behind it. */
     pearl,
     top,
+    /** Without the seat, for a camera that looks over his shoulder. */
+    bare(yes: boolean) {
+      for (const o of chair.children) if (o !== emperor.root && o !== shade && o !== pearl) o.visible = !yes;
+      if (yes) pearl.visible = false;
+      emperor.behind(yes);
+    },
+    /** His seat and himself, carried off to another place, or (`null`) brought back. */
+    seatIn(place: THREE.Object3D | null) {
+      const home = place ?? group;
+      if (chair.parent === home) return;
+      home.add(chair);
+      (pearl.material as THREE.MeshStandardMaterial).emissiveIntensity = place ? 0.12 : 0.9;
+    },
     /**
      * `here`: he walks in, and stays. `waiting`: he is already seated when one arrives.
      * `show`: draw him wherever he is, to have his textures ready.
+     * `lit`: 0..1, what is left of the light behind him.
      * Gives back what the palace does at that moment, for the lamps to follow.
      */
-    update(t: number, here: boolean, gaze: { x: number; y: number }, waiting: boolean, show: boolean): Cues {
+    update(t: number, here: boolean, gaze: { x: number; y: number }, waiting: boolean, show: boolean, lit = 1): Cues {
       emperor.update(t, here, gaze, waiting);
       if (show) emperor.root.visible = true;
       const cues = cuesAt(emperor.seconds, c.actor.meta);
       chair.updateWorldMatrix(true, false);
       at.copy(emperor.root.position).applyMatrix4(chair.matrixWorld);
-      glory.value = cues.glory;
+      glory.value = cues.glory * lit;
+      sun.emissiveIntensity = 1.5 * lit;
       light.power.value = cues.dawn;
       light.mesh.visible = show || cues.dawn > 0;
       sparks.uniforms.uPower.value = Math.max(cues.follow * 0.3, cues.glory);

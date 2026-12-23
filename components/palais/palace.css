@@ -44,6 +44,32 @@ body:has(.palace) .site-header::before {
 .palace-bars::after { content: ''; position: absolute; inset-inline: 0; height: var(--bar); background: #000; }
 .palace-bars::before { top: 0; transform: translateY(calc((var(--bars, 0) - 1) * 100% - (1 - var(--bars, 0)) * 1px)); }
 .palace-bars::after { bottom: 0; transform: translateY(calc((1 - var(--bars, 0)) * 100% + (1 - var(--bars, 0)) * 1px)); }
+/* What the emperor says, as under a film */
+.palace-voice {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 1rem;
+  bottom: calc(var(--bar) + 2.4svh);
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 1.75vw, 1.7rem);
+  line-height: 1.25;
+  color: #fff8e8;
+  text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 12px #000;
+  opacity: 0;
+}
+.palace-voice span {
+  display: block;
+  font-family: var(--font-display-hanzi);
+  font-size: clamp(2.4rem, 5vw, 4.4rem);
+  margin-bottom: 0.12em;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  color: #fff;
+  -webkit-text-stroke: 5px #000;
+  paint-order: stroke fill;
+}
+
 /* Nothing but the picture while it plays; the menu comes back for whoever reaches for it */
 .palace-nav,
 body:has(.palace) .site-header { transition: opacity 0.6s ease; }

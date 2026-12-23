@@ -107,6 +107,27 @@ export function createAmbience(ctx: BaseAudioContext & Partial<Pick<AudioContext
     if (kind === 'drum') drum(at, force);
     else if (kind === 'robes') for (let i = 0; i < 5; i++) breath(at + i * 0.38, 0.22, 0.5, 'bandpass', [2600 - i * 200, 1500], 0.035 * force);
     else if (kind === 'dragon') breath(at, 0.5, 2.3, 'bandpass', [240, 1500], 0.34 * force, 1.4);
+    else if (kind === 'wind') {
+      // It comes from the gate, and takes the lanterns one by one
+      breath(at, 1.5, 1.1, 'bandpass', [260, 1100], 0.4 * force, 1.1);
+      breath(at + 0.6, 1.1, 0.8, 'bandpass', [1400, 3200], 0.06 * force, 1.6);
+    } else if (kind === 'hush') voices.gain.setTargetAtTime(0, at, 0.09);
+    else if (kind === 'giant') {
+      // The ground answers, and the voices rise again, wider than before
+      const deep = ctx.createOscillator();
+      deep.frequency.setValueAtTime(64, at);
+      deep.frequency.exponentialRampToValueAtTime(29, at + 1.6);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.5 * force, at + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 2.8);
+      deep.connect(g).connect(music);
+      deep.start(at);
+      deep.stop(at + 2.9);
+      voices.gain.setTargetAtTime(0.3, at, 0.35);
+      throat.frequency.setTargetAtTime(900, at, 0.25);
+      throat.frequency.setTargetAtTime(420, at + 1.4, 1.6);
+    } else if (kind === 'ash') for (let i = 0; i < 6; i++) breath(at + i * 0.36, 0.3, 1.1, 'bandpass', [3800 + i * 500, 6800], 0.028 * force, 2.2);
     else {
       voices.gain.setTargetAtTime(0, at + 0.8, 1.6);
       throat.frequency.setTargetAtTime(140, at + 0.4, 1.4);

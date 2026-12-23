@@ -170,6 +170,10 @@
     "newTab": "{label}, {name} (new tab)",
     "cv": "My résumé (PDF)",
     "back": "Back to the gate",
-    "skip": "Skip the scene"
+    "skip": "Skip the scene",
+    "voice": {
+      "who": "Who dares come before me?",
+      "speak": "Speak. I am listening."
+    }
   }
 }

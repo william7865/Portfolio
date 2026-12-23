@@ -85,14 +85,14 @@ function swatches(plain: Meta['plain']) {
 }
 
 /** What can only be drawn while the workshop is open: silks, wall paper, carpet, ceiling. */
-function sideMatters({ art }: Workshop) {
+function sideMatters({ art, m }: Workshop) {
   const silk = (low: [number, number, number], high: [number, number, number], depth: number) =>
     sculpt(art.clouds, { depth, soft: 2.5, low, high, rough: [0.72, 0.4], metal: 0 });
   return {
     silk: silk([22, 62, 60], [34, 82, 76], 0.45),
     brocade: silk([116, 78, 34], [206, 160, 84], 0.8),
     plaster: silk([158, 112, 60], [178, 130, 74], 0.25),
-    runner: tex.runner(art),
+    runner: m.runner,
     coffer: tex.coffer(art, [1, 1])
   };
 }

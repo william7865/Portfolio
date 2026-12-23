@@ -170,6 +170,10 @@
     "newTab": "{label}, {name} (nouvel onglet)",
     "cv": "Mon CV (PDF)",
     "back": "Revenir à la porte",
-    "skip": "Passer la scène"
+    "skip": "Passer la scène",
+    "voice": {
+      "who": "Qui ose se présenter devant moi ?",
+      "speak": "Parle. Je t’écoute."
+    }
   }
 }

@@ -3,9 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { cutout, instances, lathe, mat4, merged, Pile, plain, random, solo, std } from '../build';
 import * as fx from '../effects';
 import { GlossyFloor } from '../GlossyFloor';
-import { carved, type Workshop } from '../materials';
+import { lamplit } from '../lanterns';
+import type { Workshop } from '../materials';
 import { buildRoof, figureGeometry, type RoofSpec } from '../roof';
-import * as tex from '../textures';
 import { columnDragon } from '../throne';
 import { beam, brackets } from '../timber';
 import { AVENUE } from '@/lib/palais/court';
@@ -62,7 +62,7 @@ const PORCH = 3;
 /** Where the two braziers stand, left and right: on the second terrace, over the first steps. */
 export const VATS: [number, number, number][] = [-7.4, 7.4].map((x) => [x, TIERS[1]!.y, 8.9]);
 
-export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, plaqueMap: THREE.Texture) {
+export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueMap: THREE.Texture) {
   const { lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, tile, under, marble, bronze, painted, jade, azure } = m;
   const { warmWindow, warmPaper, redLantern, lattice, tassel, tasselMat } = m;
   const [stoneC, stoneN, stoneA] = m.stone;
@@ -187,7 +187,7 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
   const slab = instances(new THREE.BoxGeometry(2.5, 0.2, 3.12), marble, ramps);
   outside.add(
     slab,
-    instances(new THREE.PlaneGeometry(2.4, 3.1).rotateX(-Math.PI / 2).translate(0, 0.106, 0), carved(tex.ramp(art), 1.4), ramps, { cast: false })
+    instances(new THREE.PlaneGeometry(2.4, 3.1).rotateX(-Math.PI / 2).translate(0, 0.106, 0), m.slab, ramps, { cast: false })
   );
 
   const post = mergeGeometries([
@@ -611,7 +611,7 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     ),
     instances(
       new THREE.CylinderGeometry(0.21, 0.21, 0.5, 6).translate(0, 1.66, 0),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.1, 0.75) }),
+      lamplit(new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.1, 0.75) })),
       lampAt,
       { cast: false }
     )

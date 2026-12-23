@@ -96,7 +96,9 @@ function crown() {
       }
     for (const j of jewels) j.instanceMatrix.needsUpdate = true;
   };
-  return { group: g, swing };
+  /** From behind, only the strings before his face: those at the back of the board hide what he looks at. */
+  const behind = (yes: boolean) => jewels.forEach((j) => (j.count = j.instanceMatrix.count / (yes ? 2 : 1)));
+  return { group: g, swing, behind };
 }
 
 // ── The whole figure ───────────────────────────────────────────────────────
@@ -320,7 +322,7 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
     e.position.set(...at);
     return e;
   });
-  const { group: hat, swing } = crown();
+  const { group: hat, swing, behind } = crown();
   hat.position.set(0, meta.eyes[0][1] + 0.018, 0.001);
   hat.scale.setScalar(1.03);
   head.add(hat);
@@ -382,6 +384,7 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
 
   return {
     root,
+    behind,
     /** Called when he has just sat down. */
     onSeated: undefined as undefined | (() => void),
     seated: false,

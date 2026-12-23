@@ -8,6 +8,7 @@ import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
 import { stopCoasting } from '@/components/system/SmoothScroll';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
+import { voiceAt, type Line } from '@/lib/palais/night';
 import { anchorAt, BLOCKS, depth, END, opening, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
 import { createAmbience, type Ambience } from './ambience';
 import { Block } from './Block';
@@ -22,6 +23,8 @@ type Mode = { tier: Tier; still: boolean } | 'none' | null;
 type Step = { period: string; org: string; place: string; role: string; points: string[] };
 
 const ANCHORS = STATIONS.flatMap((s) => (s.anchor ? [s.anchor] : []));
+/** What the emperor says, as he says it; what it means is in the messages. */
+const VOICE: [Line, string][] = [['who', '来者何人'], ['speak', '准你进言']];
 const PROJECT_BLOCKS = ['project1', 'project2', 'project3'] as const;
 
 const ramp = (a: number, b: number, x: number) => {
@@ -76,10 +79,12 @@ export function Palace() {
   const walk = useRef(0);
 
   // ── The words follow the walk ─────────────────────────────────────────────
-  const paint = useCallback(({ u, sheet, bars }: Moment) => {
+  const paint = useCallback(({ u, sheet, bars, film: e, steps }: Moment) => {
     const el = root.current;
     if (!el) return;
     el.style.setProperty('--bars', bars.toFixed(3));
+    const said = steps && e >= 0 ? voiceAt(e, steps) : null;
+    for (const v of el.querySelectorAll<HTMLElement>('[data-voice]')) v.style.opacity = said?.line === v.dataset.voice ? said!.force.toFixed(3) : '0';
     for (const b of el.querySelectorAll<HTMLElement>('[data-block]')) {
       const id = b.dataset.block as BlockId;
       const o = id === 'contact' ? shown(id, u) * Math.min(1, sheet * 3) : shown(id, u);
@@ -346,7 +351,14 @@ export function Palace() {
             </Guard>
           )
         )}
-        <div className="palace-bars" />
+        <div className="palace-bars">
+          {VOICE.map(([line, words]) => (
+            <p key={line} data-voice={line} className="palace-voice">
+              <span lang="zh-Hans">{words}</span>
+              {t(`voice.${line}`)}
+            </p>
+          ))}
+        </div>
         <div className="palace-veil" />
         <div className="palace-dark" />
       </div>

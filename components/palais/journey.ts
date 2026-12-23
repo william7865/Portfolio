@@ -57,6 +57,7 @@ export function placeCamera(
   const seen = film ? held : 0;
   if (film && seen > 0) {
     pos.lerp(other.set(...film.pos), seen);
+    if (upright) pos.x += film.tall * seen;
     look.lerp(other.set(...film.look), seen);
   }
   // A walker is never perfectly still

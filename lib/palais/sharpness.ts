@@ -10,6 +10,8 @@ const WINDOW = 1.5;
 const SLOW = 50;
 const FULL = 58;
 const HELPS = 1.15;
+/** A film is heavier than a walk: a device that has already struggled starts it no sharper than this. */
+const FILM = 1;
 
 export function createSharpness(first: number, max: number, min = 0.75) {
   let value = first;
@@ -20,9 +22,20 @@ export function createSharpness(first: number, max: number, min = 0.75) {
   /** How it was before giving way. */
   let before: { fps: number; value: number } | null = null;
   let raised = false;
+  let struggled = false;
+  let filming = false;
 
-  /** @param dt seconds since the last image  @returns the sharpness to draw with */
-  return function next(dt: number): number {
+  /**
+   * @param dt seconds since the last image
+   * @param film the film is playing: nothing is tried that could make it stutter
+   * @returns the sharpness to draw with
+   */
+  return function next(dt: number, film = false): number {
+    if (film !== filming) {
+      filming = film;
+      frames = time = 0;
+      if (film && struggled) value = Math.max(min, Math.min(value, FILM));
+    }
     // A hidden tab, not a slow one
     if (dt > 0.25) {
       frames = time = 0;
@@ -35,6 +48,7 @@ export function createSharpness(first: number, max: number, min = 0.75) {
     frames = time = 0;
 
     if (fps < slow) {
+      struggled = true;
       // One notch too many: it is not tried again
       if (raised) ceiling = Math.max(min, value - STEP);
       raised = false;
@@ -49,7 +63,8 @@ export function createSharpness(first: number, max: number, min = 0.75) {
     } else if (fps >= FULL) {
       slow = SLOW;
       before = null;
-      if (value < ceiling) {
+      if (value === max) struggled = false; // it was only getting ready
+      if (value < ceiling && !film) {
         value = Math.min(ceiling, value + STEP);
         raised = true;
       }

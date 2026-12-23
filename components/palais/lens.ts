@@ -23,21 +23,25 @@ export function createFocus(camera: THREE.Camera) {
 }
 export type Focus = ReturnType<typeof createFocus>;
 
+/** How much blue is left in what is black: none at night, where black is black. */
+export const veil = new THREE.Uniform(1);
+
 /** Cold shadows, warm lights, and a little more contrast between them. */
 export class Grade extends Effect {
   constructor() {
     super(
       'Grade',
       /* glsl */ `
+      uniform float uVeil;
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
         vec3 c = inputColor.rgb;
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
-        c += vec3(-0.006, 0.004, 0.016) * (1.0 - smoothstep(0.0, 0.34, l));
+        c += vec3(-0.006, 0.004, 0.016) * uVeil * (1.0 - smoothstep(0.0, 0.34, l));
         c *= mix(vec3(1.0), vec3(1.045, 1.0, 0.93), smoothstep(0.25, 0.85, l));
         outputColor = vec4(max(c, 0.0), inputColor.a);
       }`,
-      { blendFunction: BlendFunction.NORMAL }
+      { blendFunction: BlendFunction.NORMAL, uniforms: new Map([['uVeil', veil]]) }
     );
   }
 }

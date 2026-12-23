@@ -21,9 +21,15 @@ export type Flight = {
   stop: number;
   body: number;
   radius: number;
+  /** Where along the flight, 0..1 of `head`, it stops. */
+  gaze?: number;
+  /** Made of night instead of light: a body one guesses, edged by the moon. */
+  shadow?: boolean;
 };
 
-export function createSpirit(kit: DragonKit, high: boolean, { points, stop, body, radius }: Flight) {
+export function createSpirit(kit: DragonKit, high: boolean, { points, stop, body, radius, gaze = GAZE, shadow = false }: Flight) {
+  /** How much larger than the dragon of light: its waves and its embers follow. */
+  const K = radius / 0.2;
   const path = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   path.arcLengthDivisions = 600;
   const length = path.getLength();
@@ -85,7 +91,7 @@ export function createSpirit(kit: DragonKit, high: boolean, { points, stop, body
       vec3 S = cross(U, T);
       // It swims: the wave runs down from its neck
       float q = position.z / ${body.toFixed(3)};
-      float wave = sin(s * 1.3 - uTime * 1.9) * 0.14 * (1.0 - smoothstep(0.72, 0.98, q));
+      float wave = sin(s * ${(1.3 / K).toFixed(4)} - uTime * ${(1.9 / Math.sqrt(K)).toFixed(3)}) * ${(0.14 * K).toFixed(3)} * (1.0 - smoothstep(0.72, 0.98, q));
       vec3 p = at(0, k) + S * position.x + U * (position.y + wave);
       vN = normalize(mat3(viewMatrix) * mat3(modelMatrix) * (S * normal.x + U * normal.y + T * normal.z));
       vec4 mv = viewMatrix * modelMatrix * vec4(p, 1.0);
@@ -96,7 +102,7 @@ export function createSpirit(kit: DragonKit, high: boolean, { points, stop, body
     uniform float uTime, uWhole; varying vec3 vN, vView, vP; varying float vS; ${NOISE}
     float eaten(){
       // Embers take it from the tail, and wherever the flight has not begun or is over
-      float n = noise(vP.zy * 5.0 + vP.x * 3.0) * 0.65 + noise(vP.zx * 13.0) * 0.35;
+      float n = noise((vP.zy * 5.0 + vP.x * 3.0) / ${K.toFixed(2)}) * 0.65 + noise(vP.zx * ${(13 / K).toFixed(3)}) * 0.35;
       float here = uWhole * smoothstep(0.0, 0.05, vS) * smoothstep(1.0, 0.95, vS);
       return here * 1.25 - 0.12 - n;
     }`;
@@ -129,13 +135,37 @@ export function createSpirit(kit: DragonKit, high: boolean, { points, stop, body
           gl_FragColor = vec4(c, 1.0);
         }`
     });
+  const sky = { value: new THREE.Color('#2a56c8') };
+  const dark = (relief: THREE.Texture | null) =>
+    new THREE.ShaderMaterial({
+      uniforms: { ...uniforms, uRelief: { value: relief }, uSky: sky },
+      vertexShader,
+      fragmentShader: /* glsl */ `${gone}
+        varying vec2 vUv; uniform sampler2D uRelief; uniform vec3 uSky;
+        void main(){
+          float e = eaten(); if (e < 0.0) discard;
+          vec3 n = normalize(vN), v = normalize(vView);
+          float relief = smoothstep(0.1, 0.8, dot(texture2D(uRelief, vUv).rgb, vec3(0.45, 0.4, 0.15)));
+          // The sky stands behind it: it catches its light along the back, scale by scale
+          float back = pow(1.0 - abs(dot(n, v)), 2.6) * smoothstep(-0.35, 0.7, n.y);
+          float top = smoothstep(0.35, 1.0, n.y);
+          vec3 c = uSky * (0.012 + 0.05 * relief * relief) + uSky * back * (0.16 + 0.9 * relief) + vec3(0.5, 0.72, 1.25) * top * relief * relief * 0.2;
+          // The lamps below give its belly a little gold
+          c += vec3(0.5, 0.24, 0.07) * smoothstep(0.1, -0.9, n.y) * relief * 0.16;
+          c = mix(c, uSky * 0.10, 1.0 - exp(-dot(vView, vView) * 0.00016));
+          c += vec3(0.5, 0.75, 1.5) * smoothstep(0.07, 0.0, e) * 2.2;
+          gl_FragColor = vec4(c, 1.0);
+        }`
+    });
   const group = new THREE.Group();
   for (const [g, relief] of [[scales, skin], [rest, (kit.material as THREE.MeshStandardMaterial).map]] as const)
-    [veil, light(relief)].forEach((m, i) => {
+    (shadow ? [dark(relief)] : [veil, light(relief)]).forEach((m, i) => {
       const o = new THREE.Mesh(g, m);
       o.frustumCulled = false;
-      o.renderOrder = 10 + i;
-      o.layers.set(1); // the floor's mirror does without it
+      if (!shadow) {
+        o.renderOrder = 10 + i;
+        o.layers.set(1); // the floor's mirror does without it
+      }
       group.add(o);
     });
   group.visible = false;
@@ -148,7 +178,7 @@ export function createSpirit(kit: DragonKit, high: boolean, { points, stop, body
     /** @param head 0..1, from the first scale out to the last one home @param whole 0..1 */
     set(head: number, whole: number) {
       group.visible = whole > 0.002;
-      const s = head < GAZE ? (head / GAZE) * stops : THREE.MathUtils.mapLinear(head, GAZE, 1, stops, length + body * 0.7);
+      const s = head < gaze ? (head / gaze) * stops : THREE.MathUtils.mapLinear(head, gaze, 1, stops, length + body * 0.7);
       uniforms.uHead.value = s;
       head3.copy(way[Math.min(N - 1, Math.round((s / length) * (N - 1)))]!);
       uniforms.uWhole.value = whole;

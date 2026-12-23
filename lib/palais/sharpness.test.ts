@@ -42,4 +42,19 @@ describe('sharpness', () => {
     const next = createSharpness(1.5, 1.5);
     for (let i = 0; i < 20; i++) expect(next(2)).toBe(1.5);
   });
+
+  it('starts a film a notch lower on a device that has struggled, and tries nothing while it plays', () => {
+    const strong = createSharpness(1.5, 1.5);
+    for (let i = 0; i < 300; i++) strong(1 / 60);
+    expect(strong(1 / 60, true)).toBe(1.5);
+
+    const weak = createSharpness(1.5, 1.5);
+    let now = 1.5;
+    for (let i = 0; i < 900; i++) now = weak(1 / (now > 1.25 ? 40 : 60));
+    expect(now).toBe(1.25);
+    expect(weak(1 / 60, true)).toBe(1);
+    for (let i = 0; i < 1200; i++) expect(weak(1 / 60, true)).toBe(1);
+    for (let i = 0; i < 300; i++) weak(1 / 60, false);
+    expect(weak(1 / 60)).toBe(1.25);
+  });
 });

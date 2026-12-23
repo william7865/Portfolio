@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { buildWorld, type Tier, type World } from './world';
 import { breathe, compile, compileMaterials, materialsOf } from './compile';
 import type { Steps } from '@/lib/palais/entrance';
-import { bars, FILM_FROM, filmAt, filmLength, type Frame } from '@/lib/palais/film';
+import { bars, behindBars, FILM_FROM, filmAt, filmLength, type Frame } from '@/lib/palais/film';
+import { DAY, NIGHT_FROM, nightAt, nightfall, REST } from '@/lib/palais/night';
 import { stillAt, viewAt } from '@/lib/palais/path';
 import { createSharpness } from '@/lib/palais/sharpness';
 import { BLOCKS } from '@/lib/palais/stations';
@@ -54,10 +55,10 @@ const ARRIVAL_SECONDS = 7.5;
 const JUMP = 2;
 const DARK_SECONDS = 0.2;
 const LETTER = BLOCKS.contact[0];
-/** The sheet does not wait for the emperor any longer than this. */
-const SHEET_SECONDS = 1.5;
+/** Once in the night, one walks back this far before the hall returns. */
+const BACK = 0.15;
 
-function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onSeated, onFilm, onFail, composer, sharpness, focus }: Props & { composer: { current: Composer | null }; sharpness: (dt: number) => number; focus: { current: Focus | null } }) {
+function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onSeated, onFilm, onFail, composer, sharpness, focus }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean) => number; focus: { current: Focus | null } }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -71,8 +72,8 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     dark: 0,
     gx: 0,
     gy: 0,
-    near: 0,
-    audience: 0,
+    /** The hall has given way to the night: one stands before the giant. */
+    night: false,
     sheet: 0,
     /** His entrance is being filmed; has been, once; and whether the page has followed. */
     filming: false,
@@ -83,8 +84,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     /** Where one was looking, and how much one leans into the turn. */
     yaw: 0,
     lean: 0,
-    /** When they arrived before the throne; whether the emperor was already waiting. */
-    before: 0,
+    /** Whether the emperor was already waiting when they arrived. */
     waiting: false
   });
   const pointer = useRef({ x: 0, y: 0 });
@@ -109,7 +109,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
         if (gone) return w.dispose();
         w.emperor.onSeated = onSeated;
         const u = still ? stillAt(target.current) : target.current;
-        Object.assign(at.current, { u, descent: u < 0.5, waiting: still || u > FILM_FROM });
+        Object.assign(at.current, { u, descent: u < 0.5, waiting: still || u > FILM_FROM, night: u > NIGHT_FROM });
         placeCamera(camera, u, 0, { x: 0, y: 0 }, 0);
         // Whoever comes straight to a room finds it furnished
         await Promise.all([effects, compile(gl, scene, camera), w.complete(u, true)]);
@@ -143,7 +143,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
   useFrame((state, dt) => {
     if (!world) return;
     // Changing the sharpness empties the canvas: done here, it is drawn again at once
-    const sharp = at.current.started && !world.busy() ? sharpness(dt) : state.viewport.dpr;
+    const sharp = at.current.started && !world.busy() ? sharpness(dt, at.current.filming) : state.viewport.dpr;
     if (state.viewport.dpr !== sharp) state.setDpr(sharp);
     const s = at.current;
     const step = Math.min(dt, 0.05);
@@ -156,11 +156,16 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
       s.filming = playing;
       onFilm(playing);
     };
-    if (skipped() && s.filming && !s.dark) {
+    const close = () => {
       s.dark = t + DARK_SECONDS;
-      s.filmed = true;
       onDark(true);
-    }
+    };
+    /** One leaves the film, for the hall or for the letter: it will not play again. */
+    const leave = () => {
+      s.filmed = true;
+      close();
+    };
+    if (skipped() && s.filming && !s.dark) leave();
 
     if (s.dark) {
       if (t >= s.dark && world.ready(wanted)) {
@@ -169,19 +174,15 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
         // Whoever leaves in the middle of the descent does not finish it in another room
         s.descent = false;
         s.waiting = still || wanted > FILM_FROM;
-        s.near = s.audience = s.sheet = s.before = s.held = 0;
-        if (s.filming) {
-          // Whoever skips the film finds him seated, and stands where it would have led them
-          cut(false);
-          world.dismiss();
-          s.near = s.audience = wanted > LETTER - 0.12 ? 1 : 0;
-        }
+        s.sheet = s.held = 0;
+        s.night = wanted > NIGHT_FROM;
+        // Whoever skips the film finds him seated, and stands where it would have led them
+        if (s.filming) cut(false);
+        if (s.waiting) world.dismiss();
         onDark(false);
       }
-    } else if (!held && s.started && Math.abs(wanted - s.u) > (still ? 0.01 : JUMP)) {
-      s.dark = t + DARK_SECONDS;
-      onDark(true);
-    } else if (!held && !still) s.u = damp(s.u, wanted, 3.4, step);
+    } else if (!held && s.started && Math.abs(wanted - s.u) > (still ? 0.01 : JUMP)) close();
+    else if (!held && !still) s.u = damp(s.u, wanted, 3.4, step);
     // He makes his entrance once: whoever comes back finds him on his throne
     if (s.u < FILM_FROM - 0.02) s.waiting = still || s.filmed;
 
@@ -196,24 +197,12 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     }
     const arrival = still || !s.descent ? 1 : !s.started ? 0 : Math.min(1, (t - s.started) / ARRIVAL_SECONDS);
 
-    // The sheet unrolls once he is seated, or after a moment if he is still on his way.
-    // The last steps are his to grant: they follow his gesture, not the scroll
-    const there = s.u > LETTER - 0.12;
-    if (!there) s.before = 0;
-    else if (!s.before) s.before = t;
-    const seated = world.emperor.seated;
+    // The sheet unrolls before the giant, once he has spoken
     const e = world.emperor.seconds;
     const length = filmLength(world.steps);
-    const open = there && (s.filming ? e > length - 1 : seated || t - s.before > SHEET_SECONDS) ? 1 : 0;
-    const granted = there && seated ? 1 : 0;
-    if (still) s.near = s.audience = s.sheet = granted;
-    else {
-      s.sheet = open ? Math.min(1, s.sheet + step / 0.7) : Math.max(0, s.sheet - step / 0.4);
-      if (!held) {
-        s.near = damp(s.near, granted, 1.1, step);
-        s.audience = damp(s.audience, s.near, 1.5, step);
-      }
-    }
+    const open = s.night && s.u > LETTER - 0.12 && (!s.filming || e > length - 1);
+    if (still) s.sheet = open ? 1 : 0;
+    else s.sheet = open ? Math.min(1, s.sheet + step / 0.7) : Math.max(0, s.sheet - step / 0.4);
     const gaze = { x: s.gx, y: s.gy };
 
     // His entrance is a film: it starts as he does, and leads the visitor to the letter.
@@ -223,32 +212,55 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
       cut(true);
     }
     if (s.filming && !s.dark) {
+      const { lanterns, reveal } = nightfall(world.steps);
       if (wanted > LETTER - 0.1) s.led = true;
-      if (wanted < (s.led ? LETTER - 0.3 : FILM_FROM - 0.2)) cut(false);
-      else if (e >= length) {
-        s.filmed = true;
-        s.near = s.audience = 1;
+      if (wanted < (s.led ? LETTER - 0.3 : FILM_FROM - 0.2)) {
+        // While the hall is still there, one is simply back in it
+        if (e < lanterns) cut(false);
+        else leave();
+      } else if (e >= length) {
+        s.filmed = s.night = true;
         s.held = 0;
         cut(false);
-      }
+      } else if (e > reveal - 0.4 && !world.ready(LETTER)) leave(); // the night is not there yet: it is waited for in the dark
     }
+    // Elsewhere, one goes from the hall to the night, and back, as one closes one's eyes
+    if (!s.filming && !s.dark && s.started && !held && (s.night ? s.u < NIGHT_FROM - BACK : s.u > NIGHT_FROM)) close();
     if (s.filming) {
       s.film = filmAt(e, world.steps, world.emperorAt);
       s.held = 1;
-      if (e > length - 4) s.near = s.audience = 0;
     } else s.held = damp(s.held, 0, 2.6, step);
+    const night = s.filming ? nightAt(e, world.steps) : s.night ? REST : DAY;
     const film = s.held > 0.002 ? s.film : null;
     focus.current?.set(film, s.held);
 
     const { yaw } = viewAt(s.u);
     s.lean = damp(s.lean, THREE.MathUtils.clamp(((yaw - s.yaw) / Math.max(step, 0.004)) * 0.05, -0.045, 0.045), 2.4, step);
     s.yaw = yaw;
-    placeCamera(camera, s.u, arrival, gaze, still ? 0 : t, { audience: s.audience, film, held: s.held, lean: still ? 0 : s.lean });
-    world.update(t, s.u, camera, gaze, s.waiting, s.filming ? s.film!.shot : -1);
-    onFrame({ u: still ? target.current : s.u, sheet: s.sheet, bars: s.filming ? bars(e, world.steps) : 1 - THREE.MathUtils.smoothstep(arrival, 0.7, 1), film: s.filming ? e : -1, steps: world.steps });
+    placeCamera(camera, s.u, arrival, gaze, still ? 0 : t, { audience: s.night ? 1 : 0, film, held: s.held, lean: still ? 0 : s.lean });
+    world.update(t, s.u, camera, gaze, s.waiting, s.filming ? s.film!.shot : -1, night);
+    const shut = s.filming ? bars(e, world.steps) : 1 - THREE.MathUtils.smoothstep(arrival, 0.7, 1);
+    if (composer.current) mask(gl, composer.current, s.filming && shut === 1 ? behindBars(state.size.width, state.size.height) : 0);
+    onFrame({ u: still ? target.current : s.u, sheet: s.sheet, bars: shut, film: s.filming ? e : -1, steps: world.steps });
   }, -1);
 
   return null;
+}
+
+/** What the bars of the film hide is not drawn. @param share of the height, at the top and at the bottom */
+function mask(gl: THREE.WebGLRenderer, { inputBuffer, outputBuffer }: Composer, share: number) {
+  for (const b of [inputBuffer, outputBuffer]) {
+    if (share && !b.scissorTest) {
+      // Black there from the start, or what was bright would glow into the picture
+      const before = gl.getRenderTarget();
+      gl.setRenderTarget(b);
+      gl.clear();
+      gl.setRenderTarget(before);
+    }
+    b.scissorTest = share > 0;
+    const edge = Math.floor(b.height * share);
+    b.scissor.set(0, edge, b.width, b.height - 2 * edge);
+  }
 }
 
 /** One of our own effects among those of the library. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CALM, type Cues } from '@/lib/palais/entrance';
+import { DAY, NIGHT, type Night } from '@/lib/palais/night';
 import { DESK, PAINTING, PAINTINGS, RACK } from '@/lib/palais/rooms';
 import { BLOCKS, depth, FROM, opening } from '@/lib/palais/stations';
 import { VATS } from './rooms/gate';
@@ -50,6 +51,9 @@ const SET: Partial<Record<number, { at: [number, number, number]; power: number 
   5: { at: [0, P + 5, -31], power: 70 }
 };
 
+/** The last lantern of the hall hangs there. */
+const LAST = -44;
+
 export function createLights(scene: THREE.Scene, high: boolean, throneTop: number) {
   const fogOut = new THREE.Color('#1d1a2e');
   const fogIn = new THREE.Color('#2a0f07');
@@ -93,14 +97,56 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
     l.intensity = power * k;
   };
 
+  /** Under the sky: blue from behind the pavilion, gold on him alone, and what the cloths give back. */
+  const T = NIGHT.throne;
+  const outside = (n: Night, shot: number, dragon: THREE.Vector3) => {
+    const moved = indoors !== null;
+    indoors = null;
+    if (moved) {
+      moon.position.set(16, 58, -118);
+      moon.target.position.set(0, 0, -34);
+      moon.target.updateMatrixWorld();
+    }
+    const cloths = (z: number) => ease(-n.foot, -z - 4, -z + 6);
+    moon.color.set('#6d97ff');
+    moon.intensity = 1.5 * n.glow;
+    hemi.color.set('#3c62d8');
+    hemi.intensity = 0.42 * n.glow;
+    // On him: from below and from the side, as from a brazier
+    const above = shot === 8;
+    place(fires[0]!, { at: [-5.6, T.y + 5.2, T.z + 10.5], color: '#ffa552', power: 190 }, n.king);
+    // The mist at the foot of the stairs holds some of the sky
+    place(fires[1]!, { at: [0, P + 3.4, -41], color: '#5f8dff', power: above ? 16 : 34 }, n.glow);
+    // What the cloths send back on the court
+    eaves.forEach((l, i) => place(l, { at: [i ? 8 : -8, P + 1.2, -23.5], color: '#ff9c4c', power: 9 }, cloths(-21)));
+    nave.forEach((l, i) => place(l, { at: [i ? 8 : -8, P + 1.2, -39.5], color: '#ff9c4c', power: 9 }, cloths(-36)));
+    // From behind him, one sees who is left: someone in a pool of moonlight
+    if (above) place(throneLight, { at: [NIGHT.visitor.x, P + 6, NIGHT.visitor.z - 2.5], color: '#9fbcff', power: 130 }, 1);
+    else place(throneLight, { at: [0, T.y + 2.2, T.z + 12.5], color: '#ffb266', power: 50 }, n.king);
+    if (n.whole > 0 && !above) {
+      // The dragon carries the sky with it
+      place(throneLight, { at: [dragon.x, dragon.y - 2.5, dragon.z + 3.5], color: '#6f9cff', power: 160 }, n.whole);
+    }
+    spill.position.set(3.4, P + 15.5, T.z + 21);
+    spill.target.position.set(0, T.y + 5.2, T.z + 1);
+    spill.angle = 0.27;
+    spill.color.set('#ffc07a');
+    spill.intensity = 620 * n.king;
+    fog.color.set('#0a1a4a').multiplyScalar(n.glow);
+    fog.density = 0.0114;
+    return moved;
+  };
+
   /**
    * @param cues what the emperor's entrance asks of the lamps
    * @param him where he stands
    * @param dragon the head of his dragon: it lights what it flies over
    * @param shot   the shot of the film: as on a set, each one has its own lighting
+   * @param night  how far the night has come into the hall, or what it has become
    * @returns whether the shadows have to be drawn again
    */
-  return function set(t: number, u: number, cues: Cues = CALM, him: THREE.Vector3 = nowhere, dragon: THREE.Vector3 = nowhere, shot = -1) {
+  return function set(t: number, u: number, cues: Cues = CALM, him: THREE.Vector3 = nowhere, dragon: THREE.Vector3 = nowhere, shot = -1, night: Night = DAY) {
+    if (night.on) return outside(night, shot, dragon);
     const p = depth(u);
     const inside = ease(p, 0.34, 0.46);
     const open = opening(u);
@@ -131,6 +177,8 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
     if (moved) {
       indoors = out === 0;
       const [from, to] = MOON[indoors ? 'in' : 'out'];
+      moon.color.set('#a9b8e2');
+      place(throneLight, { at: [0, P + 6.4, -38.5], color: '#ffbe72', power: throneLight.userData.base }, 1);
       moon.position.set(...from!);
       moon.target.position.set(...to!);
       moon.target.updateMatrixWorld();
@@ -194,6 +242,13 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
     hemi.color.lerpColors(skyOut, skyIn, inside).lerp(skyHushed, 0.85 * hush);
     fog.color.lerpColors(fogOut, fogIn, inside);
     fog.density = 0.0088 + 0.0022 * inside;
+    if (night.out < 2) {
+      // The lanterns die from the gate on: what they gave the hall goes with them
+      const left = THREE.MathUtils.clamp((night.out - LAST) / (2 - LAST), 0, 1);
+      for (const l of [...fires, ...eaves, ...nave, throneLight]) l.intensity *= ease(night.out, l.position.z - 3, l.position.z + 3);
+      spill.intensity *= ease(night.out, LAST - 2, LAST + 3);
+      hemi.intensity *= 0.35 + 0.65 * left;
+    }
     return moved;
   };
 }

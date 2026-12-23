@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { AVENUE, BOWS, COURT, gestureAt, greeting, KNEELS, STANDS, type Courtier } from '@/lib/palais/court';
 import type { Steps } from '@/lib/palais/entrance';
+import { ashOf, NIGHT, NIGHT_COURT, type Night } from '@/lib/palais/night';
 import { std } from './build';
-import { time } from './effects';
+import { NOISE, time } from './effects';
 import { loadPack, picture } from './sculpted';
 
 /**
@@ -175,7 +176,7 @@ function matter(map: THREE.Texture, uniforms: Record<string, THREE.IUniform>, ro
         '#include <common>',
         /* glsl */ `#include <common>
         uniform highp sampler2D uPlace, uLean; uniform float uTotal, uFrames, uFps, uNow;
-        attribute float aPoint, aKind; attribute vec4 aWho; attribute vec3 aSilk; varying vec3 vSilk;
+        attribute float aPoint, aKind; attribute vec4 aWho; attribute vec3 aSilk; varying vec3 vSilk, vOwn; varying float vAsh, vDusk;
         ivec2 cell(float f){ int i = int(f) * int(uTotal) + int(aPoint); return ivec2(i % ${WIDE}, i / ${WIDE}); }
         // The upper body tips forward from the waist, for a greeting
         void tip(inout vec3 v, float a, float y){ float s = sin(a), c = cos(a); v = vec3(v.x, y + (v.y - y) * c - v.z * s, (v.y - y) * s + v.z * c); }`
@@ -183,22 +184,38 @@ function matter(map: THREE.Texture, uniforms: Record<string, THREE.IUniform>, ro
       .replace(
         '#include <beginnormal_vertex>',
         /* glsl */ `
-        // aWho: second of the gesture, how low the greeting, what is worn, a number of one's own
+        // aWho: second of the gesture, how low the greeting (or, below zero, how much is ash), what is worn (and, from 2 on, that it is night), a number of one's own
         float whenF = clamp(aWho.x * uFps - 1.0, 0.0, uFrames - 1.001), frameA = floor(whenF), mixF = whenF - frameA;
         ivec2 cellA = cell(frameA), cellB = cell(frameA + 1.0);
         vec3 placed = mix(texelFetch(uPlace, cellA, 0).xyz, texelFetch(uPlace, cellB, 0).xyz, mixF);
         vec3 objectNormal = normalize(mix(texelFetch(uLean, cellA, 0).xyz, texelFetch(uLean, cellB, 0).xyz, mixF) * 2.0 - 1.004);
-        float bend = aWho.y * smoothstep(0.86, 1.14, placed.y);
+        vAsh = max(0.0, -aWho.y); vDusk = step(1.5, aWho.z); vOwn = placed + aWho.w * 9.0;
+        float bend = max(0.0, aWho.y) * smoothstep(0.86, 1.14, placed.y);
         tip(placed, bend, 0.98); tip(objectNormal, bend, 0.0);
         placed.xz += vec2(sin(uNow * 0.7 + aWho.w * 40.0), cos(uNow * 0.53 + aWho.w * 23.0)) * 0.006 * placed.y;
         // Wings only on the hats of officials, tablets likewise
-        if (aKind > 0.5 && aKind < 1.5 && aWho.z < 0.5) placed = vec3(0.0, -1.0, 0.0);
+        if (aKind > 0.5 && aKind < 1.5 && mod(aWho.z, 2.0) < 0.5) placed = vec3(0.0, -1.0, 0.0);
+        // What burns is drawn up and torn away
+        placed += vAsh * vAsh * vec3(sin(placed.y * 9.0 + aWho.w * 50.0) * 0.3, 0.55 + 0.35 * sin(placed.x * 11.0 + placed.z * 7.0), cos(placed.y * 7.0 + aWho.w * 30.0) * 0.3);
         vSilk = aSilk;`
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = placed;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSilk;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), vSilk, smoothstep(0.55, 0.95, diffuseColor.a)); diffuseColor.a = 1.0;');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSilk, vOwn; varying float vAsh, vDusk; ${NOISE}`)
+      // Under the sky, nothing on them shines
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, vDusk); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.018, 0.045) + diffuseColor.rgb * 0.12, vDusk);')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), vSilk, smoothstep(0.55, 0.95, diffuseColor.a)); diffuseColor.a = 1.0;')
+      // Ash: eaten by holes with a violet edge
+      .replace(
+        '#include <emissivemap_fragment>',
+        /* glsl */ `#include <emissivemap_fragment>
+        if (vAsh > 0.0) {
+          float left = noise(vOwn.xy * 5.0 + vOwn.z * 4.0) * 0.6 + noise(vOwn.zy * 13.0 + vOwn.x * 6.0) * 0.4 - vAsh * 1.12 + 0.06;
+          if (left < 0.0) discard;
+          diffuseColor.rgb *= 1.0 - 0.8 * smoothstep(0.0, 0.3, vAsh);
+          totalEmissiveRadiance += vec3(0.75, 0.10, 2.6) * smoothstep(0.07, 0.0, left) * 1.6;
+        }`
+      );
   };
   return m;
 }
@@ -233,7 +250,7 @@ function figures(pack: Pack, map: THREE.Texture, most: number) {
         for (const a of [...whole, faces[p.face]!]) {
           const i = a.mesh.count++;
           a.mesh.setMatrixAt(i, p.matrix);
-          a.who.setXYZW(i, p.gesture, p.bend, p.rank === 'servant' ? 0 : 1, p.own);
+          a.who.setXYZW(i, p.gesture, p.bend, (p.rank === 'servant' ? 0 : 1) + (p.dusk ? 2 : 0), p.own);
           a.colour.setXYZ(i, p.silk.r, p.silk.g, p.silk.b);
         }
       for (const a of all) {
@@ -244,23 +261,27 @@ function figures(pack: Pack, map: THREE.Texture, most: number) {
   };
 }
 
-type Person = Courtier & { matrix: THREE.Matrix4; gesture: number; bend: number; face: number; own: number; silk: THREE.Color; shade: THREE.Matrix4 };
+type Person = Courtier & { dusk: boolean; matrix: THREE.Matrix4; gesture: number; bend: number; face: number; own: number; silk: THREE.Color; shade: THREE.Matrix4 };
 
 const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export function createCourt({ fine, light, map }: CourtPack, high: boolean, floor: number, glow: THREE.Texture) {
   const indoors = COURT.filter((c, i) => high || c.rank === 'servant' || i % 4 < 2);
-  const people: Person[] = [...indoors, ...AVENUE].map((c, i) => {
+  const kneeling = NIGHT_COURT.filter((_, i) => high || i % 4 < 2);
+  const people: Person[] = [...indoors, ...kneeling, ...AVENUE].map((c, i) => {
     const own = (i * 0.618) % 1;
-    const s = SCALE * (0.97 + 0.07 * ((i * 0.37) % 1));
+    const s = SCALE * (c.y === NIGHT.curb ? 1.2 : 1) * (0.97 + 0.07 * ((i * 0.37) % 1));
     const silk = SILK[c.rank];
+    const night = i >= indoors.length && i < indoors.length + kneeling.length;
     return {
       ...c,
       own,
       gesture: STANDS,
       bend: 0,
       face: (i * 2 + (i >> 2)) % 3,
-      silk: new THREE.Color(silk[i % silk.length]),
+      // Under the sky they are hardly more than shapes
+      dusk: night,
+      silk: new THREE.Color(night ? '#1c2a5c' : silk[i % silk.length]),
       shade: new THREE.Matrix4(),
       matrix: new THREE.Matrix4().compose(
         new THREE.Vector3(c.x, floor + c.y + 0.012, c.z),
@@ -299,26 +320,29 @@ export function createCourt({ fine, light, map }: CourtPack, high: boolean, floo
      * @param still without motion
      * @param seen  which of them may be in sight
      */
-    update(t: number, e: number, steps: Steps, waiting: boolean, still: boolean, eye: THREE.Vector3, seen: { hall: boolean; avenue: boolean }) {
+    update(t: number, e: number, steps: Steps, waiting: boolean, still: boolean, eye: THREE.Vector3, seen: { hall: boolean; avenue: boolean }, night: Night) {
       const dt = Math.min(0.05, Math.max(0, t - last));
       last = t;
       const close: Person[] = [];
       const others: Person[] = [];
       people.forEach((p, i) => {
         const inside = i < indoors.length;
-        if (!(inside ? seen.hall : seen.avenue)) {
+        const under = !inside && i < indoors.length + kneeling.length;
+        const ash = under ? ashOf(night.ash, p.far) : 0;
+        if (!(inside ? seen.hall : under ? night.on && ash < 1 : seen.avenue)) {
           p.gesture = STANDS;
           shades.setMatrixAt(i, NOWHERE);
           return;
         }
         const away = Math.hypot(eye.x - p.x, eye.z - p.z);
-        if (!inside) p.gesture = STANDS;
+        if (under) p.gesture = BOWS;
+        else if (!inside) p.gesture = STANDS;
         else if (waiting && e >= 0) p.gesture = KNEELS;
         else if (e >= 0) p.gesture = Math.max(gestureAt(e - p.own * 0.5, p.far, steps), Math.min(p.gesture, KNEELS) * (e < 3 ? 1 : 0));
         // Once he has gone, they stand up again, unless nobody is there to see it
         else p.gesture = still || away > 26 ? STANDS : Math.max(STANDS, p.gesture - dt * 1.3);
         const bow = still || p.gesture > 0.2 ? 0 : greeting(away);
-        p.bend = still ? 0 : THREE.MathUtils.damp(p.bend, bow, 2.6, dt);
+        p.bend = under ? -ash : still ? 0 : THREE.MathUtils.damp(p.bend, bow, 2.6, dt);
         const k = Math.min(1, p.gesture / KNEELS);
         const low = Math.max(0, (p.gesture - KNEELS) / (BOWS - KNEELS));
         size.set(1.9 + 0.3 * k, 1, 1.9 + 0.7 * k + 0.5 * low);

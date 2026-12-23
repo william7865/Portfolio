@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { cutout, plain, std, woodLattice } from './build';
 import type { DragonArt, DragonKit } from './dragon';
 import { matterProps, sculpt, type Matter } from './relief';
+import { lamplit } from './lanterns';
 import * as tex from './textures';
 
 /** What the whole palace is made of. Shared, so that its rooms share their shaders too. */
@@ -39,6 +40,10 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
   });
   const painted = carved(tex.paintedBeam(art));
   const rug = carved(tex.rug(art), 0.8);
+  /** The marble dragon in the middle of the stairs; the long blue carpet of the emperor's own rooms. */
+  const slab = carved(tex.ramp(art), 1.4);
+  const runner = tex.runner(art);
+  for (const t of [runner.map, runner.normal, runner.orm]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const jade = std({ color: '#0f5a4c', roughness: 0.5 });
   const azure = std({ color: '#123f6e', roughness: 0.5 });
 
@@ -65,10 +70,12 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
   ]);
   const tasselMat = std({ color: '#a3160a', roughness: 0.7, emissive: '#3a0502' });
 
+  for (const x of [warmWindow, warmPaper, coolPaper, redLantern, paperLantern]) lamplit(x);
+
   return {
     stone: c.stone,
     wood: c.wood,
-    lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, cuff, tile, under, marble, bronze, painted, rug, jade, azure,
+    lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, cuff, tile, under, marble, bronze, painted, rug, jade, azure, slab, runner,
     warmWindow, warmPaper, coolPaper, redLantern, paperLantern,
     lattice, tassel, tasselMat
   };
