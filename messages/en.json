@@ -171,6 +171,15 @@
     "cv": "My résumé (PDF)",
     "back": "Back to the gate",
     "skip": "Skip the scene",
+    "letter": {
+      "name": "At least 2 characters",
+      "email": "Invalid email address",
+      "message": "{n, plural, one {# more character} other {# more characters}}",
+      "error": "It couldn’t be sent. Try again, or message me on <a>LinkedIn</a>.",
+      "again": "Write another letter",
+      "cv": "CV (PDF)",
+      "links": "Links"
+    },
     "voice": {
       "edicts": "Three edicts I have sent.",
       "absent": "And the one I summoned has not come.",

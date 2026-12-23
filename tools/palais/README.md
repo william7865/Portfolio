@@ -11,6 +11,7 @@ Scripts Blender 5.3 (sans fenêtre) qui fabriquent les fichiers de `public/palai
 | `court/` | ceux qui éclairent l'allée (reprend le corps et la robe de l'empereur) | `body.py`, `faces.py`, `robe.py 0 99 c mass=.6 bend=2 sfric=.5 drop=.55`, `export.py c` avec `./bl.sh`, puis `node atlas.mjs`, et `stand.py` ne garde que la pose debout |
 | | la cour prosternée de la grande salle | `./bl.sh kneel.py public/palais/kneel.bin` |
 | `throne/` | dragons, nuages, le dragon brodé de la cape et celui de la dalle de marbre | `python3 skin.py $PALAIS_WORK/dragon/out/skin.raw`, `python3 clouds.py $PALAIS_WORK/dragon/out/clouds.raw`, puis avec `./bl.sh` : `bake.py <taille> <échantillons>`, `kit.py`, `art.py tall <largeur> <échantillons>`, `art.py round <largeur> <échantillons>`, `sewn.py`, `slab.py 664 64` ; enfin `node publish.mjs && node publish-kits.mjs`, dans cet ordre (le second réécrit les images du dragon, plus légères) |
+| `letter/` | la lettre du contact : le sceau d'or, le rouleau de laque, le papier indigo, l'usure de l'empreinte | `./bl.sh letter.py 128`, puis `node publish.mjs` ; le dragon du sceau est celui de la dalle (`throne/coiled.py`) |
 | `rooms/` | la galerie et le cabinet du lettré, avec leur lumière | voir plus bas |
 | `visitor/` | ceux qu'on suit dans la grande salle | voir plus bas |
 

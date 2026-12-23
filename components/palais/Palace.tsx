@@ -3,7 +3,6 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { ContactForm } from '@/components/contact/ContactForm';
 import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
 import { stopCoasting } from '@/components/system/SmoothScroll';
@@ -14,6 +13,7 @@ import { anchorAt, BLOCKS, END, FROM, opening, scrollFor, shown, STATIONS, visit
 import { createAmbience, type Ambience } from './ambience';
 import { Block } from './Block';
 import { Guard } from './Guard';
+import { Letter, LetterFoot } from './Letter';
 import type { Moment } from './Scene';
 import type { Tier } from './world';
 import './palace.css';
@@ -53,7 +53,6 @@ export function Palace() {
   const t = useTranslations('palace');
   const tHero = useTranslations('hero');
   const tNow = useTranslations('now');
-  const tFinal = useTranslations('final');
   const locale = useLocale() as 'fr' | 'en';
   const { enabled, play } = useSfxContext();
 
@@ -69,8 +68,6 @@ export function Palace() {
   const [mode, setMode] = useState<Mode>(null);
   const [ready, setReady] = useState(false);
   const [place, setPlace] = useState<Anchor>('accueil');
-  const [sent, setSent] = useState(false);
-  const thanks = useRef<HTMLParagraphElement | null>(null);
   const ambience = useRef<Ambience | null>(null);
   const last = useRef({ open: 0, t: 0 });
   /** In the great hall a scene plays, like a film; `skip` tells the 3D not to wait for its end. */
@@ -312,18 +309,6 @@ export function Palace() {
     };
   }, [film]);
 
-  useEffect(() => {
-    if (!sent) return;
-    void playRef.current('gong', 0.35);
-    thanks.current?.focus({ preventScroll: true });
-  }, [sent]);
-
-  const onSent = () => {
-    // The field goes away with the form, without a word
-    writing.current = false;
-    setSent(true);
-  };
-
   const steps = tNow.raw('items') as Step[];
   const section = (id: (typeof STATIONS)[number]['id']) => {
     const s = STATIONS.find((x) => x.id === id)!;
@@ -500,22 +485,8 @@ export function Palace() {
 
       <section {...section('throne')} aria-labelledby="palace-letter">
         <Block id="contact">
-          <div className="palace-sheet">
-            <h2 id="palace-letter">{tFinal('title')}</h2>
-            {sent ? (
-              <p ref={thanks} tabIndex={-1} role="status">
-                {tFinal('success')}
-              </p>
-            ) : (
-              <>
-                <p>{tFinal('subtitle')}</p>
-                <ContactForm onSent={onSent} />
-              </>
-            )}
-          </div>
-          <p className="palace-links palace-back">
-            <a href="#accueil" onClick={stopCoasting}>{t('back')}</a>
-          </p>
+          <Letter />
+          <LetterFoot onBack={stopCoasting} />
         </Block>
       </section>
     </div>

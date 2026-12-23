@@ -322,3 +322,19 @@ personnage du milieu, « que ce soit bien du détail à la fin ».
 Mesuré sur le Mac de William : 60 images/s pendant toute la visite ; aucune image noire (film et vue finale, ordinateur et
 taille téléphone) ; 5,6 Mo sur ordinateur et 4,3 Mo sur téléphone pour la page et la grande salle, puis 2,9 Mo et 2,1 Mo
 pour les deux pièces, qui arrivent pendant la marche. L'objectif de 1,8 Mo sur téléphone reste à l'étape 5.
+
+### La lettre à l'empereur (étape 4, « le formulaire est à revoir »)
+
+Remplace la feuille claire décrite en 5.3 ; champs, contrôles et envoi restent les mêmes.
+
+- **Une lettre de la cour** : encre d'or sur papier indigo, montée sur soie à nuages entre deux rouleaux de laque. Elle se
+  déroule après la phrase de l'empereur. Le papier crème jurait avec la salle bleue.
+- **Rien ne bouge** : ce qui ne va pas s'écrit à côté du nom du champ, et la lettre garde sa hauteur dans tous les états
+  (elle ne grandit que si le message dépasse quatre lignes). Pour un message trop court, elle dit combien de caractères manquent.
+- **Le sceau** : il vient au-dessus de la lettre pendant l'envoi, tombe avec le gong et laisse l'empreinte 林. La lettre reste
+  lisible, et l'on peut en écrire une autre. En cas d'échec, le texte reste là et LinkedIn est proposé.
+- **Sous la lettre** : sceau cliquable, CV, GitHub, LinkedIn et « Revenir à la porte ». Sur téléphone ce dernier est laissé au
+  menu du bas, qui y mène déjà. Le pied de page commun est caché dans le palais.
+- Le brouillon est gardé quand on se promène ou qu'on change de langue. Mouvement réduit : pas de sceau qui tombe, seule
+  l'empreinte apparaît.
+- L'accueil actuel garde son formulaire et son décor ; les deux partagent les mêmes règles (`lib/letter.ts`, `useLetter.ts`).

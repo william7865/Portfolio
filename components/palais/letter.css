@@ -1,0 +1,270 @@
+/* The letter to the emperor: gold ink on paper dyed with indigo, as the precious
+ * books of the court were written, between two rollers of lacquer. --sheet, 0..1,
+ * unrolls it (Palace.tsx). Its pictures: tools/palais/letter. */
+.palace-sheet {
+  --ink: #f3d692;
+  --leaf: 214, 166, 84;
+  --moon: #bccaec;
+  --wrong: #ffa58f;
+  --cinnabar: #b3201f;
+  --side: 1.9rem;
+  --seal: 5.4rem;
+  position: relative;
+  color: var(--ink);
+}
+/* Its shadow on the hall */
+.palace-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: scaleY(var(--sheet, 1));
+  transform-origin: 50% 0;
+  box-shadow: 0 1.4rem 4.5rem rgba(1, 3, 14, 0.85);
+}
+.letter-paper {
+  position: relative;
+  padding: 3.1rem var(--side) 2.9rem;
+  background: url('/palais/letter/paper.webp') 50% 0 / 24rem, #111e4a;
+  /* Light comes from the braziers, below, and dies toward the edges */
+  box-shadow: inset 0 0 4rem rgba(3, 7, 26, 0.75), inset 0 -5rem 6rem -4rem rgba(214, 140, 60, 0.16);
+  clip-path: inset(0 0 calc((1 - var(--sheet, 1)) * 100%) 0);
+}
+/* The silk it is mounted on shows above and below, with its clouds; a thread of gold goes round the sheet */
+.letter-paper::before,
+.letter-paper::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.letter-paper::before {
+  inset: 0 0.7rem;
+  background: linear-gradient(180deg, rgba(var(--leaf), 0.62), rgba(var(--leaf), 0.4));
+  -webkit-mask: url('/palais/cloud.webp') 50% 0.6rem / 4.4rem 1.65rem round no-repeat, url('/palais/cloud.webp') 50% calc(100% - 0.6rem) / 4.4rem 1.65rem round no-repeat;
+  mask: url('/palais/cloud.webp') 50% 0.6rem / 4.4rem 1.65rem round no-repeat, url('/palais/cloud.webp') 50% calc(100% - 0.6rem) / 4.4rem 1.65rem round no-repeat;
+}
+.letter-paper::after {
+  inset: 2.35rem 0.7rem;
+  border: 1px solid rgba(var(--leaf), 0.5);
+}
+.letter-roller {
+  position: absolute;
+  z-index: 1;
+  inset-inline: -1.5rem;
+  top: -0.85rem;
+  height: 1.7rem;
+  border: 0 solid transparent;
+  border-width: 0 2.15rem;
+  border-image: url('/palais/letter/roller.webp') 0 108 fill / 0 2.15rem stretch;
+  filter: drop-shadow(0 0.35rem 0.4rem rgba(1, 3, 14, 0.7));
+}
+/* The lower one comes down with the sheet */
+.letter-roller + .letter-roller { top: calc(var(--sheet, 1) * 100% - 0.85rem); }
+
+.palace-sheet h2 { font-size: 2.15rem; line-height: 1; }
+.palace-sheet h2 + p { margin-top: 0.35rem; font-size: 1.12rem; line-height: 1.35; color: var(--moon); }
+
+/* ── What one writes ────────────────────────────────────────────────────── */
+.palace-sheet form { margin-top: 1.05rem; display: grid; gap: 0.95rem; }
+.letter-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.8rem; }
+.letter-line label { font-size: 1.05rem; line-height: 1.3; color: var(--moon); }
+.letter-line > p { font-size: 1rem; line-height: 1.3; color: var(--wrong); }
+/* Never under 16px: phones zoom into smaller fields */
+.letter-line :is(input, textarea) {
+  --rule: 1.85rem;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: linear-gradient(rgba(var(--leaf), 0.55), rgba(var(--leaf), 0.55)) 0 100% / 100% 1px no-repeat;
+  color: var(--ink);
+  caret-color: #ffe7ad;
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 500;
+  line-height: var(--rule);
+}
+.letter-line input { height: calc(var(--rule) + 0.15rem); }
+/* Ruled, and the lines go along with the words. It grows as one writes, up to a point */
+.letter-line textarea {
+  height: calc(var(--rule) * 4);
+  resize: none;
+  background: repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), rgba(var(--leaf), 0.4) calc(var(--rule) - 1px) var(--rule));
+  background-attachment: local;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--leaf), 0.6) transparent;
+}
+@supports (field-sizing: content) {
+  .letter-line textarea { field-sizing: content; height: auto; min-height: calc(var(--rule) * 4); max-height: calc(var(--rule) * 7); }
+}
+.letter-line ::placeholder { color: #93a6d8; font-style: italic; font-weight: 400; opacity: 1; }
+.letter-line input:focus { background-image: linear-gradient(#ffe0a0, #ffe0a0); background-size: 100% 2px; }
+.letter-line textarea:focus { background-image: repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), rgba(255, 224, 160, 0.75) calc(var(--rule) - 1px) var(--rule)); }
+.letter-line input[aria-invalid] { background-image: linear-gradient(var(--wrong), var(--wrong)); }
+.letter-line textarea[aria-invalid] { background-image: repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), rgba(255, 165, 143, 0.6) calc(var(--rule) - 1px) var(--rule)); }
+/* A browser fills it in with its own colours */
+.letter-line input:autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 0 0 0 5rem #14235a; }
+
+/* ── How it ends: the button, and the place of the seal ─────────────────── */
+.letter-end { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 5.9rem; }
+.letter-end p { font-size: 1.08rem; line-height: 1.25; text-wrap: balance; }
+.letter-end [role='alert'] { margin-top: 0.3rem; color: var(--wrong); }
+.letter-end [role='alert'] a { text-decoration: underline; text-underline-offset: 0.2em; }
+.letter-send {
+  min-width: 9.5rem;
+  min-height: 2.9rem;
+  padding: 0.35rem 1.7rem 0.45rem;
+  border-radius: 2px;
+  background: var(--cinnabar);
+  /* The frame of a seal */
+  box-shadow: inset 0 0 0 3px var(--cinnabar), inset 0 0 0 4px rgba(255, 236, 200, 0.75), 0 0.4rem 1.2rem rgba(1, 3, 14, 0.5);
+  color: #fff1d6;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: background 0.2s, box-shadow 0.2s, transform 0.12s;
+}
+.letter-send:is(:hover, :focus-visible):not(:disabled) { --cinnabar: #cc2f2a; }
+.letter-send:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+.letter-send:disabled { cursor: progress; opacity: 0.85; }
+.letter-answer p:focus { outline: none; }
+.letter-again { min-height: 2.2rem; font-size: 1.05rem; color: var(--moon); text-decoration: underline; text-decoration-color: rgba(188, 202, 236, 0.45); text-underline-offset: 0.25em; }
+.letter-again:hover { color: #fff; }
+
+.letter-place { position: relative; flex: none; align-self: flex-end; width: var(--seal); aspect-ratio: 1; }
+/* Four corners wait for it */
+.letter-place::before {
+  --c: rgba(var(--leaf), 0.75);
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / 0.7rem 1px, linear-gradient(var(--c), var(--c)) 0 0 / 1px 0.7rem,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 0.7rem 1px, linear-gradient(var(--c), var(--c)) 100% 0 / 1px 0.7rem,
+    linear-gradient(var(--c), var(--c)) 0 100% / 0.7rem 1px, linear-gradient(var(--c), var(--c)) 0 100% / 1px 0.7rem,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 0.7rem 1px, linear-gradient(var(--c), var(--c)) 100% 100% / 1px 0.7rem;
+  background-repeat: no-repeat;
+}
+/* The print: the paper shows where the seal is carved */
+.letter-place > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 0.25rem;
+  background: #d0322b;
+  box-shadow: inset 0 0 0 0.28rem #d0322b, inset 0 0 0 0.4rem #13204f;
+  color: #13204f;
+  font-family: var(--font-serif-hanzi);
+  font-size: calc(var(--seal) * 0.62);
+  font-weight: 700;
+  line-height: 1;
+  -webkit-mask: url('/palais/letter/worn.webp') 0 0 / 100% 100%;
+  mask: url('/palais/letter/worn.webp') 0 0 / 100% 100%;
+  transform: rotate(-2deg);
+  opacity: 0;
+}
+.palace-sheet[data-state='sent'] .letter-place > span { opacity: 1; transition: opacity 0.05s 0.28s; }
+.palace-sheet[data-state='sent'] .letter-place::before { opacity: 0; transition: opacity 0.05s 0.28s; }
+
+/* The seal itself. Its block fills two thirds of its picture */
+.letter-seal {
+  --size: calc(var(--seal) / 0.655);
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--side) + (var(--seal) - var(--size)) / 2);
+  bottom: calc(2.9rem + (var(--seal) - var(--size)) / 2);
+  width: var(--size);
+  aspect-ratio: 1;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(3.5rem, -5.5rem) rotate(9deg) scale(1.75);
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.35s, visibility 0s 0.6s;
+}
+.letter-seal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/palais/letter/seal.webp') 50% / contain no-repeat;
+}
+/* Its shadow comes under it as it falls */
+.letter-seal::before {
+  content: '';
+  position: absolute;
+  inset: 16%;
+  background: rgba(1, 3, 16, 0.7);
+  filter: blur(0.7rem);
+  transform: translate(-1.2rem, 2.6rem);
+  transition: transform 0.6s;
+}
+/* It waits above its place while the letter leaves */
+.palace-sheet[data-state='sending'] .letter-seal { visibility: visible; opacity: 1; transform: translate(0.7rem, -1.5rem) rotate(4deg) scale(1.32); transition-delay: 0s; }
+.palace-sheet[data-state='sent'] .letter-seal { visibility: visible; animation: seal-falls 1.7s both; }
+.palace-sheet[data-state='sent'] .letter-seal::before { animation: seal-shade 1.7s both; }
+.palace-sheet[data-state='sent'] .letter-paper { animation: letter-takes 0.3s 0.28s; }
+.palace-sheet[data-state='sent'] .letter-answer { animation: letter-answers 0.5s 0.45s both; }
+@keyframes seal-falls {
+  0% { opacity: 1; transform: translate(0.7rem, -1.5rem) rotate(4deg) scale(1.32); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  17%, 47% { opacity: 1; transform: translate(0, 0) rotate(-2deg) scale(1); animation-timing-function: cubic-bezier(0.5, 0, 0.6, 1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; transform: translate(3.5rem, -5.5rem) rotate(6deg) scale(1.7); }
+}
+@keyframes seal-shade {
+  0% { transform: translate(-0.6rem, 1.5rem); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  17%, 47% { transform: translate(0, 0.2rem) scale(1.06); }
+  100% { transform: translate(-1.2rem, 2.6rem); }
+}
+@keyframes letter-takes { 30% { transform: translateY(2px) scale(0.997); } }
+@keyframes letter-answers { from { opacity: 0; } }
+/* Sealed, it is a letter: no longer something to fill in */
+.palace-sheet[data-state='sent'] .letter-line :is(input, textarea) { background-image: none; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .letter-seal { display: none; }
+  .palace-sheet[data-state='sent'] :is(.letter-paper, .letter-answer) { animation: none; }
+  .palace-sheet[data-state='sent'] .letter-place > *, .palace-sheet[data-state='sent'] .letter-place::before { transition: none; }
+}
+
+/* ── Under it, what the foot of the other pages holds ───────────────────── */
+.letter-foot {
+  position: relative;
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.1rem;
+  padding: 0.15rem 0.9rem;
+  background: rgba(5, 9, 26, 0.72);
+  font-size: 1.05rem;
+}
+.letter-foot nav { display: flex; gap: 0 1.1rem; }
+.letter-foot > a { margin-left: auto; }
+.letter-foot a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--color-ivory); }
+.letter-foot > a { color: var(--color-gold-bright); }
+.letter-foot a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+body:has(.palace) footer { display: none; }
+
+@media (max-aspect-ratio: 1/1) {
+  .palace-sheet { --side: 1.6rem; }
+  .letter-roller { inset-inline: -1.1rem; }
+}
+/* On a phone what went wrong takes the place of the seal, and the letter keeps its height.
+   The menu, always there below, already leads back to the gate. */
+@media (max-width: 480px) {
+  .palace-sheet[data-state='error'] .letter-place { display: none; }
+  .letter-foot { justify-content: space-between; }
+  .letter-foot nav { flex: 1; justify-content: space-around; }
+  .letter-foot > a { display: none; }
+}
+/* Low windows, and phones lying down */
+@media (max-height: 700px) and (min-aspect-ratio: 1/1) {
+  .palace-sheet { --seal: 4.6rem; }
+  .letter-paper { padding-block: 2.8rem 2.6rem; }
+  .letter-seal { bottom: calc(2.6rem + (var(--seal) - var(--size)) / 2); }
+  .palace-sheet h2 { font-size: 1.8rem; }
+  .palace-sheet form { margin-top: 0.7rem; gap: 0.6rem; }
+  .letter-line :is(input, textarea) { --rule: 1.7rem; font-size: 1.15rem; }
+  .letter-foot { margin-top: 1.2rem; }
+}
