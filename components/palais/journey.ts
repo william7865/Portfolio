@@ -7,11 +7,16 @@ type Pose = { pos: [number, number, number]; look: [number, number, number] };
 
 /** Where the arrival starts: high in the mist, above the courtyard. */
 const ARRIVAL: Pose = { pos: [0, 24, 66], look: [0, 12, -10] };
-/** Once the emperor is seated, the visitor is allowed closer. */
-const AUDIENCE: Pose = { pos: [0.35, 3.95, -38.2], look: [0, 3.92, -44] };
+/** While he comes in, the visitor is drawn to the foot of the steps, on their knees. */
+const HOMAGE: Pose = { pos: [-0.8, 2.55, -37.7], look: [0, 5.35, -44] };
+/** Once he is seated, they are allowed closer. One always looks up at him. */
+const AUDIENCE: Pose = { pos: [0.3, 2.95, -38.5], look: [0, 4.3, -44] };
 
-/** How far the subject steps aside to leave room for the words: share of the width, or of the height when upright. */
-const ASIDE = { wide: 0.17, upright: 0.21 };
+/**
+ * How far the subject steps aside to leave room for the words: share of the width, or of the height
+ * when upright. The letter leaves the emperor less room there than the other words do.
+ */
+const ASIDE = { wide: 0.17, upright: 0.21, throne: 0.34 };
 
 const view = {} as View;
 const pos = new THREE.Vector3();
@@ -22,6 +27,7 @@ const right = new THREE.Vector3();
 /**
  * @param arrival 0 → 1, the descent from the sky on first load
  * @param audience 0 → 1, the last steps toward the seated emperor
+ * @param homage   0 → 1, the bow while he comes in, and where he is then
  * @param gaze    eased pointer position, -1..1 on both axes
  */
 export function placeCamera(
@@ -30,7 +36,9 @@ export function placeCamera(
   arrival: number,
   gaze: { x: number; y: number },
   t: number,
-  audience = 0
+  audience = 0,
+  homage = 0,
+  him = { x: 0 }
 ) {
   const upright = camera.aspect < 1;
   viewAt(u, view);
@@ -44,6 +52,10 @@ export function placeCamera(
     const e = 1 - Math.pow(1 - arrival, 3);
     pos.lerpVectors(other.set(...ARRIVAL.pos), pos, e);
     look.lerpVectors(other.set(...ARRIVAL.look), look, e);
+  }
+  if (homage > 0) {
+    pos.lerp(other.set(...HOMAGE.pos), homage);
+    look.lerp(other.set(HOMAGE.look[0] + him.x * 0.42, HOMAGE.look[1], HOMAGE.look[2]), homage);
   }
   if (audience > 0) {
     pos.lerp(other.set(...AUDIENCE.pos), audience);
@@ -68,7 +80,7 @@ export function placeCamera(
     aspect,
     1,
     upright ? 0 : -view.aside * ASIDE.wide * aspect,
-    upright ? view.aside * ASIDE.upright : 0,
+    upright ? view.aside * THREE.MathUtils.lerp(ASIDE.upright, ASIDE.throne, Math.max(audience, homage)) : 0,
     aspect,
     1
   );

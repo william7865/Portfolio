@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CALM, type Cues } from '@/lib/palais/entrance';
 import { DESK, PAINTING, PAINTINGS, RACK } from '@/lib/palais/rooms';
 import { BLOCKS, depth, FROM } from '@/lib/palais/stations';
 import { VATS } from './rooms/gate';
@@ -71,6 +72,7 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
     { at: [-1.7, throneTop + 1.9, -39.4], color: '#ffd8ac', power: 44 },
     { at: [2.6, throneTop + 3.7, -45.6], color: '#8ea9ff', power: 20 }
   ];
+  const nowhere = new THREE.Vector3(0, throneTop, -44);
   scene.add(hemi, moon, moon.target, ...fires, ...eaves, ...nave, throneLight, spill, spill.target);
 
   const place = (l: THREE.PointLight, { at, color, power }: Lamp, k: number) => {
@@ -79,7 +81,8 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
     l.intensity = power * k;
   };
 
-  return function set(t: number, u: number) {
+  /** @param cues what the emperor's entrance asks of the lamps @param him where he stands */
+  return function set(t: number, u: number, cues: Cues = CALM, him: THREE.Vector3 = nowhere) {
     const p = depth(u);
     const inside = ease(p, 0.34, 0.46);
     const open = ease(p, 0.15, 0.4);
@@ -104,12 +107,18 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
       if (!walked) place(l, { at: [i ? 4.9 : -4.9, 5.4, 6.2], color: '#ff9444', power: l.userData.base }, out);
       else if (u < crossing + 0.65) place(l, GALLERY[i]!, during(u, gallery - 0.6, gallery + 0.2, crossing + 0.2, crossing + 0.6));
       else if (u < throne + 0.32) place(l, STUDY[i]!, during(u, crossing + 0.7, study + 0.1, throne - 0.05, throne + 0.3));
-      else place(l, EMPEROR[i]!, ease(u, throne + 0.35, throne + 1));
+      else place(l, EMPEROR[i]!, ease(u, throne + 0.35, throne + 1) * (1 - (i ? 0.2 : 0.4) * cues.hush));
     });
     moon.intensity = 2.7 * out;
     const lit = ease(p, 0.13, 0.34);
-    for (const l of nave) l.intensity = l.userData.base * lit;
-    throneLight.intensity = throneLight.userData.base * lit * (0.6 + 0.4 * ease(p, 0.6, 0.95));
+    const before = ease(u, throne + 0.05, throne + 0.5);
+    const hush = cues.hush * before;
+    nave.forEach((l, i) => {
+      l.position.set(0, P + 6, i ? -17 : -7);
+      l.color.set('#ffb060');
+      l.intensity = l.userData.base * lit * (1 - before);
+    });
+    throneLight.intensity = throneLight.userData.base * lit * (0.6 + 0.4 * ease(p, 0.6, 0.95)) * (1 - 0.86 * hush);
     spill.intensity = 120 * open * (1 - ease(p, 0.3, 0.44));
     if (walked) {
       const show = SHOWN.find((s) => u < s.block[1] + 0.29);
@@ -124,7 +133,26 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
       spill.target.position.set(0, 0, 9);
       spill.color.set('#ffb155');
     }
-    hemi.intensity = 0.7 - 0.35 * inside;
+    if (before > 0) {
+      // The far lamps of the nave are behind the visitor by now. One burns behind the
+      // screen, then behind the throne; the other keeps to his shoulder and draws his outline
+      const early = cues.dawn > 0;
+      const [rear, edge] = nave as [THREE.PointLight, THREE.PointLight];
+      rear.position.set(early ? -3.7 : 0, throneTop + (early ? 2.4 : 2.2), early ? -47.9 : -46.6);
+      rear.color.set('#ffa648');
+      rear.intensity = (early ? 60 * cues.dawn : 32 * cues.glory) * before;
+      edge.position.set(him.x + 1.3, him.y + 3.7, him.z - 1.5);
+      edge.color.set('#ffdca6');
+      edge.intensity = 17 * cues.follow * before;
+      for (const l of fires) l.intensity *= 1 - 0.8 * hush;
+      // A narrow light from the rafters, for him alone
+      spill.position.set(him.x * 0.4 - 1.8, P + 6.8, him.z + 6);
+      spill.target.position.set(him.x, him.y + 1.5, him.z);
+      spill.angle = 0.2;
+      spill.color.set('#ffe2b4');
+      spill.intensity = 135 * cues.follow * before;
+    } else spill.angle = 0.62;
+    hemi.intensity = (0.7 - 0.35 * inside) * (1 - 0.7 * hush);
     hemi.color.lerpColors(skyOut, skyIn, inside);
     fog.color.lerpColors(fogOut, fogIn, inside);
     fog.density = 0.0125 - 0.0015 * inside;

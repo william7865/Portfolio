@@ -6,7 +6,7 @@ S = os.path.join(os.environ['PALAIS_WORK'], 'body')
 DATA = S + '/profile/extensions/.user/user_default/mpfb/data'
 FPS = 30
 PRE = 60                       # frames in which the robe settles on him, before he walks
-PAUSE, SITTING, REST = .4, 2.1, 1.6     # the walk's own length comes out of the footsteps, below
+PAUSE, SITTING, REST = 1.7, 2.2, 1.6     # the walk's own length comes out of the footsteps, below
 SCALE = 1.3                    # the site enlarges him by this
 # Path of the site, chair units, relative to the throne (x right, z toward the visitor): from behind the
 # screen, along the plinth, round its corner; he stops across the seat, then turns to the visitor on the spot
@@ -86,7 +86,7 @@ _plant(0, -9, 0, STEP, .095); _plant(1, -9, 0, STEP, .095)
 for _i, (_t, _side, _dur) in enumerate(BEATS):
     _last = _i >= len(BEATS) - 2
     # Each foot lands where his body will be when it passes over it
-    _plant(_side, _t, WALK if _last else _t + _dur * .56, _dur, .13 if _last else HALF)
+    _plant(_side, _t, WALK if _last else _t + _dur * .56, _dur, .18 if _last else HALF)
 
 def foot(side, e):
     """Ankle-ground point, heading, lift, pitch (positive = toe down)."""
@@ -165,10 +165,9 @@ class Rig:
         down = Vector((g[0], g[1] + (SEAT.y) * math.sin(a), lerp(hip.z + .022, SEAT.z, 1 - math.cos(a)) ))
         pel = stand.lerp(down, smooth(raw, 0, .12)) if raw > 0 else stand
         Rp = T @ Matrix.Rotation(walk * .075 * lead, 3, 'Z') @ Matrix.Rotation(walk * .032 * over, 3, 'Y') @ Matrix.Rotation(lean * .75 + tilt, 3, 'X')
-        breath = math.sin(max(e, 0) * 1.15)
-        Rc = T @ Matrix.Rotation(-walk * .045 * lead, 3, 'Z') @ Matrix.Rotation(-walk * .010 * over, 3, 'Y') @ Matrix.Rotation(lean + .012 * breath * 0, 3, 'X')
+        Rc = T @ Matrix.Rotation(-walk * .045 * lead, 3, 'Z') @ Matrix.Rotation(-walk * .010 * over, 3, 'Y') @ Matrix.Rotation(lean - .055, 3, 'X')      # chest out
         ahead = clamp(ground(max(0, e + .45))[1] - yaw, -.5, .5)       # the eyes go first, the body follows
-        Rh = T @ Matrix.Rotation(ahead, 3, 'Z') @ Matrix.Rotation(lean * .35 + .02, 3, 'X')
+        Rh = T @ Matrix.Rotation(ahead, 3, 'Z') @ Matrix.Rotation(lean * .35 - .015, 3, 'X')
         def mix(A, B, t): return A.to_quaternion().slerp(B.to_quaternion(), t).to_matrix()
         R['Root'] = I
         R['pelvis'] = Rp
@@ -193,7 +192,7 @@ class Rig:
             flat = turn(fy + d * .12)
             tgt = base + (flat @ toe - Rf @ toe if pitch > 0 else Vector((0, 0, 0))) if pitch > 0 else base + Vector((0, 0, -.06 * math.sin(pitch)))
             l1 = (H['calf' + sfx] - H['thigh' + sfx]).length; l2 = (H['foot' + sfx] - H['calf' + sfx]).length
-            pole = (turn(fy * .5 + yaw * .5) @ Vector((d * lerp(.10, .16, sit), -1, .1)))
+            pole = (turn(fy * .5 + yaw * .5) @ Vector((d * lerp(.10, .36, sit), -1, .1)))
             knee, tgt = two_bone(P['thigh' + sfx], tgt, l1, l2, pole)
             d0 = H['calf' + sfx] - H['thigh' + sfx]; e0 = H['foot' + sfx] - H['calf' + sfx]; fp = Vector((0, -1, 0))
             R['thigh' + sfx] = rot_between(d0, fp, knee - P['thigh' + sfx], pole)
@@ -210,7 +209,7 @@ class Rig:
             fl = math.sin(math.pi * clamp(raw * 1.05)) ** 1.2
             k = smooth(raw, .18, .92)
             hand = waist.lerp(thigh, k) + Vector((d * .11, .0, .05)) * fl
-            pole_a = Rc @ Vector((d * lerp(.80, .8, sit), lerp(.35, .75, sit), -.75))
+            pole_a = Rc @ Vector((d * lerp(1.15, .95, sit), lerp(.22, .6, sit), -.62))      # elbows wide
             L1 = (H['lowerarm' + sfx] - H['upperarm' + sfx]).length; L2 = (H['hand' + sfx] - H['lowerarm' + sfx]).length
             if robe_arms:
                 spread = sh + Rc @ Vector((d * math.cos(SLOPE), -.06, -math.sin(SLOPE))) * (L1 + L2) * .985

@@ -269,15 +269,17 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     gate.court.live = warm || camera.position.z > 6;
     hall.floor.live = warm || p > 0.2;
     for (const r of Object.values(rooms)) if (r.group.visible) r.update(camera, u);
-    lights(t, u);
+    if (u > EMPEROR_FROM + 0.05) here = true;
+    if (u < EMPEROR_FROM) here = false;
+    const cues = hall.throne.update(t, here, gaze, waiting, warm);
+    lights(t, u, cues, hall.throne.at);
+    const hush = cues.hush * ease(u, FROM.throne + 0.05, FROM.throne + 0.5);
+    renderer.toneMappingExposure = 1 - 0.22 * hush;
     // Swap reflections while they are turned down
     const indoors = p > 0.4 && hallEnv;
     scene.environment = indoors ? hallEnv : nightEnv;
-    scene.environmentIntensity = (indoors ? 0.72 : 0.32) * Math.min(1, Math.abs(p - 0.4) / 0.02);
+    scene.environmentIntensity = (indoors ? 0.72 - 0.46 * hush : 0.32) * Math.min(1, Math.abs(p - 0.4) / 0.02);
     gate.update(t, open, 1 - ease(p, 0.26, 0.4), camera);
-    if (u > EMPEROR_FROM + 0.05) here = true;
-    if (u < EMPEROR_FROM) here = false;
-    hall.throne.update(t, here, gaze, waiting, warm);
   };
 
   const dispose = () => {
@@ -303,7 +305,8 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     complete,
     /** Furnishing a room: a slow frame then says nothing about the device. */
     busy: () => busy,
-    emperor: hall.throne.emperor
+    emperor: hall.throne.emperor,
+    emperorAt: hall.throne.at
   };
 }
 

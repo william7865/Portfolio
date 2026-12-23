@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { cuesAt, type Cues } from '@/lib/palais/entrance';
 import { instances, lathe, mat4, merged, Pile, solo, std } from './build';
 import { dragon, taper, type DragonArt, type DragonKit } from './dragon';
 import type { Actor } from './actor';
 import type { Sculpted } from './sculpted';
 import { createEmperor } from './emperor';
 import { matterProps, type Matter } from './relief';
+import { createSpirit } from './spirit';
 import * as tex from './textures';
 import * as fx from './effects';
 
@@ -225,7 +227,7 @@ export function buildThrone(c: Ctx) {
   disc.add(face, solo(merged(new THREE.TorusGeometry(2.33, 0.09, 12, 90), ...flames), gold));
   disc.position.set(0, DISC_Y, tz - 2.9);
   group.add(disc);
-  const halo = fx.aureole(16);
+  const { mesh: halo, glory } = fx.aureole(16);
   halo.position.set(0, DISC_Y, tz - 3.4);
   group.add(halo);
 
@@ -290,22 +292,65 @@ export function buildThrone(c: Ctx) {
   shade.renderOrder = 2;
   chair.add(shade);
 
+  // ── What announces him ───────────────────────────────────────────────────
+  // Light behind the screen he comes from, embers and a pool of light around him,
+  // and his dragon: out of the disc, down around him, and home again
+  const light = fx.dawn(4.6, 5.4);
+  light.mesh.position.set(-3.5, top + 2.2, tz - 4.4);
+  const sparks = fx.embers(high ? 420 : 180, tex.glowSprite());
+  const pool = fx.wave(20);
+  pool.mesh.position.set(0, top + 0.03, tz);
+  const spirit = createSpirit(kit, high, {
+    points: (
+      [
+        [0, 5.0, -2.75], [0.9, 5.5, -2.3], [0.3, 6.9, -2.1], [-1.7, 6.5, -2.0], [-2.7, 4.6, -1.7], [-2.5, 2.4, -1.0], [-2.4, 0.6, 0.4],
+        [-1.2, 0.2, 2.0], [1.1, 0.2, 2.1], [2.5, 0.6, 1.0], [2.8, 2.0, -0.5], [1.9, 3.5, -1.3], [0.4, 4.15, -1.5], [-1.1, 4.05, -1.0], [-1.8, 3.6, 0.1],
+        [-1.65, 3.3, 1.3], // there it stops, and looks (GAZE)
+        [-0.8, 3.45, 1.5], [0.5, 3.8, 0.8], [1.6, 4.4, -0.4], [1.7, 5.4, -1.7], [0.9, 5.9, -2.3], [0, 5.0, -2.75]
+      ] as const
+    ).map(([x, y, z]) => V(x, top + y, tz + z)),
+    body: 15,
+    radius: 0.2
+  });
+  group.add(light.mesh, sparks.mesh, pool.mesh, spirit.group);
+  const at = V(0, top, tz);
+
   return {
     group,
     emperor,
+    /** His feet. */
+    at,
     top,
     /**
      * `here`: he walks in, and stays. `waiting`: he is already seated when one arrives.
      * `show`: draw him wherever he is, to have his textures ready.
+     * Gives back what the palace does at that moment, for the lamps to follow.
      */
-    update(t: number, here: boolean, gaze: { x: number; y: number }, waiting: boolean, show: boolean) {
+    update(t: number, here: boolean, gaze: { x: number; y: number }, waiting: boolean, show: boolean): Cues {
       emperor.update(t, here, gaze, waiting);
       if (show) emperor.root.visible = true;
+      const cues = cuesAt(emperor.seconds, c.actor.meta);
+      chair.updateWorldMatrix(true, false);
+      at.copy(emperor.root.position).applyMatrix4(chair.matrixWorld);
+      glory.value = cues.glory;
+      light.power.value = cues.dawn;
+      light.mesh.visible = show || cues.dawn > 0;
+      sparks.uniforms.uPower.value = Math.max(cues.follow * 0.3, cues.glory);
+      sparks.uniforms.uSat.value = cues.sat;
+      sparks.uniforms.uAt.value.lerp(at, Math.abs(at.x - sparks.uniforms.uAt.value.x) > 2 ? 1 : 0.06);
+      sparks.mesh.visible = show || cues.follow > 0;
+      pool.uniforms.uPool.value = cues.follow * (0.5 + 0.5 * cues.glory);
+      pool.uniforms.uSat.value = cues.sat;
+      pool.mesh.position.set(at.x, top + 0.03, at.z);
+      pool.mesh.visible = sparks.mesh.visible;
+      spirit.set(cues.head, cues.whole);
+      if (show) spirit.group.visible = true;
       shade.visible = emperor.root.visible;
       const r = emperor.root.position;
       shade.position.set(r.x, top + 0.02, r.z - 0.1);
       shade.scale.set(2.6, 1, 2.8);
       halo.rotation.z = t * 0.01;
+      return cues;
     }
   };
 }

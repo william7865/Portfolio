@@ -385,13 +385,15 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
     /** Called when he has just sat down. */
     onSeated: undefined as undefined | (() => void),
     seated: false,
+    /** Since he set off, or -1 while he is away. */
+    seconds: -1,
     /**
      * @param present the visitor has reached the throne
      * @param waiting he is simply there, seated: without motion, or for someone who came straight to him
      */
     update(t: number, present: boolean, gaze: { x: number; y: number }, waiting: boolean) {
       if (!present) {
-        started = -1;
+        started = this.seconds = -1;
         seatedSaid = this.seated = false;
         rested = null;
         root.visible = false;
@@ -404,7 +406,7 @@ export function createEmperor(a: Actor, art: DragonArt, origin: THREE.Vector3, h
         nextBlink = t + 2.2;
       }
       root.visible = true;
-      const e = t - started;
+      const e = (this.seconds = t - started);
       const dt = clamp(t - lastT, 0.001, 0.05);
       lastT = t;
 

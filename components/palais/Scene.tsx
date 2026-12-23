@@ -9,7 +9,7 @@ import { buildWorld, type Tier, type World } from './world';
 import { breathe, compile, compileMaterials, materialsOf } from './compile';
 import { stillAt } from '@/lib/palais/path';
 import { createSharpness } from '@/lib/palais/sharpness';
-import { BLOCKS, EMPEROR_FROM } from '@/lib/palais/stations';
+import { BLOCKS, EMPEROR_FROM, FROM } from '@/lib/palais/stations';
 import { placeCamera } from './journey';
 
 export type Moment = {
@@ -60,6 +60,7 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
     gy: 0,
     near: 0,
     audience: 0,
+    homage: 0,
     sheet: 0,
     /** When they arrived before the throne; whether the emperor was already waiting. */
     before: 0,
@@ -126,7 +127,7 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
     const s = at.current;
     const step = Math.min(dt, 0.05);
     const t = state.clock.elapsedTime;
-    const { damp } = THREE.MathUtils;
+    const { damp, smoothstep: smooth } = THREE.MathUtils;
     const wanted = still ? stillAt(target.current) : target.current;
     // Whoever writes has the emperor before them: nothing moves until they are done, or walk away
     const letter = BLOCKS.contact[0];
@@ -139,7 +140,7 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
         // Whoever leaves in the middle of the descent does not finish it in another room
         s.descent = false;
         s.waiting = still || wanted > EMPEROR_FROM;
-        s.near = s.audience = s.sheet = s.before = 0;
+        s.near = s.audience = s.homage = s.sheet = s.before = 0;
         onDark(false);
       }
     } else if (!held && s.started && Math.abs(wanted - s.u) > (still ? 0.01 : JUMP)) {
@@ -176,7 +177,10 @@ function Walk({ tier, still, target, writing, onReady, onFrame, onDark, onSeated
       }
     }
     const gaze = { x: s.gx, y: s.gy };
-    placeCamera(camera, s.u, arrival, gaze, still ? 0 : t, s.audience);
+    // Before him one bows, wherever one stopped, and stands up again on the way out
+    const bows = smooth(s.u, FROM.throne + 0.7, FROM.throne + 1);
+    if (!still) s.homage = damp(s.homage, bows && world.emperor.seconds >= 0 ? 1 : 0, bows ? 0.7 : 3, step);
+    placeCamera(camera, s.u, arrival, gaze, still ? 0 : t, s.audience, s.homage * bows, world.emperorAt);
     world.update(t, s.u, camera, gaze, s.waiting);
     onFrame({ u: still ? target.current : s.u, sheet: s.sheet });
   }, -1);

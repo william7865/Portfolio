@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /** SPIKE — small shaders: sky, mist, fire, light, drifting particles. */
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -225,24 +225,126 @@ export function shaft(color: string, strength: number) {
   return m;
 }
 
-/** Radial glow with slow rays, behind the throne disc. */
+/** Radial glow with slow rays, behind the throne disc. `glory`: the rays reach out. */
 export function aureole(size: number) {
+  const glory = { value: 0 };
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time },
+    uniforms: { uTime: time, uGlory: glory },
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
     fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform float uTime; ${NOISE}
+      varying vec2 vUv; uniform float uTime, uGlory; ${NOISE}
       void main(){
         vec2 p=(vUv-0.5)*2.0; float r=length(p); float a=atan(p.y,p.x);
         float rays=0.65+0.6*noise(vec2(a*7.0+uTime*0.05, 3.0))*noise(vec2(a*17.0-uTime*0.04, 9.0));
         float i=exp(-r*3.0)*rays*smoothstep(1.0,0.55,r);
-        gl_FragColor=vec4(vec3(1.0,0.42,0.1)*i*2.0, i);
+        // The seam behind the disc, where the angle turns over, is met by the same ray
+        float b=abs(a);
+        float beams=pow(noise(vec2(b*9.0+uTime*0.11, 1.0)),2.0)*noise(vec2(b*23.0-uTime*0.16, 7.0))*3.2;
+        i+=uGlory*exp(-r*2.1)*(0.12+beams)*0.6*smoothstep(1.0,0.5,r);
+        gl_FragColor=vec4(mix(vec3(1.0,0.42,0.1),vec3(1.0,0.45,0.12),uGlory)*i*2.0, i);
       }`
   });
-  return new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+  return { mesh: new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat), glory };
+}
+
+/** Light standing behind something: a soft glow, brighter near the ground. */
+export function dawn(w: number, h: number) {
+  const power = { value: 0 };
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTime: time, uPower: power },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform float uTime, uPower; ${NOISE}
+      void main(){
+        vec2 p=(vUv-vec2(0.5,0.38))*vec2(2.0,1.7); float r=length(p);
+        float haze=0.6+0.6*fbm(vUv*vec2(3.0,2.2)+vec2(uTime*0.07,-uTime*0.11));
+        float i=exp(-r*r*3.2)*smoothstep(1.0,0.6,r)*haze*smoothstep(0.0,0.06,vUv.y)*uPower;
+        gl_FragColor=vec4(vec3(1.0,0.52,0.19)*i*0.9, i);
+      }`
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  mesh.layers.set(1);
+  mesh.renderOrder = 4;
+  return { mesh, power };
+}
+
+/** Embers that rise around someone, turning, and are blown away from them when they sit. */
+export function embers(count: number, sprite: THREE.Texture) {
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = quad.index;
+  g.setAttribute('position', quad.getAttribute('position'));
+  g.setAttribute('uv', quad.getAttribute('uv'));
+  g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, Math.random), 4));
+  const uniforms = {
+    uTime: time,
+    uAt: { value: new THREE.Vector3() },
+    uPower: { value: 0 },
+    /** Seconds since they sat down, or -1. */
+    uSat: { value: -1 },
+    uMap: { value: sprite }
+  };
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms,
+    vertexShader: /* glsl */ `
+      attribute vec4 seed; uniform float uTime, uPower, uSat; uniform vec3 uAt; varying vec2 vUv; varying float vA;
+      void main(){
+        vUv = uv;
+        float life = fract(seed.x + uTime * (0.10 + 0.13 * seed.y));
+        float push = uSat < 0.0 ? 0.0 : (1.0 - exp(-uSat * 2.2)) * exp(-uSat * 0.55);
+        float r = 0.5 + 1.5 * seed.z * (0.7 + 0.5 * life) + push * (1.4 + 2.2 * seed.w);
+        float a = seed.w * 6.2832 + uTime * (0.35 + 0.5 * seed.y) * (seed.z > 0.5 ? 1.0 : 0.7) + life * 2.4;
+        vec3 p = uAt + vec3(cos(a) * r, 0.05 + life * (1.6 + 2.9 * seed.y), sin(a) * r * 0.8);
+        float blink = 0.55 + 0.45 * sin(uTime * (3.0 + seed.x * 5.0) + seed.y * 40.0);
+        // Few of them at first, all of them in his glory
+        vA = smoothstep(0.0, 0.12, life) * (1.0 - life) * blink * step(seed.w * 0.96, uPower) * (0.5 + 0.5 * uPower + push);
+        vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += position.xy * (0.022 + 0.036 * seed.z * seed.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying vec2 vUv; varying float vA; uniform sampler2D uMap; void main(){ float a=texture2D(uMap,vUv).r*vA; gl_FragColor=vec4(vec3(3.0,1.15,0.24)*a,a); }`
+  });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.frustumCulled = false;
+  mesh.layers.set(1);
+  mesh.renderOrder = 12;
+  return { mesh, uniforms };
+}
+
+/** On the ground: the pool of light he stands in, and the wave that leaves the throne when he sits. */
+export function wave(size: number) {
+  const uniforms = { uTime: time, uSat: { value: -1 }, uPool: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms,
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform float uTime, uSat, uPool; ${NOISE}
+      void main(){
+        float r = length(vUv-0.5)*${size.toFixed(1)};
+        float i = uPool*exp(-r*r*0.8)*0.16;
+        if (uSat >= 0.0) {
+          float at = 9.0*(1.0-exp(-uSat*0.9));
+          float d = r-at;
+          i += exp(-d*d*(d>0.0?5.0:1.6))*exp(-uSat*1.5)*0.9*(0.6+0.8*noise(vUv*60.0));
+        }
+        gl_FragColor=vec4(vec3(1.0,0.56,0.2)*i, i);
+      }`
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), mat);
+  mesh.layers.set(1);
+  mesh.renderOrder = 3;
+  return { mesh, uniforms };
 }
 
 type Drift = {
