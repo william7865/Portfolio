@@ -72,6 +72,8 @@ export function createSpirit(relief: HTMLCanvasElement, high: boolean) {
       float rear = uRear * smoothstep(-9.0, 2.0, h.z);
       m = h.zy; turn(m, vec2(-6.0, 0.0), rear); h.zy = m;
       m = n.zy; turn(m, vec2(0.0), rear); n.zy = m;
+      // Seen from the hall it is massive: its neck far thicker than what is drawn here, its muzzle hardly
+      h.xy *= mix(1.75, 1.2, smoothstep(${(HINGE.z - 2).toFixed(1)}, ${(HINGE.z + 7).toFixed(1)}, h.z));
       q = h + vec3(0.0, 0.0, ${BODY.toFixed(1)});
       float s = uHead - ${BODY.toFixed(2)} + q.z;
       // The head keeps the direction of the neck
@@ -103,8 +105,8 @@ export function createSpirit(relief: HTMLCanvasElement, high: boolean) {
           float relief = smoothstep(0.1, 0.8, dot(texture2D(uRelief, vUv).rgb, vec3(0.45, 0.4, 0.15)));
           float worn = 0.65 + 0.7 * fbm(vP.zy * 0.7 + vP.x);
           // Dark against the sky, a little blue where the haze of the hall lights it from below
-          vec3 c = vec3(0.0055, 0.0110, 0.034) * (0.45 + 0.55 * n.y * n.y) * (0.6 + 0.6 * relief) * worn;
-          c += vec3(0.007, 0.013, 0.040) * (1.0 - smoothstep(-0.75, 0.35, n.y)) * worn;
+          vec3 c = vec3(0.0034, 0.0068, 0.022) * (0.45 + 0.55 * n.y * n.y) * (0.6 + 0.6 * relief) * worn;
+          c += vec3(0.0035, 0.0070, 0.022) * (1.0 - smoothstep(-0.75, 0.35, n.y)) * worn;
           c += vec3(0.006, 0.011, 0.034) * pow(max(0.0, 1.0 - abs(dot(n, v))), 2.0);
           // What the moon finds on its back: a few scales at a time
           float spot = smoothstep(0.52, 0.80, noise(vec2(vP.z * 1.3, vP.x * 2.6) + 4.0)) * smoothstep(0.35, 0.8, noise(vec2(vP.z * 6.0, vP.x * 9.0)));

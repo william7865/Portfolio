@@ -208,8 +208,8 @@ function atHisFeet(m: Matter, parts: Parts) {
   // Rows of small brackets on it, and a fringe under the beam
   for (let i = 0; i < 17; i++)
     for (const [y, z] of [[EAVE - 0.5, 1.5], [EAVE + 0.2, 2]] as const) {
-      frame.box(m.dark, 0.5, 0.36, 0.7, (i - 8) * 0.92 + (y > EAVE ? 0.46 : 0), y, FRONT + z);
-      frame.box(m.dark, 0.18, 0.7, 0.5, (i - 8) * 0.92, y - 0.3, FRONT + z - 0.2);
+      frame.box(m.matt, 0.5, 0.36, 0.7, (i - 8) * 0.92 + (y > EAVE ? 0.46 : 0), y, FRONT + z);
+      frame.box(m.matt, 0.18, 0.7, 0.5, (i - 8) * 0.92, y - 0.3, FRONT + z - 0.2);
     }
   const rnd = random(3);
   const fringe = Array.from({ length: 74 }, (_, i) => {

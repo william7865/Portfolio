@@ -43,6 +43,10 @@ export function hazy<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMater
   return m;
 }
 
+/** Whoever goes away does so grain by grain, all of them at once: clothes, skin and hair alike. */
+export const LEAVES = /* glsl */ `
+  void leaves(float here){ if (here < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= here) discard; }`;
+
 /**
  * 0 from the gate and in the film, 1 from the foot of the stairs: what one only makes out from there. It is never seen
  * to come: on the way one crosses the study.

@@ -64,7 +64,7 @@ export function createBowed({ meta, raw }: Bowed, high: boolean, glow: THREE.Tex
         // Violet silk, or blue: what the night leaves of it
         vec3 silk = mix(vec3(0.034, 0.020, 0.060), vec3(0.018, 0.022, 0.056), step(0.5, vWho.y));
         vec3 c = mix(vec3(0.010, 0.011, 0.024), silk, robe);
-        c = mix(c, vec3(0.115, 0.135, 0.20), sole);
+        c = mix(c, vec3(0.065, 0.100, 0.160), sole);
         float up = max(0.0, n.y), rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
         vec3 light = vec3(0.16, 0.16, 0.26) + vec3(1.05, 0.95, 1.30) * pow(up, 3.0) * vOpen;
         light += vec3(0.9, 1.0, 1.9) * rim * smoothstep(-0.1, 0.6, n.y) * vOpen * 0.8;

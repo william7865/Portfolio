@@ -116,12 +116,12 @@ const walk = track([[14.9, 0], [16, 0.75], [18.6, 2.5], [20, 3.55], [33.4, 5.3]]
 const strays = track([[15.5, -0.09], [16, -0.08], [17.5, 0.034], [18.1, -0.09], [19.5, -0.02], [20.5, -0.01], [22, 0.01], [24, -0.16], [27, -0.2], [31, -0.255], [33.3, -0.26]]);
 const gone = track([[15.5, 1.96], [16, 2.06], [17.5, 3.66], [19, 4.93], [20.5, 6], [22, 6.78], [24, 7.56], [27, 8.84], [31, 10.2], [33.3, 10.72]]);
 /** He looks back once, to see whether they follow, and raises his head as the giant grows. The film never shows it: `false`, and he only looks ahead. */
-export const LOOKS_BACK: boolean = true;
+export const LOOKS_BACK: boolean = false;
 const glance = track([[18.3, 0], [18.75, 0.66], [19.3, 0.66], [19.9, 0]]);
 const looks = track([[22.5, 0], [25, 0.12], [31, 0.19], [33, 0.19]]);
 
 /** Seconds at which the court goes to ash, and at which the lightning strikes. */
-export const ASH = { from: 7.8, to: 10, reach: 36 };
+export const ASH = { from: 7.65, to: 10, reach: 38 };
 export const STORM = { from: 11.5, to: 13.15 };
 
 /** @param e seconds since the film started, 0 before it */
@@ -139,8 +139,8 @@ export function nightAt(e: number): Night {
     // Past the last of them it goes on, for what still floats in the air
     ash: e < ASH.from ? -1 : Math.min(140, ASH.reach * line(e, ASH.from, ASH.to) + 40 * Math.max(0, e - ASH.to)),
     glow: smooth(s, 0.02, 0.3) * (1 - smooth(s, 1.0, 1.3)) * flicker,
-    lines: smooth(s, 0, 0.25) * (1 - smooth(s, 1.42, 1.66)),
-    split: smooth(s, 1.18, 1.3) * (1 - smooth(s, 1.5, 1.66)),
+    lines: smooth(s, 0, 0.25) * (1 - smooth(s, 1.5, 1.7)),
+    split: smooth(s, 1.24, 1.42) * (1 - smooth(s, 1.54, 1.7)),
     // A new one every eighth of a second, sometimes none
     bolt: s < 0.05 || s > 0.91 ? -1 : Math.floor((s - 0.05) / 0.123),
     rests: smooth(s, 0.35, 0.85),
@@ -158,6 +158,6 @@ export const EVE = nightAt(0);
 export const AFTER = nightAt(33.4);
 
 /** Where the ash has to come for someone to start burning: it takes on the right, a few steps ahead, and spreads from there, more or less. */
-export const ashFrom = ({ x, z }: { x: number; z: number }) => (z > -23 ? 1.1 : 0.7) * Math.abs(z + 23) + (x < 0 ? 5 : 0) + 2.5 * (1 + Math.sin(z * 12.9 + x * 7.3));
+export const ashFrom = ({ x, z }: { x: number; z: number }) => (z > -25 ? 1.8 : 0.7) * Math.abs(z + 25) + (x < 0 ? 6 : 0) + 1.6 * (1 + Math.sin(z * 12.9 + x * 7.3));
 /** How much of someone is ash. */
 export const ashOf = (ash: number, who: { x: number; z: number }) => (ash < 0 ? 0 : line(ash, ashFrom(who), ashFrom(who) + 45));

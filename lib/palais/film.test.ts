@@ -23,8 +23,9 @@ const seen = (e: number, [px, py, pz]: [number, number, number]): [x: number, y:
   const [s, c, t, k] = [Math.sin(left / deg), Math.cos(left / deg), Math.sin(up / deg), Math.cos(up / deg)];
   const [x, y, z] = [px - f.pos[0], py - f.pos[1], pz - f.pos[2]];
   const far = -s * k * x + t * y - c * k * z;
-  const scale = 360 / Math.tan(f.fov / 2 / deg) / far;
-  return [786 + scale * (c * x - s * z), 360 - scale * (s * t * x + k * y + c * t * z)];
+  const focal = 360 / Math.tan(f.fov / 2 / deg);
+  const scale = focal / far;
+  return [786 + scale * (c * x - s * z), 360 + focal * (f.rise ?? 0) - scale * (s * t * x + k * y + c * t * z)];
 };
 /** The child, `up` metres above the carpet and `ahead` of their own middle. */
 const child = (e: number, up: number, ahead = 0, right = 0) => {
@@ -91,14 +92,17 @@ describe('the film of the great hall', () => {
     }
   });
 
+  it('keeps upright what stands upright, however high it looks', () => {
+    for (const e of every(0.1)) expect(way(filmAt(e)).up, `at ${e.toFixed(1)}`).toBeLessThan(4.7);
+  });
+
   it('never loses sight of the giant', () => {
     const chest = [0, NIGHT.throne.y + 6, NIGHT.throne.z] as [number, number, number];
     for (const e of every(0.1)) {
       const f = filmAt(e);
-      const [seen, at] = [way(f), way({ ...f, look: chest })];
       // A wide screen takes in about 45° on either side, a square one 24°
-      expect(Math.abs(seen.left - at.left), `at ${e.toFixed(1)}`).toBeLessThan(26);
-      expect(Math.abs(seen.up - at.up), `at ${e.toFixed(1)}`).toBeLessThan(f.fov / 2 - 6);
+      expect(Math.abs(way(f).left - way({ ...f, look: chest }).left), `at ${e.toFixed(1)}`).toBeLessThan(26);
+      expect(Math.abs(seen(e, chest)[1] - 360), `at ${e.toFixed(1)}`).toBeLessThan(270);
     }
   });
 

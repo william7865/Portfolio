@@ -6,7 +6,7 @@ import { fetchTied } from '@/lib/palais/unpack';
 import type { DragonArt } from '../dragon';
 import * as fx from '../effects';
 import { SORTED, tresses } from '../strands';
-import { HAZE } from './air';
+import { HAZE, LEAVES } from './air';
 import { BACKLIT, COVERS, pixelAt, THREAD, WET } from './backlit';
 import { clouded, roundel } from './embroidery';
 import { MATTER, SPARK, STORM as STRUCK, TABLES, WORN, type Kind } from './wear';
@@ -136,7 +136,7 @@ function manes(meta: Meta, uniforms: Record<string, THREE.IUniform>, hides = fal
         else gl_Position = thread(vP, vT, aOwn.x, aOwn.y);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vP, vT, vN, vOwn; varying vec4 vLit, vStrand; flat varying vec3 vHold; uniform float uKey, uHere; ${SORTED} ${HAZE} ${COVERS} ${BACKLIT} ${WET} ${STRUCK}
+      varying vec3 vP, vT, vN, vOwn; varying vec4 vLit, vStrand; flat varying vec3 vHold; uniform float uKey, uHere, uEnds; ${SORTED} ${HAZE} ${LEAVES} ${COVERS} ${BACKLIT} ${WET} ${STRUCK}
       #define IS(k) (abs(vHold.z - k) < 0.5)
       // Struck: at first only its outline and its tips, on black glass; then a few broad bands fill with white light from the ring down, a bead running along each. The glass dies first: they burn alone on black hair, the knot ringed with light
       vec3 struck(vec3 n, vec3 v, float f, float own, float black){
@@ -145,13 +145,15 @@ function manes(meta: Meta, uniforms: Record<string, THREE.IUniform>, hides = fal
         float lock = vHold.x, side = 1.0 - abs(dot(normalize(o), v)), rim = smoothstep(0.80, 0.98, side), here = smoothstep(0.0, 0.12, reached(vOwn)), white = smoothstep(0.55 * black, 0.4 + 0.6 * black, vHold.y);
         if (knot) white = max(white, smoothstep(0.55, 0.92, side) * smoothstep(-0.1, 0.6, n.y) * (IS(CREST) ? 1.0 - smoothstep(0.25, 0.55, f) : 1.0) * mix(0.5, 1.0, black));
         float on = smoothstep(0.34 + 0.18 * lock + 0.14 * f, 0.50 + 0.18 * lock + 0.14 * f, uSince) * (1.0 - smoothstep(1.38, 1.52, uSince)), bead = 0.85 + 0.35 * (1.0 - smoothstep(0.0, 0.15, abs(fract(f * 0.6 - uSince * 2.2 + lock) - 0.5)));
-        vec3 edge = mix(vec3(0.55, 1.15, 3.40), vec3(0.90, 1.05, 2.60), uSplit) * uLines * 0.30 * max(max(rim, 0.8 * white * smoothstep(0.6, 1.0, own)), IS(SILK) ? 0.0 : 0.6 * smoothstep(0.75, 1.0, f) * (1.0 - uSplit));
+        vec3 edge = mix(vec3(0.55, 1.15, 3.40), vec3(1.60, 1.80, 4.00), uSplit) * uLines * 0.30 * max(max(rim, 0.8 * white * smoothstep(0.6, 1.0, own)), IS(SILK) ? 0.0 : 0.6 * smoothstep(0.75, 1.0, f) * (1.0 - uSplit));
         // (black glass, then clear, then milk)
         vec3 glass = mix(vec3(0.05, 0.19, 0.38) * mix(0.65, 1.25, smoothstep(0.5, 0.7, uSince)), vec3(0.10, 0.28, 0.47), smoothstep(0.86, 0.97, uSince));
         return (glass * uGlow * (1.0 - black) + mix(vec3(1.05, 1.95, 3.60), vec3(2.20, 2.85, 5.90), black) * white * on * bead * mix(0.12, 1.0, own * own) + edge) * here;
       }
       void main(){
-        float cover = covers();
+        leaves(uHere); float cover = covers();
+        // Ragged ends, higher or lower as the film goes on
+        if (IS(MANE) || IS(SILK)) cover *= smoothstep(-0.025, 0.035, vOwn.y - uEnds - 0.10 * (vHold.x - 0.5));
         #ifdef HIDES
           if (cover < 0.12) discard; gl_FragColor = vec4(0.0); return;
         #endif
@@ -161,9 +163,9 @@ function manes(meta: Meta, uniforms: Record<string, THREE.IUniform>, hides = fal
         // (seen from near, a strand is round)
         else { n = one_(n + cross(t, n) * vRim.x / max(vRim.y, 1.0) * 0.7 * smoothstep(1.0, 3.0, vRim.y)); c = wet(t, n, v, vLit, own, vHold.x) * SHINE[int(vHold.z + 0.5)] * (IS(MANE) ? (1.0 - 0.6 * vHold.y) * (1.0 - 0.8 * smoothstep(0.55, 0.90, f)) : IS(COMBED) ? smoothstep(0.02, 0.40, f) : 1.0); if (IS(LOOSE) || IS(FUZZ) || f > 0.8) c += through(t, v, vLit.z) * (IS(FUZZ) ? 1.0 : 0.4); }
         float black = smoothstep(1.02, 1.14, uSince) * (1.0 - smoothstep(1.54, 1.72, uSince));
-        c *= uKey * (1.0 - 0.65 * uGlow) * (1.0 - 0.9 * black);
+        c *= uKey * mix(0.32, 1.0, smoothstep(0.55, 0.95, 1.0 - abs(dot(n, v)))) * (1.0 - 0.65 * uGlow) * (1.0 - 0.9 * black);
         if (uGlow + uSplit > 0.0) c += struck(n, v, f, own, black);
-        gl_FragColor = vec4(haze(c, vP), uHere * cover);
+        gl_FragColor = vec4(haze(c, vP), cover);
       }`
   });
 }
@@ -196,6 +198,8 @@ export function createVisitor({ meta, raw }: Visitor, high: boolean, art: Dragon
     /** They are a dark shape against the light: what they wear is there for whoever looks closely. */
     uKey: { value: 0.68 },
     uPixel: { value: 0.001 },
+    /** How low their hair hangs, in metres from the ground: at the nape, then between the shoulders once the lightning has undone it. */
+    uEnds: { value: 1.475 },
     /** Their hair, then the crest of the knot, a little later as one goes down. */
     uMane: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) },
     uBrush: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) },
@@ -301,6 +305,7 @@ export function createVisitor({ meta, raw }: Visitor, high: boolean, art: Dragon
       const s = e - STRIKES.from;
       const glows = night.glow > 0 || night.split > 0;
       moves.uSince.value = s;
+      moves.uEnds.value = 1.475 - 0.16 * ramp(s, 0.15, 0.5) + 0.12 * ramp(e, 16, 19);
       moves.uRuns.value = 1.07 * THREE.MathUtils.clamp((s - 0.45) / 0.55, 0, 1);
       moves.uBurns.value = night.lines * (0.6 * Math.min(1, night.glow * 2) + ramp(s, 1.16, 1.24) * (1 - 0.7 * ramp(s, 1.45, 1.62)));
       moves.uEmber.value = s > 1.4 ? 0.1 * Math.exp(-(s - 1.65) / 0.8) * ramp(s, 1.4, 1.65) : 0;

@@ -124,9 +124,10 @@ const couplet = () => {
 };
 
 /** On the wall one leaves by: the Way. */
-const hanging = () => {
+const hanging = (sharp: number) => {
   const font = `400 430px ${FONTS.brush()}`;
-  return drawn(512, 1050, [font], (c) => {
+  return drawn(512 * sharp, 1050 * sharp, [font], (c) => {
+    c.scale(sharp, sharp);
     board(c, 0, 512, 1050);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -212,7 +213,8 @@ export async function buildStudy({ high, m, glow }: Workshop, furnish: Furnish) 
   const faces = await engraved(high ? 256 : 160);
   const names = await tags();
   const verses = await couplet();
-  const way = await hanging();
+  // One brushes past this one: on a good machine its letters are drawn twice as fine
+  const way = await hanging(high ? 2 : 1);
   const [blank, inked] = await scrolls(high ? 2048 : 1024);
   const room = await furnish('study', {
     seals: { map: faces, roughness: 0.42 },

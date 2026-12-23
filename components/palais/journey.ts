@@ -14,7 +14,7 @@ const ARRIVAL: Pose = { pos: [-19, 47, 92], look: [2, 14, -30] };
  * How far the subject steps aside to leave room for the words: share of the width, or of the height
  * when upright. The letter leaves the emperor less room there than the other words do.
  */
-const ASIDE = { wide: 0.17, upright: 0.21, throne: 0.34 };
+const ASIDE = { wide: 0.17, upright: 0.21, throne: 0.3 };
 
 const view = {} as View;
 const pos = new THREE.Vector3();
@@ -80,7 +80,7 @@ export function placeCamera(
     aspect,
     1,
     upright ? 0 : -aside * ASIDE.wide * aspect,
-    upright ? aside * lerp(ASIDE.upright, ASIDE.throne, smoothstep(u, FROM.throne, FROM.throne + 1)) : 0,
+    (upright ? aside * lerp(ASIDE.upright, ASIDE.throne, smoothstep(u, FROM.throne, FROM.throne + 1)) : 0) - (0.5 * seen * (film?.rise ?? 0)) / Math.tan((camera.fov * Math.PI) / 360),
     aspect,
     1
   );

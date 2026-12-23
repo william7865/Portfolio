@@ -77,6 +77,7 @@ export function Palace() {
   const [film, setFilm] = useState(false);
   const filming = useRef(false);
   const skip = useRef(false);
+  const skipRef = useRef<HTMLButtonElement | null>(null);
   const walk = useRef(0);
 
   // ── The words follow the walk ─────────────────────────────────────────────
@@ -181,6 +182,8 @@ export function Palace() {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-block]');
     const id = b?.dataset.block as BlockId | undefined;
     if (!b || !id) return;
+    // The title is behind them, and the film has begun
+    if (filming.current && id === 'title') return;
     if (id === 'contact' && (e.target as HTMLElement).matches('input, textarea')) writing.current = true;
     if (!back && shown(id, target.current) < 0.5) goTo(BLOCKS[id][0] + 0.01);
   };
@@ -261,6 +264,8 @@ export function Palace() {
   const onFilm = useCallback(
     (playing: boolean) => {
       filming.current = playing;
+      // The button is about to go: whoever stood on it goes on from the words of the hall, unless they walked back out
+      if (!playing && skipRef.current && document.activeElement === skipRef.current && shown('hall', target.current) > 0.5) document.getElementById('palace-hall')?.focus({ preventScroll: true });
       setFilm(playing);
       // The page goes where the film leads: to the words of the hall
       if (playing) goTo(FILM_LEADS);
@@ -280,12 +285,28 @@ export function Palace() {
       e.preventDefault();
       e.stopPropagation();
     };
+    // So does a finger, on a phone, and so do the keys that scroll
+    let finger = 0;
+    const touched = (e: TouchEvent) => {
+      finger = e.touches[0]?.clientY ?? 0;
+    };
+    const swipe = (e: TouchEvent) => {
+      if (e.touches.length === 1 && e.touches[0]!.clientY < finger && e.cancelable) e.preventDefault();
+    };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') skip.current = true;
+      const pressed = e.key === ' ' && !e.shiftKey && !(e.target as HTMLElement).closest('a, button, input, textarea');
+      if (pressed || ['ArrowDown', 'PageDown', 'End'].includes(e.key)) e.preventDefault();
     };
+    // Whoever came in with the keyboard finds the way out under their fingers; afterwards, the words of the hall
+    if (document.activeElement?.closest('[data-block="title"]')) skipRef.current?.focus({ preventScroll: true });
     window.addEventListener('wheel', wheel, { passive: false, capture: true });
+    window.addEventListener('touchstart', touched, { passive: true, capture: true });
+    window.addEventListener('touchmove', swipe, { passive: false, capture: true });
     window.addEventListener('keydown', key);
     return () => {
+      window.removeEventListener('touchstart', touched, { capture: true });
+      window.removeEventListener('touchmove', swipe, { capture: true });
       window.removeEventListener('wheel', wheel, { capture: true });
       window.removeEventListener('keydown', key);
     };
@@ -355,7 +376,7 @@ export function Palace() {
       </p>
 
       {film && (
-        <button type="button" className="palace-skip" onClick={() => (skip.current = true)}>
+        <button ref={skipRef} type="button" className="palace-skip" onClick={() => (skip.current = true)}>
           {t('skip')}
         </button>
       )}
@@ -402,7 +423,7 @@ export function Palace() {
 
       <section {...section('hall')} aria-labelledby="palace-hall">
         <Block id="hall">
-          <h2 id="palace-hall" className="palace-big">{t('hall')}</h2>
+          <h2 id="palace-hall" tabIndex={-1} className="palace-big">{t('hall')}</h2>
           <p>{tHero('lede')}</p>
         </Block>
       </section>

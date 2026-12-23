@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as fx from '../effects';
-import { HAZE } from './air';
+import { HAZE, LEAVES } from './air';
 import { BACKLIT } from './backlit';
 import { SEWN } from './embroidery';
 
@@ -72,7 +72,7 @@ export const WORN = /* glsl */ `
 const NAMES = KINDS.map((k, i) => `const float ${k.toUpperCase()} = ${i}.0;`).join(' ');
 const f = (x: number) => x.toFixed(4);
 
-/** What the lightning draws them with: see `storm` in visitor.ts. */
+/** What the lightning draws them with: see `bolts` in double.ts. */
 export const STORM = /* glsl */ `
   uniform float uGlow, uLines, uSplit, uTime, uSince;
   // It starts at the elbow of the raised arm, violet, and runs through them; how old it is where one stands
@@ -85,7 +85,7 @@ export const STORM = /* glsl */ `
 export const MATTER = /* glsl */ `
   varying vec3 vN, vP, vOwn, vColour, vGlass; varying vec4 vLit, vShine, vFeel, vCloth; varying float vKind, vCrest;
   uniform float uKey, uHere, uShare, uFirst, uStone, uRuns, uBurns, uEmber; uniform sampler2D uSewn, uBody, uEdge;
-  ${NAMES} ${HAZE} ${fx.NOISE} ${BACKLIT} ${STORM}
+  ${NAMES} ${HAZE} ${LEAVES} ${fx.NOISE} ${BACKLIT} ${STORM}
   #define IS(k) (abs(vKind - k) < 0.5)
   const vec3 SATIN = vec3(0.003, 0.005, 0.015), SILK = vec3(0.012, 0.036, 0.130), THREAD = vec3(0.034, 0.047, 0.072), INSIDE = vec3(0.042, 0.005, 0.006);
   float line(float d, float w){ d /= w; return exp(-d * d); }
@@ -130,27 +130,31 @@ export const MATTER = /* glsl */ `
     vec3 o = vOwn - HEART; o.y *= 0.72; float r = mix(0.16, 0.34, smoothstep(0.0, 1.0, uGlow)), heart = exp(-dot(o, o) / (r * r)), at = max(0.0, 1.0 - abs(dot(n, v))), low = 1.0 - smoothstep(0.35, 1.10, vOwn.y);
     // Milky glass: pale around their heart, the teal of deep water further down
     float milk = 0.62 + 0.76 * fbm(vOwn.xy * vec2(3.4, 2.2) - vec2(0.0, uTime * 0.8));
-    vec3 c = mix(vec3(0.062, 0.270, 0.530), vec3(0.018, 0.098, 0.220), low) * (0.55 + 0.45 * vGlass.z) + vec3(0.17, 0.62, 1.02) * heart * milk * vGlass.z;
+    // At first only their heart is of glass, then all of them
+    float opens = mix(heart, 1.0, smoothstep(0.12, 0.55, uSince));
+    vec3 c = mix(vec3(0.040, 0.170, 0.330), vec3(0.012, 0.066, 0.150), low) * (0.55 + 0.45 * vGlass.z) * opens + vec3(0.09, 0.40, 0.72) * heart * milk * vGlass.z;
     // A soft white where the cloth turns away, never a line
-    c += vec3(0.62, 0.78, 1.30) * pow(at, 2.6) * 0.55 * mix(1.0, 0.45, low);
-    c *= mix(0.72, 1.0, smoothstep(-0.5, -0.15, vCrest)) * uGlow;
+    c += vec3(0.62, 0.78, 1.30) * pow(at, 2.6) * 0.34 * mix(1.0, 0.45, low) * opens;
+    // (it goes out in the cloth before it does in the air)
+    c *= mix(0.72, 1.0, smoothstep(-0.5, -0.15, vCrest)) * uGlow * (1.0 - smoothstep(1.0, 1.16, uSince));
     float seen = min(0.95, mix(max(vGlass.x, 0.74), vGlass.y, pow(at, 1.5)) + 0.06 * disc);
     if (IS(CLOAK)) {
-      // A fold of shadow follows their left outline
-      float d = facing(vOwn, v), fold = smoothstep(0.12, 0.24, d) * (1.0 - smoothstep(0.34, 0.52, d)) * step(vOwn.x, -0.05);
+      // A fold of shadow follows their outline, wider on the left
+      float d = facing(vOwn, v), fold = smoothstep(0.12, 0.24, d) * (1.0 - smoothstep(0.34, 0.52, d)) * (vOwn.x < 0.0 ? smoothstep(0.02, 0.08, -vOwn.x) : 0.7 * smoothstep(0.08, 0.20, vOwn.x));
       c *= 1.0 - 0.62 * fold; seen = mix(seen, 0.93, fold);
     }
     // Their head is darker glass, clearer toward their heart, and black again before the rest; what is under the locks thins out toward its lower edge
     if (IS(HAIR) || IS(FACE) || IS(EYE) || IS(GOLD)) {
-      float glass = uGlow * (1.0 - smoothstep(1.02, 1.14, uSince)); alpha = mix(1.0, seen * (IS(HAIR) ? smoothstep(1.475, 1.575, vOwn.y) : 1.0), glass);
+      float glass = uGlow * smoothstep(0.08, 0.45, uSince) * (1.0 - smoothstep(1.02, 1.14, uSince)); alpha = mix(1.0, seen * (IS(HAIR) ? smoothstep(1.475, 1.575, vOwn.y) : 1.0), glass);
       return vec3(0.10, 0.45, 1.00) * mix(1.0, 0.36, smoothstep(1.50, 1.80, vOwn.y)) * (IS(FACE) ? 0.6 : 1.0) * glass;
     }
-    alpha = mix(1.0, mix(seen, 1.0, uSplit), uGlow);
+    alpha = mix(1.0, mix(seen, 1.0, uSplit), uGlow * opens);
     // Once it no longer shines they are one black shape, hardly violet
     return c * (1.0 - 0.92 * uSplit) + vec3(0.03, 0.03, 0.20) * uSplit * 0.12 * (1.0 - uGlow);
   }
 
   void main(){
+    leaves(uHere);
     // One arm gives way to the other, grain by grain
     if (uShare < 1.0) { float g = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (uFirst > 0.5 ? g > uShare : g <= 1.0 - uShare) discard; }
     vec3 v = normalize(cameraPosition - vP), n = normalize(vN), colour = vColour, shine = vShine.rgb; float gain = vShine.a, tight = vFeel.x, down = vFeel.y;
@@ -169,7 +173,7 @@ export const MATTER = /* glsl */ `
       // The band along its free edge, past the lining turned over it, and along its hem
       float side = vCloth.z - 0.0245, hem = vCloth.w - 0.012; bool low = hem < side; float d = low ? hem : side, along = low ? q.x : q.y, e = 1.0 - smoothstep(0.036, 0.0365, d);
       vec4 g = low ? vec4(ux.x, ux.w, uy.x, uy.w) : vec4(ux.y, ux.z, uy.y, uy.z); vec2 to = vec2(${f(1 / (SEWN.step * 2))}, ${f(1 / SEWN.band)});
-      vec2 b = band(d, along); vec4 c = textureGrad(uEdge, b, g.xy * to, g.zw * to) * step(abs(b.y - 0.5), 0.5); float two = smoothstep(0.0024, 0.0014, abs(d - 0.0025)) + smoothstep(0.0024, 0.0014, abs(d - 0.0335));
+      vec2 b = band(d, along); vec4 c = textureGrad(uEdge, b, g.xy * to, g.zw * to) * step(abs(b.y - 0.5), 0.5); float two = (1.0 - smoothstep(0.0014, 0.0024, abs(d - 0.0025))) + (1.0 - smoothstep(0.0014, 0.0024, abs(d - 0.0335)));
       if (e > 0.0 && d > 0.0) { sewn = mix(c, vec4(0.8, 0.0, 0.5, 1.0), min(1.0, two)); sewn.a *= 0.8; colour = mix(colour, SATIN * 1.6, e); }
       silver = smoothstep(0.60, 0.80, sewn.a); thread = smoothstep(0.20, 0.42, sewn.a);
       colour = mix(mix(colour, SATIN, disc), mix(SILK, THREAD, silver) * mix(0.35, 1.25, sewn.r), thread); gain = mix(mix(gain, 0.05, disc), 0.02, thread); tight = mix(tight, 12.0, max(disc, thread)); down *= 1.0 - max(disc, thread); shine = mix(shine, vec3(0.75, 0.80, 0.95), thread);
@@ -206,7 +210,8 @@ export const MATTER = /* glsl */ `
     // In the storm there is no gold: it goes dark with his hair
     if (IS(GOLD)) c *= 1.0 - 0.9 * uLines;
     if (IS(STONE)) c += vec3(0.10, 0.28, 2.40) * uStone * (0.35 + 0.65 * pow(max(0.0, dot(n, v)), 2.0));
-    c *= uKey * (1.0 - 0.65 * uGlow) * (1.0 - 0.9 * uSplit);
+    // Plain cloth, leather and skin are nearly black against the light; silver thread and red lining are not
+    c *= uKey * mix(0.40, 1.0, max(thread, IS(LINING) || (IS(CLOAK) && inside) ? 1.0 : 0.0)) * (1.0 - 0.65 * uGlow) * (1.0 - 0.9 * uSplit);
     c *= min(1.0, mix(thread > 0.0 ? mix(0.40, 0.07, thread) : 0.40, 0.90, vFeel.w) / max(lum(c), 1e-4));
     // Here and there a stitch faces a lamp
     if (thread > 0.0) {
@@ -225,7 +230,7 @@ export const MATTER = /* glsl */ `
       vec3 fire = (vec3(0.34, 0.86, 2.40) * silver * (0.12 + 1.25 * up * up) + vec3(0.02, 0.11, 0.55) * (1.0 - silver) * (0.3 + up)) * thread;
       c += ((fire * on + vec3(0.7, 1.0, 1.7) * front * thread) * uBurns + vec3(0.08, 0.25, 0.90) * uEmber * thread * (0.3 + up)) * (1.0 - 0.80 * uGlow) * (1.0 - uSplit);
     }
-    gl_FragColor = vec4(haze(clamp(c, 0.0, 60.0), vP), uHere * alpha);
+    gl_FragColor = vec4(haze(clamp(c, 0.0, 60.0), vP), alpha);
   }`;
 
 /** The lines the lightning leaves: along real edges and the crests of folds, thick or thin as it goes. */
@@ -239,18 +244,18 @@ export const SPARK = /* glsl */ `
     vec3 v = normalize(cameraPosition - vP); float f = abs(dot(normalize(vN), v)), seed = floor(max(uBolt, 0.0)) * 7.3, along = cloak ? vCloth.y : vOwn.y;
     // The far side of their collar does not show through their neck and their hair
     if ((IS(COLLAR) || IS(LINING) || IS(CORD) || IS(LINEN)) && vOwn.y > 1.45 && dot(vOwn.xz - vec2(0.047, -0.088), v.xz) < 0.0) discard;
-    float life = 0.6 + 0.8 * noise(vec2(along * 9.0, seed + vKind)), wide = mix(1.0, 1.7, uSplit),
+    float life = 0.6 + 0.8 * noise(vec2(along * 9.0, seed + vKind)), wide = mix(1.0, 0.8, uSplit), thin = max(uSplit, 1.0 - smoothstep(0.55, 0.85, uSince)),
       // Where the whole of them turns away, folds or not: only there is a line an outline
       round_ = facing(vOwn, v), turned = 1.0 - smoothstep(0.28, 0.62, round_), rim = 1.0 - smoothstep(0.18 * life * wide, 0.42 * life * wide, f);
-    if (cloak) rim = (1.0 - smoothstep(0.18 * life, mix(0.62, 0.40, uSplit) * life, f)) * mix(0.03, 1.0, turned);
+    if (cloak) rim = (1.0 - smoothstep(0.18 * life, mix(0.62, 0.40, thin) * life, f)) * mix(0.03, 1.0, turned);
     // A fold here, none there
     float crest = smoothstep(0.55, 0.90, vCrest) * smoothstep(0.40, 0.62, noise(vec2((cloak ? vCloth.x : vOwn.x) * 14.0, along * 1.5 + 3.0))) * mix(0.40, 0.0, uSplit);
     float outer = rim, inner = 0.0;
     if (cloak || IS(LINING)) {
       // Its free edge
       float d = cloak ? vCloth.z : 0.0, px = max(length(vec2(dFdx(vCloth.z), dFdy(vCloth.z))), 1e-5), w = 0.011 * life * wide, core = clamp((w - d) / px + 0.5, 0.0, 1.0);
-      outer = max(outer, (cloak ? core + 0.35 * exp(-d * d / (0.0004 * wide * wide)) : 0.8) * step(0.0, 1.45 - vOwn.y)); inner = 0.75 * crest * (1.0 - rim);
-      if (cloak && vOwn.x < -0.05) { vec2 w2 = (vec2(round_) - vec2(0.45, 0.80) - vec2(0.05, 0.07) * sin(along * vec2(5.0, 3.1) + vec2(0.0, 2.0))) / (vec2(mix(0.085, 0.040, uSplit), 0.022) * life * wide); w2 = exp(-w2 * w2) * vec2(0.80, 0.30); outer = max(outer, max(w2.x * smoothstep(0.20, 0.50, noise(vec2(along * 1.6, 11.0))), w2.y)); }
+      outer = max(outer, (cloak ? core + 0.35 * exp(-d * d / (0.0004 * wide * wide)) : 0.8) * (1.0 - smoothstep(1.30, 1.46, vOwn.y))); inner = 0.75 * crest * (1.0 - rim);
+      if (cloak && vOwn.x < -0.05) { vec2 w2 = (vec2(round_) - vec2(0.45, 0.80) - vec2(0.05, 0.07) * sin(along * vec2(5.0, 3.1) + vec2(0.0, 2.0))) / (vec2(mix(0.085, 0.040, thin), 0.022) * life * wide); w2 = exp(-w2 * w2) * vec2(0.80, 0.30); outer = max(outer, max(w2.x * smoothstep(0.20, 0.50, noise(vec2(along * 1.6, 11.0))), w2.y)); }
       if (!gl_FrontFacing) outer *= 0.6;
     } else if (IS(COAT)) inner = 0.75 * crest * (1.0 - rim);
     else if (IS(BELT) || IS(SASH)) { float px = max(fwidth(vCloth.z), 1e-5); outer *= 0.3; inner = clamp((0.004 - vCloth.z) / px + 0.5, 0.0, 1.0) * (vCloth.y < 0.0 ? 0.7 : 0.2) * (IS(SASH) ? 0.2 : 1.0); }
@@ -264,14 +269,16 @@ export const SPARK = /* glsl */ `
     // Around his neck they fade first: what burns there then is his hair
     if ((IS(COLLAR) || IS(LINING) || IS(LINEN) || IS(CORD)) && vOwn.y > 1.45) outer *= mix(1.0, 0.07, uSplit);
     // Twigs of light on coat and scabbard, near the hip
-    if (IS(COAT) || IS(SCABBARD)) { float r = 1.0 - abs(2.0 * noise(vOwn.xy * vec2(38.0, 16.0) + seed) - 1.0); inner += 0.8 * smoothstep(0.93, 0.98, r) * step(0.55, noise(vOwn.xy * 9.0 + seed)) * smoothstep(1.25, 1.05, vOwn.y) * uGlow; }
+    if (IS(COAT) || IS(SCABBARD)) { float r = 1.0 - abs(2.0 * noise(vOwn.xy * vec2(38.0, 16.0) + seed) - 1.0); inner += 0.8 * smoothstep(0.93, 0.98, r) * step(0.55, noise(vOwn.xy * 9.0 + seed)) * (1.0 - smoothstep(1.05, 1.25, vOwn.y)) * uGlow; }
     float grown = reached(vOwn), wave = smoothstep(0.0, 0.10, grown), age = smoothstep(0.0, 0.22, grown);
     if (wave < 1.0) wave *= step(0.45, noise(vec2(vOwn.y * 22.0, (vOwn.x + vOwn.z) * 22.0)));
     // At the end nearly all of it is on their outline, thick; a few threads are left within
     inner *= mix(1.0, 0.22, uSplit); outer *= mix(1.0, mix(0.45, 1.25, turned), uSplit);
-    vec3 hot = mix(VIOLET, mix(vec3(0.55, 1.15, 3.40), vec3(0.90, 1.05, 2.60), uSplit), age), cold = mix(VIOLET, vec3(0.20, 0.62, 2.20), age);
+    vec3 hot = mix(VIOLET, mix(vec3(0.55, 1.15, 3.40), vec3(1.75, 1.95, 4.40), uSplit), age), cold = mix(VIOLET, vec3(0.20, 0.62, 2.20), age);
     vec3 c = (hot * outer + cold * inner) * wave * (1.0 + 0.8 * pow(noise(vec2(along * 5.0 - uTime * 5.0, seed)), 4.0));
     // What is left at the end: thin pieces, on their right
-    c *= mix(1.0, smoothstep(0.02, 0.22, vOwn.x) * smoothstep(0.35, 0.6, noise(vec2(vOwn.y * 11.0, 3.0))), smoothstep(1.48, 1.60, uSince));
+    c *= mix(1.0, smoothstep(0.02, 0.22, vOwn.x) * smoothstep(0.35, 0.6, noise(vec2(vOwn.y * 11.0, 3.0))), smoothstep(1.56, 1.70, uSince));
+    // The cloak only lights up once the sleeve has
+    if (cloak) c *= mix(0.2, 1.0, smoothstep(0.12, 0.50, uSince));
     gl_FragColor = vec4(c * uLines * uThrough, 1.0);
   }`;

@@ -22,7 +22,7 @@ def cloth(L, x, z, ry, top=8.2, seed=1, spread=.34, tie=0, gather=1., off=.10, l
     """Heavy silk from the dark above down to its step, where its foot spreads. `tie` (-1, 1): drawn aside toward that edge by a cord, one breath above the elbow.
     Its picture coordinates say how far each point is from the nearest edge, and from the hem"""
     nu, nv = max(8, round(L * dense)), 46 if tie else 24; s = np.linspace(-.5, .5, nu + 1); bend = 1.15; h = np.concatenate([bend * (1 - np.cos(np.linspace(0, math.pi / 2, 13))), bend + (top - y0 - bend) * np.linspace(0, 1, nv - 11)[1:] ** (1.9 if tie else 1.35)]); a = np.arccos(np.clip(1 - h / bend, 0, 1)); hem = np.concatenate([[0], np.cumsum(np.hypot(np.diff(h), np.diff(spread * (1 - np.sin(a)))))])
-    tight = np.exp(-((h - 1.55) / (.50 + 1.0 * (h > 1.55))) ** 2) if tie else h * 0; w = L * (1 - .60 * tight - (.10 * (h < 1.55) if tie else 0)); q = folds(seed)(s * L * gather)[None] * (.62 + .38 * np.clip(h / 1.3, 0, 1))[:, None] * (1 - .42 * tight)[:, None]
+    tight = np.exp(-((h - 1.55) / (.50 + 1.0 * (h > 1.55))) ** 2) if tie else h * 0; w = L * (1 - .60 * tight - (.10 * (h < 1.55) if tie else 0)); q = folds(seed)(s * L * gather)[None] * (.62 + .38 * np.clip(h / 1.3, 0, 1))[:, None] * (.66 * w / L if tie else h * 0 + 1)[:, None]   # as shallow as the cloth is narrow: a steeper flank would be seen edge-on, a torn line
     X = s[None] * w[:, None] + tie * (L - w)[:, None] / 2; D = off + (spread * (1 - np.sin(a)))[:, None] + q + .05; Y = np.repeat((y0 + .012 + h)[:, None], nu + 1, 1) + np.clip(q + .05, 0, 1) * np.cos(a)[:, None] * .7
     P = np.stack([X, Y, np.maximum(D, .02)], -1); du, dv = np.gradient(P, axis=1), np.gradient(P, axis=0); n = np.cross(du, dv); n /= np.linalg.norm(n, axis=-1)[..., None] + 1e-9; edge = np.minimum(s + .5, .5 - s) * L; T = np.stack([np.repeat(edge[None], nv + 1, 0), np.repeat(hem[:, None], nu + 1, 1)], -1); from kit import _grid
     m = M(P.reshape(-1, 3), n.reshape(-1, 3), T.reshape(-1, 2), _grid(nv + 1, nu + 1)); i = m.f[0]; m.f = m.f if np.cross(m.p[i[1]] - m.p[i[0]], m.p[i[2]] - m.p[i[0]]) @ m.n[i[0]] > 0 else m.f[:, ::-1]; R.add('cloth', place(m, x, z, ry), light=light)
@@ -69,7 +69,7 @@ def stand(x, z, h=.78, r=.21, ry=0.):
     return h
 
 def flowers(x, y, z, h, seed, ry=0., n=70):
-    b, p, c = plum(h, seed, n); go = lambda m: m.at(x, y, z, ry); k = len(p.f) // 40 * 20; [R.add(w, go(m), light=.3, flat=FACE.get(seed, 90)) for w, m in (('plain:bark', b), ('plain:petal', M(p.p, p.n, p.t, p.f[:k])), ('plain:petal2', M(p.p, p.n, p.t, p.f[k:])), ('plain:heart', c))]
+    b, p, c = plum(h, seed, n); go = lambda m: m.at(x, y, z, ry); k = len(p.f) // 50 * 25; [R.add(w, go(m), light=.3, flat=FACE.get(seed, 90)) for w, m in (('plain:bark', b), ('plain:petal', M(p.p, p.n, p.t, p.f[:k])), ('plain:petal2', M(p.p, p.n, p.t, p.f[k:])), ('plain:heart', c))]
 FACE = {5: 0, 8: 0}   # the branches seen from the south; the others are seen from the east
 
 FLAMES, SMOKE = [], []
@@ -78,7 +78,7 @@ def burner(x, y, z, k=1., ry=0.):
     """Bronze incense burner on three feet, with its pierced lid"""
     q = [lathe(BURNER, 28), lathe([(.17, .455), (.16, .50), (.10, .57), (.05, .60), (.045, .62), (.06, .645), (.03, .69), (0, .70)], 28)]
     for a in (60, 180, 300): q.append(tube([(0, .24, .13), (0, .18, .19), (0, .10, .185), (0, .03, .17), (0, 0, .20)], [.05, .045, .03, .026, .034], 7).at(ry=a))
-    for d in (-1, 1): q.append(tube([(d * .20, .40, 0), (d * .27, .44, 0), (d * .285, .53, 0), (d * .25, .58, 0), (d * .215, .55, 0)], [.022, .02, .018, .016, .014], 6))
+    for d in (-1, 1): c = through([(d * .20, .40, 0, .022), (d * .27, .44, 0, .020), (d * .285, .53, 0, .018), (d * .25, .58, 0, .016), (d * .215, .55, 0, .014)], 18); q.append(tube(c[:, :3], c[:, 3], 8))
     R.add('plain:bronze', join(*q).at(x, y, z, ry, k)); R.add('plain:oldgold', join(*[lathe([(r, h_), (r + .008, h_ + .006), (r, h_ + .012)], 28) for r, h_ in ((.213, .30), (.213, .345), (.172, .465))], *[ruyi(.10, fine=.6).at(0, .345, .205).at(ry=a) for a in range(0, 360, 45)]).at(x, y, z, ry, k), light=.6); SMOKE.append((x, y + .72 * k, z, k))
 
 def candle(x, y, z, h=.34, k=1.):

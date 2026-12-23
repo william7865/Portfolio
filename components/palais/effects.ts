@@ -118,6 +118,8 @@ export function mist(w: number, h: number, color: string, opacity: number, seed:
           // Nothing where it meets the ground, nothing when seen from its side or from too close
           vec3 v = cameraPosition - vP; float far = length(v);
           m *= smoothstep(0.0, 1.1, vP.y - GROUND) * smoothstep(0.30, 0.70, abs(v.z) / far) * smoothstep(1.0, 4.5, far);
+          // It lies between the steps the cloths hang over: nothing cuts it there
+          m *= mix(1.0, 1.0 - smoothstep(6.4, 7.9, abs(vP.x)), 1.0 - smoothstep(0.95, 1.5, vP.y - GROUND));
           // From the foot of the stairs it would hide what is carved there
           m *= mix(0.4, 1.0, smoothstep(-32.0, -25.0, cameraPosition.z));
         #endif

@@ -147,7 +147,7 @@ export const felt = (carpet = false) =>
         // What the cloths send back of their lamps, and the night
         float near = smoothstep(${M.toFixed(1)}, ${L.toFixed(1)}, abs(vP.x));
         float away = length(vP - cameraPosition);
-        vec3 c = mix(vec3(0.006, 0.043, 0.132), vec3(0.020, 0.140, 0.380), smoothstep(2.5, 12.0, away)) * worn * (0.72 + 0.5 * near);
+        vec3 c = mix(vec3(0.004, 0.022, 0.082), vec3(0.020, 0.124, 0.370), smoothstep(3.0, 12.0, away)) * worn * (0.72 + 0.5 * near);
         #ifdef CARPET
           c = mix(vec3(0.030, 0.063, 0.116), vec3(0.094, 0.172, 0.300), smoothstep(2.5, 12.0, away)) * (0.7 + 0.5 * worn);
         #endif
@@ -157,7 +157,7 @@ export const felt = (carpet = false) =>
         c = mix(c, vec3(0.23, 0.33, 0.62), mist * (0.25 + 0.45 * near) * step(abs(vP.x), 9.0));
         // Far down the left lane it is thicker, and almost white
         c = haze(c, vP);
-        c = mix(c, vec3(0.115, 0.265, 0.700), smoothstep(-2.6, -4.6, vP.x) * step(-9.0, vP.x) * smoothstep(13.0, 26.0, away) * (0.45 + 0.55 * mist) * 0.75);
+        c = mix(c, vec3(0.115, 0.265, 0.700), (1.0 - smoothstep(-4.6, -2.6, vP.x)) * step(-9.0, vP.x) * smoothstep(13.0, 26.0, away) * (0.45 + 0.55 * mist) * 0.75);
         gl_FragColor = vec4(c, 1.0);
       }`
   });

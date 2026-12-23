@@ -137,6 +137,10 @@ def bez(*c, n=12):
     c = [np.array(x, float) for x in c]; t = np.linspace(0, 1, n)[:, None]
     while len(c) > 1: c = [a * (1 - t) + b * t for a, b in zip(c, c[1:])]
     return c[0]
+def through(c, n=18):
+    """A supple line that passes through every point given (a width may come with each)"""
+    c = np.asarray(c, float); e = np.vstack([2 * c[0] - c[1], c, 2 * c[-1] - c[-2]]); u = np.linspace(0, len(c) - 1 - 1e-9, n); i = u.astype(int); t = (u - i)[:, None]; a, b, d, f = e[i], e[i + 1], e[i + 2], e[i + 3]
+    return (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - f) * t ** 2 + (3 * b - a - 3 * d + f) * t ** 3) / 2
 def ruyi(w, lift=1., fine=.7):
     """The cloud head seen everywhere in the palace: two curls under one lobe. `w` wide, hanging from the origin upward"""
     s = w / 2; k = lambda n: max(5, int(n * fine)); out = []
@@ -180,6 +184,19 @@ def clip(segs, inside):
     return out
 
 # ── Branches in flower ──
+def _petal():
+    """One round petal, hollow as a spoon, its lip turned back: 1 long, foot at the origin"""
+    rim = [(0, 0), (.38, .36), (.47, .70), (.22, .98), (-.22, .98), (-.47, .70), (-.38, .36)]
+    return M([(x, y, .34 * y ** 1.6 + .55 * x * x - (.10 if y > .9 else 0)) for x, y in rim], [(-x * 1.1, -.25 - .35 * y, 1) for x, y in rim], np.zeros((7, 2)), [(0, i, i + 1) for i in range(1, 6)])
+def _heart():
+    """The gold in the middle: seven threads that lean out, wider at their grain"""
+    p, n, f = [(0, 0, .06)], [(0, 0, 1)], []
+    for i in range(7):
+        a = i * 2 * math.pi / 7 + .3 * math.sin(i * 2.4); L = .44 + .08 * math.sin(i * 3.1); c, s = math.cos(a), math.sin(a); k = len(p)
+        p += [(c * L + s * .055, s * L - c * .055, .42), (c * L - s * .055, s * L + c * .055, .42)]; n += [(c * .3, s * .3, 1)] * 2; f.append((0, k, k + 1))
+    return M(p, n, np.zeros((len(p), 2)), f)
+PETAL, HEART = _petal(), _heart()
+
 def plum(h=1.5, seed=1, blossoms=70, spread=.55):
     """An old plum branch for a vase: (bark, petals, hearts), foot at the origin"""
     r = random.Random(seed); bark, tips = [], []
@@ -194,8 +211,8 @@ def plum(h=1.5, seed=1, blossoms=70, spread=.55):
     for q, k in r.sample(tips, min(blossoms, len(tips))):
         a = np.array([r.gauss(0, 1), r.gauss(.2, 1), r.gauss(0, 1)]); a /= np.linalg.norm(a); s = r.uniform(.020, .031); m = []
         for i in range(5):
-            t = i * 72 + r.uniform(-6, 6); c = .30; m.append(M([(0, 0, 0), (-.42, .55, c * .6), (0, 1., c), (.42, .55, c * .6), (0, .55, c * .25)], [(0, -.35, 1), (-.4, -.3, 1), (0, -.5, 1), (.4, -.3, 1), (0, -.3, 1)], np.zeros((5, 2)), [(0, 4, 1), (1, 4, 2), (4, 3, 2), (0, 3, 4)]).at(rz=t))
-        ry, rx = math.degrees(math.atan2(a[0], a[2])), -math.degrees(math.asin(a[1])); at = q + a * k; petals.append(join(*m).at(*at, ry, s, rx)); hearts.append(M([(-.15, -.1, .22), (.15, -.1, .22), (0, .16, .22), (0, 0, .5)], [(-.6, -.4, .7), (.6, -.4, .7), (0, .7, .7), (0, 0, 1)], np.zeros((4, 2)), [(0, 1, 3), (1, 2, 3), (2, 0, 3)]).at(*at, ry, s, rx))
+            m.append(PETAL.at(rz=i * 72 + r.uniform(-6, 6), rx=r.uniform(-9, 9)))
+        ry, rx = math.degrees(math.atan2(a[0], a[2])), -math.degrees(math.asin(a[1])); at = q + a * k; petals.append(join(*m).at(*at, ry, s, rx)); hearts.append(HEART.at(*at, ry, s, rx, r.uniform(0, 60)))
     return join(*bark), join(*petals), join(*hearts)
 
 def bamboo(h, r, lean=(.0, .0), seed=1, leaves=34):

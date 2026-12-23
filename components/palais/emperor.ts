@@ -71,7 +71,7 @@ function hairs({ meta, raw }: Giant, every: number) {
       if (i) for (let j = 0; j < 3; j++) idx.push(v - 3 + j, v - 3 + ((j + 1) % 3), v + ((j + 1) % 3), v - 3 + j, v + ((j + 1) % 3), v + j);
       for (let j = 0; j < 3; j++) {
         const [x, y] = [Math.cos(j * 2.0944), Math.sin(j * 2.0944)];
-        const s = r * (1 - 0.85 * (i / (c - 1)) ** 2);
+        const s = r * (1 - 0.97 * (i / (c - 1)) ** 2);
         for (const d of [0, 1, 2]) {
           const o = a.getComponent(d) * x + b.getComponent(d) * y;
           nor.push(o);
@@ -387,7 +387,7 @@ export function createEmperor(a: Giant, high: boolean, art: DragonArt, still = f
   neck.add(head);
   root.add(neck);
   add(piece('head'), matter({ map: a.skin, normal: a.skinN, color: '#e6bfa4', key: 0.12, fill: 0.25, near: 3, head: 'face' }), head);
-  add(hairs(a, high ? 1 : 3), matter({ color: '#0d0a0a', key: 0.4, gloss: 0.04 }), head);
+  add(hairs(a, high ? 1 : 3), matter({ color: '#1b110c', key: 0.85, gloss: 0.16 }), head);
   const { black, rings } = cap();
   const hat = new THREE.Group();
   hat.position.y = meta.eyes[0][1] + 0.05;
@@ -404,12 +404,22 @@ export function createEmperor(a: Giant, high: boolean, art: DragonArt, still = f
     return e;
   });
 
+  // What the black floor of the hall gives back of him
+  const given: THREE.Object3D[] = [];
+  root.traverse((o) => {
+    if (o.layers.isEnabled(0)) given.push(o);
+  });
+  let mirrored = true;
   const look = { x: 0, y: 0 };
   let last = 0;
   return {
     root,
-    /** @param close 0..1: one stands at his feet, and he looks down @param gaze where the visitor points */
-    update(t: number, close: number, gaze: { x: number; y: number }) {
+    /** @param close 0..1: one stands at his feet, and he looks down @param gaze where the visitor points @param turned the film draws his reflection itself: see `ringOfFire` */
+    update(t: number, close: number, gaze: { x: number; y: number }, turned = false) {
+      if (mirrored === turned) {
+        mirrored = !turned;
+        for (const o of given) o.layers.set(turned ? 1 : 0);
+      }
       const dt = THREE.MathUtils.clamp(t - last, 0.001, 0.05);
       last = t;
       seen.value = close;

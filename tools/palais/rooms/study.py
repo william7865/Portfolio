@@ -61,7 +61,7 @@ R.lamp('AREA', (X1 - 1.7, 4.3, zc), 20, (1, .80, .54), (.5, 2.2), (X1 - .4, 1.9,
 # ── The round gate of cracked ice ──
 gx, gy, gr = 14.8, 2.0, 2.5; low = -math.degrees(math.asin(gy / gr)); ring = [(0, -.10), (0, .06), (.02, .085), (.06, .09), (.085, .075), (.11, .07), (.12, .045), (.12, -.10)]
 R.add('wood', hoop(gr, ring, low, 180 - low, 88).at(gx, gy, GATE), box(7.8, .16, .20, .012, 'xX').at(CX, 4.50, GATE), *[box(.14, 4.42, .18, .012, 'yY').at(x, 2.21, GATE) for x in (X0 + .24, X1 - .24)], *[box(abs(b - a_), .16, .22, .012, 'yxX').at((a_ + b) / 2, .08, GATE) for a_, b in ((X0 + .3, gx - 1.5), (gx + 1.5, X1 - .3))])
-segs = ice(7.4, 4.30, 9, .50); inside = lambda x, y: math.hypot(x + CX - gx, y + 2.30 - gy) > gr + .10; segs = clip(segs, inside); R.add('wood', bars(segs, .024, .05).at(CX, 2.30, GATE - .02), light=.8, flat=0)
+segs = ice(7.4, 4.30, 9, .50); inside = lambda x, y: math.hypot(x + CX - gx, y + 2.30 - gy) > gr + .10; segs = clip(segs, inside); R.add('screen', bars(segs, .024, .05).at(CX, 2.30, GATE - .02), light=.8, flat=0)
 R.add('plain:gold', join(hoop(gr + .035, [(0, .085), (.004, .10), (.016, .10), (.022, .085)], low, 180 - low, 72).at(gx, gy), *[floret(.062).at(x + CX, y + 2.30, .03, rz=r.uniform(0, 70)) for x, y in r.sample([(q[0], q[1]) for q in segs if inside(q[0] - .1, q[1]) and inside(q[0] + .1, q[1]) and abs(q[0]) < 3.5 and abs(q[1]) < 2.], 34)]).at(0, 0, GATE), light=.4, flat=0)
 
 # ── The writing table ──

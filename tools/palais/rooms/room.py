@@ -16,7 +16,7 @@ PLAIN = dict(gold=((222, 164, 72), .30, 1), oldgold=((150, 98, 38), .48, 1), bro
 CELLS = 8
 def plain(name): i = list(PLAIN).index(name); return ((i % CELLS + .5) / CELLS, 1 - (i // CELLS + .5) / CELLS)
 # Metres covered by one drawing of each repeated matter
-SIZE = dict(wood=1.15, floor=3.2, brocade=.62, gilt=.62, chased=.62)
+SIZE = dict(wood=1.15, screen=1.15, floor=3.2, brocade=.62, gilt=.62, chased=.62)
 # Places in the shared picture of the furniture, in quarters: x, y from the top, w, h
 ATLAS = dict(chinese_console_table=(0, 0, 2, 2), chinese_chandelier=(2, 0, 2, 2), chinese_cabinet=(0, 2, 1, 2), chinese_armchair=(1, 2, 1, 2), chinese_screen_panels=(2, 2, 1, 1), antique_ceramic_vase_01=(3, 2, 1, 1), chinese_stool=(2, 3, 1, 1), chinese_tea_table=(3, 3, 1, 1))
 
@@ -116,7 +116,7 @@ def matters(strength, pictures={}):
         def tint(im, colour):
             n = tex(im, []); x = nt.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'MULTIPLY'; x.inputs[0].default_value = 1; nt.links.new(n.outputs[0], x.inputs[6]); x.inputs[7].default_value = (*colour, 1); nt.links.new(x.outputs[2], b.inputs['Base Color'])
         flat = dict(cloth=((212, 190, 158), 1, 0), chased=((196, 138, 54), .4, 1), runner=((24, 52, 110), .9, 0), brocade=((26, 40, 84), .6, 0), gilt=((176, 122, 50), .6, 0), seals=((206, 150, 66), .6, 0), tags=((14, 16, 26), .4, 0), couplet=((16, 20, 36), .5, 0), scroll=((214, 194, 150), .9, 0), mask=((8, 6, 6), 1, 0))
-        if k == 'wood': tint(img(WORK + 'wood/dark_wood_Diffuse.jpg'), strength.get('wood', (.62, .5, .5))); b.inputs['Roughness'].default_value = .30
+        if k in ('wood', 'screen'): tint(img(WORK + 'wood/dark_wood_Diffuse.jpg'), strength.get('wood', (.62, .5, .5))); b.inputs['Roughness'].default_value = .30
         elif k == 'floor': tint(img(SITE + 'large_floor_tiles_02_diffuse.jpg'), strength.get('floor', (.34, .33, .34))); b.inputs['Roughness'].default_value = .24
         elif k == 'plain':
             im = bpy.data.images.new('plain', CELLS, CELLS); im2 = bpy.data.images.new('plain2', CELLS, CELLS); im2.colorspace_settings.name = 'Non-Color'; a = np.ones((CELLS, CELLS, 4), np.float32); c = a.copy()

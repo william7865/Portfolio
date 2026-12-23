@@ -26,10 +26,10 @@ export class Grade extends Effect {
         c *= mix(vec3(1.0), vec3(1.045, 1.0, 0.93), smoothstep(0.25, 0.85, l));
         if (uTorn > 0.0) {
           // As through a prism: red leans toward them, blue away from them, every colour between. Where all is one colour nothing moves
-          float o = clamp((uv.x - uAxis) * 0.07, -0.0046, 0.0046) * uTorn * (1.0 - smoothstep(0.50, 0.66, uv.y)) * (1.0 - smoothstep(0.12, 0.32, abs(uv.x - uAxis)));
+          float wide = smoothstep(0.4, 1.0, uTorn), o = clamp((uv.x - uAxis) * 0.07, -0.0046, 0.0046) * uTorn * (1.0 - smoothstep(0.50, 0.66, uv.y)) * (1.0 - smoothstep(mix(0.05, 0.12, wide), mix(0.12, 0.32, wide), abs(uv.x - uAxis)));
           vec3 all = vec3(0.0), sum = vec3(0.0);
-          for (int i = 0; i < 9; i++) {
-            float k = float(i) / 4.0 - 1.0; vec3 w = max(vec3(0.0), 1.0 - abs(vec3(k - 0.62, k, k + 0.62)) / vec3(0.62, 0.55, 0.62)) + 0.05;
+          for (int i = 0; i < 17; i++) {
+            float k = float(i) / 8.0 - 1.0; vec3 w = max(vec3(0.0), 1.0 - abs(vec3(k - 0.62, k, k + 0.62)) / vec3(0.62, 0.55, 0.62)) + 0.05;
             all += w * film(texture2D(inputBuffer, uv + vec2(o * k * 1.4, 0.0)).rgb); sum += w;
           }
           c += all / sum - film(texture2D(inputBuffer, uv).rgb);

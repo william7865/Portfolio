@@ -310,7 +310,7 @@ export default memo(function Scene(props: Props) {
           <EffectGroup>
             <Smooth preset={SMAAPreset.ULTRA} />
             <Vignette offset={0.22} darkness={0.72} />
-            <Noise opacity={0.028} />
+            {props.still ? <></> : <Noise opacity={0.028} />}
           </EffectGroup>
         </EffectComposer>
       ) : (

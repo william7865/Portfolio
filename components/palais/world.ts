@@ -237,7 +237,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   };
   /** The room one is in, or about to be in, at `u`. */
   const roomAt = (u: number): SideRoom | null =>
-    within(u, FROM.hall + 0.95, FROM.crossing + 0.6) ? 'gallery' : within(u, FROM.crossing + 0.6, FROM.throne + 0.5) ? 'study' : null;
+    within(u, BLOCKS.hall[1], FROM.crossing + 0.6) ? 'gallery' : within(u, FROM.crossing + 0.6, FROM.throne + 0.5) ? 'study' : null;
   const fetchRoom = (name: SideRoom) => (coming[name] ??= bring(name));
   /** Whether everything one would see at `u` is there. If not, it is sent for at once. */
   const ready = (u: number) => {
@@ -291,7 +291,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     hall.floor.live = warm || (hall.group.visible && eye.z < 14);
     for (const r of Object.values(rooms)) if (r.group.visible) r.update(camera, u);
     hall.update(night, t, eye, now.here, warm);
-    emperor.update(t, now.close, gaze);
+    emperor.update(t, now.close, gaze, night.at > 15.3 && night.at < 19.3);
     court.group.visible = warm || gate.group.visible;
     if (court.group.visible) court.update(t, still, eye);
     if (lights(t, u, z, night)) renderer.shadowMap.needsUpdate = true;

@@ -16,8 +16,10 @@ const smooth = (e: number, a: number, b: number) => {
 /** Something that comes fast and leaves slowly. */
 const pulse = (e: number, start: number, up: number, down: number) => (e < start ? 0 : (1 - Math.exp(-(e - start) / up)) * Math.exp(-(e - start) / down));
 
-/** Steps taken: a whole number has both feet down. It ends on one. */
-const steps = track([[14.9, 0], [16, 1.3], [18.6, 4.5], [20, 6.3], [22, 7.7], [26, 10.2], [31, 12.5], [33.4, 13]]);
+/** Steps taken: a whole number has both feet down, and that is when they are lowest, as measured on the film. It ends on one. */
+const steps = track([[14.9, 0], [16.28, 1], [17, 2], [17.9, 3], [19.25, 4], [20.08, 5], [21.38, 6], [22.45, 7], [23.6, 8], [24.8, 9], [26, 10], [27.08, 11], [28.35, 12], [29.25, 13], [30.7, 14], [31.65, 15], [32.8, 16], [33.4, 16]]);
+/** A heavy walk: metres they go down between two steps, their knees giving way. */
+const heaves = track([[14.9, 0], [16.3, 0.03], [17.9, 0.07], [19, 0.08], [32, 0.08], [33.4, 0]]);
 const stride = track([[14.9, 0], [15.6, 1], [19.3, 1], [20.2, 0.55], [26, 0.5], [31, 0.35], [33.4, 0]]);
 /** The air of the dragon that goes to pieces, then that of the ash, then the lightning. */
 const gust = (e: number) => pulse(e, 8.55, 0.12, 0.75);
@@ -80,7 +82,7 @@ function swung() {
         const tx = -step * k * Math.sin(n) - wind * (0.35 * g + 0.55 * l + v);
         const tz = (rush / 9.81) * late + drag * speed + 0.5 * step * k * Math.cos(2 * n) + wind * (g + 0.6 * l + 0.2 * v);
         // What is left to swing dies with the film: the walk goes on from there without a jump
-        const end = 1 - smooth(e, LAST - 1.6, LAST - 0.1);
+        const end = 1 - smooth(e, LAST - 3.2, LAST - 1.2);
         q.vx += (w * w * (tx * end - q.x) - 2 * calm * w * q.vx) * h;
         q.x += q.vx * h;
         q.vz += (w * w * (tz * end - q.z) - 2 * calm * w * q.vz) * h;
@@ -139,7 +141,7 @@ export type Gait = {
 /**
  * @param e seconds since the film started
  * @param t seconds since the page opened, for what never stops: `null` for whoever wants nothing to move
- * @param idle 0..1: the film is over, or has not begun
+ * @param idle 0..1: the film has not begun
  */
 export function gaitAt(e: number, t: number | null, idle = 0): Gait {
   const live = t === null ? 0 : 1;
@@ -158,12 +160,13 @@ export function gaitAt(e: number, t: number | null, idle = 0): Gait {
   const arm = (at: number) => 0.2 * stride(at) * Math.cos(Math.PI * steps(at) - 0.5) + (at > 12.3 ? 0.1 * Math.exp(-5 * (at - 12.3)) * Math.sin(9 * (at - 12.3)) : 0);
   // The slower the steps, the longer they rest on each foot
   const side = Math.sin(n - 0.3 * Math.sin(2 * n) * (1 - smooth(k, 0.55, 0.9)));
+  const down = Math.cos(n) ** 2;
   return {
     shifts: 0.016 * k * side + stands,
-    rises: -0.028 * k * Math.cos(n) ** 2 - 0.004 * Math.abs(stands / 0.014),
+    rises: -0.028 * k * down - 0.004 * Math.abs(stands / 0.014),
     rolls: -0.014 * k * side,
-    sinks: sinks(e),
-    bows: bows(e) + 0.035 * gust(e) + 0.05 * rush,
+    sinks: sinks(e) + heaves(e) * down,
+    bows: bows(e) + 0.4 * heaves(e) * down + 0.035 * gust(e) + 0.05 * rush,
     leans: leans(e) + shakes - 0.5 * stands,
     twists: 0.045 * k * Math.cos(n) - 0.05 * yaw(e - 0.25),
     yaw: yaw(e) + live * 0.008 * Math.sin(0.7 * now),

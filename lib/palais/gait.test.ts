@@ -50,9 +50,21 @@ describe('how whoever came before the giant moves', () => {
     expect(gaitAt(33.4, 5).breath).not.toBe(gaitAt(33.4, null).breath);
   });
 
-  it('buckles under the lightning, and only then', () => {
+  it('rises and falls with each step, as heavily as in the film', () => {
+    for (const [low, high] of [[20.08, 20.75], [22.45, 23], [26, 26.55], [30.7, 31.2]] as const) {
+      expect(gaitAt(low, null).sinks, `at ${low}`).toBeGreaterThan(0.07);
+      expect(gaitAt(high, null).sinks, `at ${high}`).toBeLessThan(0.02);
+    }
+  });
+
+  it('sets off without a jump when the film starts', () => {
+    const idle = (e: number) => 1 - Math.min(1, Math.max(0, e / 1.2)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, e / 1.2)));
+    for (let e = -0.2; e < 1.5; e += 1 / 60) expect(Math.abs(gaitAt(e + 1 / 60, 40 + e, idle(e + 1 / 60)).shifts - gaitAt(e, 40 + e, idle(e)).shifts), `at ${e.toFixed(2)}`).toBeLessThan(0.001);
+  });
+
+  it('buckles under the lightning, and before they walk only then', () => {
     expect(gaitAt(12.2, null).sinks).toBeGreaterThan(0.06);
     expect(gaitAt(12.2, null).bows).toBeGreaterThan(0.2);
-    for (const e of [3, 14.5, 20]) expect(gaitAt(e, null).sinks).toBe(0);
+    for (const e of [3, 9, 14.5]) expect(gaitAt(e, null).sinks).toBe(0);
   });
 });

@@ -2,7 +2,7 @@ import { createReadStream, readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { PAINTING, PAINTINGS, ROOMS, type SideRoom } from './rooms';
-import { unpack } from './unpack';
+import { unpack, untie } from './unpack';
 
 const open = (name: SideRoom) =>
   unpack(Readable.toWeb(createReadStream(`public/palais/rooms/${name}.bin`)) as unknown as ReadableStream<Uint8Array<ArrayBuffer>>);
@@ -47,5 +47,29 @@ describe('the packed furniture', () => {
   it('stays light enough to come down while one walks', () => {
     const weight = (['gallery', 'study'] as const).reduce((a, n) => a + readFileSync(`public/palais/rooms/${n}.bin`).length, 0);
     expect(weight / 1024).toBeLessThan(1500);
+  });
+});
+
+describe('the packed people', () => {
+  it.each(['visitor', 'visitor-low', 'companions', 'companions-low'])('%s: every part whole, every lock too', async (name) => {
+    const file = `public/palais/${name}.bin`;
+    const { meta, raw } = await untie<{ unit: number }>(Readable.toWeb(createReadStream(file)) as unknown as ReadableStream<Uint8Array<ArrayBuffer>>);
+    expect(meta.unit).toBeGreaterThan(0);
+    for (const part of name.startsWith('visitor') ? ['body', 'raised', 'lowered', 'hip', 'cloak'] : ['child', 'servant']) {
+      const n = raw(`${part}_p`).length / 3;
+      expect(n, part).toBeGreaterThan(100);
+      expect([raw(`${part}_n`).length / 3, raw(`${part}_l`).length / 4, raw(`${part}_m`).length / 4, raw(`${part}_u`).length / 4], part).toEqual([n, n, n, n]);
+      expect(Array.from(raw(`${part}_i`)).reduce((a, b) => Math.max(a, b), 0), part).toBe(n - 1);
+    }
+    const locks = Array.from(raw('locks_n'));
+    expect(locks.length).toBeGreaterThan(50);
+    expect(locks.reduce((a, b) => a + b, 0)).toBe(raw('locks_p').length / 3);
+    expect(raw('locks_r').length).toBe(locks.length);
+  });
+
+  it('stays light enough for a phone', () => {
+    const weight = (names: string[]) => names.reduce((a, n) => a + readFileSync(`public/palais/${n}.bin`).length, 0) / 1024;
+    expect(weight(['visitor-low', 'companions-low'])).toBeLessThan(330);
+    expect(weight(['visitor', 'companions'])).toBeLessThan(650);
   });
 });

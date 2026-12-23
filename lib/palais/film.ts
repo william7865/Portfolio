@@ -13,6 +13,8 @@ export type Frame = {
   look: [number, number, number];
   /** Degrees, from top to bottom of the screen. */
   fov: number;
+  /** What one sees is further up than where the camera looks, as a tangent: what stands upright stays upright. */
+  rise?: number;
 };
 
 /** Seconds it lasts. */
@@ -29,13 +31,18 @@ export const LENS = 48.6;
  */
 const pitch = track([[0, 2.75], [0.45, 2.95], [0.6, 4.4], [1, 8.9], [1.4, 13.3], [1.56, 14.5], [7.46, 14.6], [7.62, 12.9], [8, 7.7], [8.38, 2.2], [8.54, 0.95], [15, 0.9], [16.3, 1.15], [18.5, 1.2], [18.68, 1.6], [18.8, 2.3], [19, 3.6], [19.25, 4.75], [19.6, 5.5], [20, 6.6], [20.4, 6.7], [22, 6.5], [24, 6.25], [26, 5.9], [28, 5.6], [31, 5.25], [LENGTH, 4.6]]);
 const height = (e: number) => 1.895 - 0.0297 * pitch(e);
+/** The columns of the video hardly lean, however high it looks: the camera itself turns up by a few degrees, its lens does the rest. */
+const tilt = (e: number) => {
+  const [p, t] = [pitch(e), Math.min(1, Math.max(0, (e - 31) / (LENGTH - 31)))];
+  return p < 3 ? p : p - 0.92 * (p - 3) * (1 - t * t * (3 - 2 * t));
+};
 const yaw = track([[0, -3.5], [0.5, -3.5], [0.75, -1.8], [1, -0.5], [1.52, 2.9], [7.5, 2.9], [7.75, 1.4], [8, -0.2], [8.54, -3.8], [15.14, -3.7], [15.3, 1], [15.5, 7], [15.8, 15.6], [16.1, 22.3], [16.24, 23.4], [18.56, 23.1], [18.72, 20.3], [18.94, 12.6], [19.1, 7.4], [19.25, 4.8], [19.5, 3.1], [19.7, 1.2], [19.9, -1.1], [20.08, -2.1], [20.4, -2.2], [21, -0.3], [21.6, 0.5], [24, 0.3], [26, 0.6], [LENGTH, 0.4]]);
 /** From the camera to them: how far ahead they are, and how far to the left. */
 const AWAY = { ahead: 2.7, left: 0.37 };
 
 /** What the camera sees `e` seconds after the film started. */
 export function filmAt(e: number): Frame {
-  const [up, left] = [(pitch(e) * Math.PI) / 180, (yaw(e) * Math.PI) / 180];
+  const [up, left] = [(tilt(e) * Math.PI) / 180, (yaw(e) * Math.PI) / 180];
   const [s, c] = [Math.sin(left), Math.cos(left)];
   const pos: Frame['pos'] = [
     DOUBLE.x + AWAY.left * c + AWAY.ahead * s,
@@ -43,7 +50,7 @@ export function filmAt(e: number): Frame {
     DOUBLE.z - nightAt(e).walked + AWAY.ahead * c - AWAY.left * s
   ];
   const far = 20;
-  return { pos, look: [pos[0] - s * Math.cos(up) * far, pos[1] + Math.sin(up) * far, pos[2] - c * Math.cos(up) * far], fov: LENS };
+  return { pos, look: [pos[0] - s * Math.cos(up) * far, pos[1] + Math.sin(up) * far, pos[2] - c * Math.cos(up) * far], fov: LENS, rise: Math.tan(((pitch(e) - tilt(e)) * Math.PI) / 180) };
 }
 
 /** Its first image, and the one it leaves the visitor with. */

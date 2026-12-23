@@ -308,9 +308,17 @@ personnage du milieu, « que ce soit bien du détail à la fin ».
 - **Le film se rapproche encore de la vidéo** : caméra recalée image par image, taille du géant, marches en rangs de traits
   clairs, brume plus pâle à gauche, couleurs du ciel et des tapis bleus. L'homme et l'enfant y sont presque noirs, comme dans
   la vidéo : leurs détails se voient de près et dans la lumière de l'éclair.
+- **Relecture sévère, image par image** : les colonnes restent droites (la caméra décale son image au lieu de se pencher),
+  l'homme pèse sur ses pas et son buste monte et descend comme dans la vidéo, les éclairs sont des traits fins dans une brume
+  déchirée, un anneau de feu entoure le géant de 15,7 à 18,9 s, la cour prosternée a le dos rond et les bras posés sur le tapis.
+- **Pendant la scène, au doigt et au clavier** : balayer vers l'avant ou presser les touches de défilement ne l'interrompt plus ;
+  revenir en arrière la quitte. Au clavier, « Passer la scène » reçoit la position, puis la rend aux mots de la salle.
+- **Les deux pièces** : rideaux sans accroc, paravent qui ne brille plus, calligraphies nettes, fleurs de prunier à pétales
+  ronds et à étamines.
 - **Mouvement réduit** : plus rien ne bouge de soi-même, ni tissus, ni brume, ni cheveux.
 - **Ajouts qui ne sont pas dans la vidéo** : le dragon brodé et la doublure rouge de la cape, l'ourlet brodé de l'enfant, et
   toute la vue finale aux pieds du géant.
 
-Mesuré sur le Mac de William : 60 images/s pendant la scène, 50 à 60 ailleurs ; 4,7 Mo sur ordinateur et 3,7 Mo sur
-téléphone avant l'ouverture ; prête en 2 s environ quand le site est servi par le Mac.
+Mesuré sur le Mac de William : 60 images/s pendant toute la visite ; aucune image noire (film et vue finale, ordinateur et
+taille téléphone) ; 5,6 Mo sur ordinateur et 4,3 Mo sur téléphone pour la page et la grande salle, puis 2,9 Mo et 2,1 Mo
+pour les deux pièces, qui arrivent pendant la marche. L'objectif de 1,8 Mo sur téléphone reste à l'étape 5.

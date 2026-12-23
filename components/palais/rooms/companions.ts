@@ -5,7 +5,7 @@ import { stepsAt } from '@/lib/palais/steps';
 import { fetchTied } from '@/lib/palais/unpack';
 import * as fx from '../effects';
 import { strands } from '../strands';
-import { HAZE, PLACE } from './air';
+import { HAZE, LEAVES, PLACE } from './air';
 import { BACKLIT, HAIR, pixelAt, RIBBON } from './backlit';
 
 /**
@@ -134,7 +134,7 @@ function matter(meta: Meta, uniforms: Record<string, THREE.IUniform>, walks: boo
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vN, vP, vColour, vFeel; varying vec4 vLit, vShine, vCloth; varying float vKind, vCrest, vHigh, vThin;
-      uniform float uKey, uGlow, uHere; ${HAZE} ${fx.NOISE} ${BACKLIT}
+      uniform float uKey, uGlow, uHere; ${HAZE} ${LEAVES} ${fx.NOISE} ${BACKLIT}
       // 1 on a line \`w\` wide at 0, as wide as the screen can hold
       float rule(float d, float w, float px){ return (1.0 - smoothstep(0.5 * w - 0.6 * px, 0.5 * w + 0.6 * px, abs(d))) * min(1.0, w / max(px, 1e-5)); }
       // Patched low on his left: 8 by 10 cm, turned by 7 degrees
@@ -152,13 +152,14 @@ function matter(meta: Meta, uniforms: Record<string, THREE.IUniform>, walks: boo
       vec3 bend(vec3 n, vec3 q, vec3 qx, vec3 qy, float keep, float near){
         float h = height(q, keep, near); vec2 d = vec2(height(q + qx, keep, near), height(q + qy, keep, near)) - h;
         vec3 dx = dFdx(vP), dy = dFdy(vP), a = cross(dy, n), b = cross(n, dx); float det = dot(dx, a);
-        return normalize(abs(det) * n - sign(det) * (d.x * a + d.y * b));
+        return normalize((abs(det) + 1e-10) * n - sign(det) * (d.x * a + d.y * b));
       }
       void main(){
-        vec3 v = cameraPosition - vP; float far = length(v), near = 1.0 - smoothstep(5.5, 7.5, far); v /= far;
+        leaves(uHere); vec3 v = cameraPosition - vP; float far = length(v), near = 1.0 - smoothstep(5.5, 7.5, far); v /= far;
         vec3 n = normalize(vN), colour = vColour * (1.0 + 0.30 * vCrest);
         // Its wrong side; not a fold his legs have turned over, which still looks at us
         if (!gl_FrontFacing && dot(n, v) < 0.0) { n = -n; colour *= 0.25; }
+        float keeps = 0.0;
         vec3 q = vCloth.xyw, qx = dFdx(q), qy = dFdy(q); float px = max(1e-5, max(length(qx.xy), length(qy.xy)));
         if (vFeel.z > 0.0) n = bend(n, q, qx, qy, 1.0 - smoothstep(0.30, 0.48, px / 0.009), near);
         if (${is('coat')} && near > 0.0) {
@@ -172,6 +173,7 @@ function matter(meta: Meta, uniforms: Record<string, THREE.IUniform>, walks: boo
           if (abs(up) < 0.034) {
             float x = mod(q.x + 0.030, 0.080), eye = length(vec2(min(x, 0.080 - x), abs(up) - 0.0095)), breath = abs(abs(up - 0.0048 * sin(x * 78.5 + 1.6)) - 0.0072) + 0.02 * step(0.0245, abs(x - 0.040));
             float kept = near * smoothstep(0.30, 0.44, 0.6 * noise(q.xz * vec2(14.0, 40.0)) + 0.4 * noise(q.xz * vec2(90.0, 160.0))), thread = max(rule(min(abs(eye - 0.0078), breath), 0.0042, px), rule(abs(up) - 0.0255, 0.0032, px));
+            keeps = kept * thread;
             colour = mix(colour, vec3(0.008, 0.015, 0.050), near * (1.0 - smoothstep(0.026 - px, 0.026 + px, abs(up)))) + kept * thread * vec3(0.19, 0.215, 0.27);
           }
         }
@@ -183,8 +185,8 @@ function matter(meta: Meta, uniforms: Record<string, THREE.IUniform>, walks: boo
         #else
         c += vec3(0.05, 0.08, 0.19) * 0.12 * pow(max(0.0, n.y), 2.0) * lit.w;
         #endif
-        c *= uKey * (1.0 - 0.75 * uGlow); c *= min(1.0, 0.40 / max(lum(c), 1e-4));
-        gl_FragColor = vec4(${walks ? 'haze(c, vP), uHere * (1.0 - 0.55 * uGlow)' : 'mix(c, haze(c, vP), 0.7), uHere'});
+        c *= uKey * ${walks ? 'mix(0.45, 1.0, keeps)' : '1.0'} * (1.0 - 0.75 * uGlow); c *= min(1.0, 0.40 / max(lum(c), 1e-4));
+        gl_FragColor = vec4(${walks ? 'haze(c, vP), 1.0 - 0.55 * uGlow' : 'mix(c, haze(c, vP), 0.7), 1.0'});
       }`
   });
 }
@@ -206,10 +208,11 @@ function mane(meta: Meta, uniforms: Record<string, THREE.IUniform>) {
         gl_Position = ribbon(vP, vT, aOwn.x, aOwn.y, vFine);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vP, vT; varying vec4 vLit, vOwn; varying float vFine; uniform float uKey, uGlow, uHere; const float DARK = 0.17; ${HAZE} ${HAIR}
+      varying vec3 vP, vT; varying vec4 vLit, vOwn; varying float vFine; uniform float uKey, uGlow, uHere; const float DARK = 0.17; ${HAZE} ${LEAVES} ${HAIR}
       void main(){
-        vec3 c = hair(normalize(vT), normalize(cameraPosition - vP), max(vLit, 0.0), vOwn.z, vOwn.w) * (1.0 - 0.35 * vOwn.x * vOwn.x) * DARK * uKey * (1.0 - 0.75 * uGlow);
-        gl_FragColor = vec4(haze(c, vP), uHere * mix(0.35, 1.0, vFine));
+        leaves(uHere);
+        vec3 c = hair(normalize(vT), normalize(cameraPosition - vP), max(vLit, 0.0), vOwn.z, vOwn.w) * (1.0 - 0.35 * vOwn.x * vOwn.x) * DARK * 0.45 * uKey * (1.0 - 0.75 * uGlow);
+        gl_FragColor = vec4(haze(c, vP), mix(0.35, 1.0, vFine));
       }`
   });
 }

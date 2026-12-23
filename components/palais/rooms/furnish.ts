@@ -183,10 +183,13 @@ export function createFurnish(shop: Workshop, kin: Kin) {
       return air === null ? material : hazy(material, air);
     };
     const { map, orm } = swatches(pack.meta.plain);
-    const plain = { map, roughnessMap: orm, metalnessMap: orm, metalness: 1 };
+    // Petals are single sheets: from behind they would be missing, and their gold hearts would float
+    const plain = { map, roughnessMap: orm, metalnessMap: orm, metalness: 1, side: THREE.DoubleSide };
     const known: Looks = {
       ...shared.looks,
       plain,
+      // Bars too thin to shine: a gleam on them reads as a neon tube
+      screen: { ...shared.looks.wood, color: '#30364a', roughness: 0.85, envMapIntensity: 0.25 },
       cloth: { color: '#d8c4a6', envMapIntensity: 0 },
       brocade: matterProps(drawn.brocade),
       gilt: matterProps(drawn.gilt),

@@ -20,7 +20,7 @@ export function tight(from, to, stride, extra = {}) {
     const v = (i) => b[READ[kind]](4 + n + start + i * size);
     const plane = Buffer.alloc(count * size);
     const each = count / st;
-    if (each % 1) throw new Error(`${k}: ${count} values, by ${st}`);
+    if (!Number.isInteger(each)) throw new Error(`${k}: ${count} values, by ${st}`);
     for (let i = 0; i < count; i++) {
       const d = (v(i) - (i >= st ? v(i - st) : 0)) >>> 0;
       const s = i % st;

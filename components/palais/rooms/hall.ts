@@ -12,6 +12,7 @@ import * as tex from '../textures';
 import { clingingDragon } from '../wound';
 import { AT_HIS_FEET, backdrop, hazy } from './air';
 import { buildBeyond } from './beyond';
+import { ringOfFire } from './ring';
 import { bronze, column, felt, marble } from './bronze';
 import { buildBurners, stands } from './burners';
 import { buildCanopy } from './canopy';
@@ -67,7 +68,7 @@ function embers(high: boolean, ash: THREE.IUniform, court: typeof NIGHT_COURT) {
         attribute vec4 aFrom, seed; uniform float uTime, uAsh; varying vec2 vUv, vOwn; varying float vA, vFlame, vLow;
         void main(){
           vUv = uv; vFlame = seed.w; vOwn = seed.xy * 40.0;
-          float t = clamp((uAsh - aFrom.w) / mix(38.0, 26.0, seed.w), 0.0, 1.0);
+          float t = clamp((uAsh - aFrom.w) / mix(50.0, 46.0, seed.w), 0.0, 1.0);
           float r = 1.0 - pow(1.0 - t, 1.8), a = seed.x * 6.283 + r * 2.2;
           vec3 p = aFrom.xyz + vec3(cos(a) * (0.3 + seed.y), 0.0, sin(a) * (0.3 + seed.y)) * r * mix(0.9, 0.25, seed.w);
           // Most flames lick the ground around them, others run up the cloths behind
@@ -90,7 +91,7 @@ function embers(high: boolean, ash: THREE.IUniform, court: typeof NIGHT_COURT) {
           float d = dot(q, q); vec3 spark = (vec3(0.8, 0.22, 2.2) * exp(-5.0 * d) + vec3(1.6, 1.1, 2.4) * exp(-26.0 * d)) * (1.0 - smoothstep(0.6, 1.0, d));
           float lick = fbm(vec2(q.x * 2.8 + vOwn.x, q.y * 2.3 - uTime * 1.9 + vOwn.y));
           float flame = smoothstep(0.46, 0.98, lick + 0.42 * (1.0 - length(q * vec2(1.25, 0.95)))) * (1.0 - smoothstep(0.3, 1.0, length(q)));
-          gl_FragColor = vec4(mix(spark, mix(vec3(0.075, 0.004, 0.22), vec3(0.085, 0.004, 0.42), vLow) * flame, vFlame) * vA, 1.0);
+          gl_FragColor = vec4(mix(spark, mix(vec3(0.054, 0.003, 0.16), vec3(0.060, 0.003, 0.30), vLow) * flame, vFlame) * vA, 1.0);
         }`
     })
   );
@@ -162,13 +163,15 @@ export async function buildHall(shop: Workshop, likeness: Bowed, someone: Visito
   const lanes = new Pile();
   const blue = felt();
   // The edge of the step: a white line for the film, a thread of gold from his feet
-  const trim = hazy(new THREE.MeshBasicMaterial({ fog: false }), { name: 'trim', head: AT_HIS_FEET, body: 'gl_FragColor.rgb = mix(vec3(0.15, 0.19, 0.30), vec3(0.085, 0.036, 0.010), atHisFeet());' });
+  const trim = hazy(new THREE.MeshBasicMaterial({ fog: false }), { name: 'trim', head: AT_HIS_FEET, body: 'gl_FragColor.rgb = mix(vHall.y < ' + (P + CURB + 0.1).toFixed(2) + ' ? vec3(0.030, 0.042, 0.080) : vec3(0.15, 0.19, 0.30), vec3(0.085, 0.036, 0.010), atHisFeet());' });
+  // In the film its face goes into the mist of the floor a few metres ahead
+  const kerb = hazy(dark.clone(), { name: 'kerb', head: AT_HIS_FEET, body: 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.010, 0.026, 0.082), 0.85 * (1.0 - atHisFeet()) * smoothstep(3.5, 13.0, length(vHall - cameraPosition)));' });
   /** Where the cloths open, the step they lie on sinks into the ground. */
   const steps: { mesh: THREE.Object3D; door: number }[] = [];
   const WAY = 2.9;
   for (const d of [-1, 1]) {
     lanes.box(blue, L - M - 0.2, CURB, long, d * (M + 0.2 + (L - M - 0.2) / 2), P + CURB / 2, mid);
-    ground.box(dark, 0.14, CURB + 0.02, long, d * (M + 0.09), P + CURB / 2, mid);
+    ground.box(kerb, 0.14, CURB + 0.02, long, d * (M + 0.09), P + CURB / 2, mid);
     // (its bare corner: what the black floor gives back of it)
     ground.box(trim, 0.02, 0.022, long, d * (M + 0.012), P + CURB - 0.004, mid);
     // A step up to the cloths, cut before each door
@@ -208,7 +211,14 @@ export async function buildHall(shop: Workshop, likeness: Bowed, someone: Visito
     }`
   });
   const braided = hazy(std({ ...thread, color: '#4a4a4a', emissive: '#ffe7a6', emissiveMap: thread.map, emissiveIntensity: 0.46 }), silken(1));
-  const inlaid = hazy(std({ ...thread, color: '#4a4a4a', emissive: '#ffe7a6', emissiveMap: thread.map, emissiveIntensity: 0.46 }), silken(0.5));
+  const stone = silken(0.5);
+  // That of the lanes is narrow in the film, and a few metres ahead only a pale line, dimmer on the left
+  const inlaid = hazy(std({ ...thread, color: '#4a4a4a', emissive: '#ffe7a6', emissiveMap: thread.map, emissiveIntensity: 0.46 }), {
+    ...stone,
+    name: 'inlaid',
+    head: stone.head + AT_HIS_FEET,
+    body: `${stone.body} { float off = abs(abs(vHall.x) - ${(M + 0.12).toFixed(2)}), film = 1.0 - atHisFeet(), line = smoothstep(4.0, 9.0, length(vHall - cameraPosition)); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(gl_FragColor.rgb, vec3(0.20, 0.235, 0.27) * (vHall.x < 0.0 ? 0.55 : 1.0), line) * (1.0 - smoothstep(0.024, 0.030, off - 0.012 * line)), film); }`
+  });
   const edge = new THREE.PlaneGeometry(EDGE, long).rotateX(-Math.PI / 2);
   const euv = edge.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < euv.count; i++) euv.setY(i, euv.getY(i) * (long / 1.05));
@@ -236,10 +246,13 @@ export async function buildHall(shop: Workshop, likeness: Bowed, someone: Visito
     name: 'tread',
     head: AT_HIS_FEET + fx.NOISE,
     body: /* glsl */ `{
+      vec3 nW = transformDirectionByInverseViewMatrix(normal, viewMatrix);
       float near = atHisFeet(), stone = 0.60 + 0.80 * noise(vHall.xz * vec2(1.7, 6.0)) * (0.7 + 0.6 * noise(vHall.xz * vec2(7.0, 19.0)));
       vec3 to = vec3(0.0, ${(T.y + 7.2).toFixed(2)}, ${(T.z + 3.6).toFixed(2)}) - vHall; float d2 = dot(to, to);
       gl_FragColor.rgb *= mix(1.0, stone, near);
-      gl_FragColor.rgb += vec3(0.115, 0.052, 0.012) * stone * near * exp(-vHall.x * vHall.x / 7.5) * max(0.0, dot(transformDirectionByInverseViewMatrix(normal, viewMatrix), to)) * 110.0 / (d2 * sqrt(d2));
+      gl_FragColor.rgb += vec3(0.115, 0.052, 0.012) * stone * near * exp(-vHall.x * vHall.x / 7.5) * max(0.0, dot(nW, to)) * 110.0 / (d2 * sqrt(d2));
+      // Seen from its edge, thinner than the screen can draw, the top of a step would blink
+      if (nW.y > 0.5) gl_FragColor.rgb *= mix(1.0, smoothstep(0.015, 0.07, abs(dot(nW, normalize(cameraPosition - vHall)))), near);
     }`
   });
   const TOP = T.y - P;
@@ -438,6 +451,16 @@ export async function buildHall(shop: Workshop, likeness: Bowed, someone: Visito
   // and a few large flakes, over there
   group.add(fx.drift({ count: high ? 34 : 20, box: [17, 10, 20], center: [0, P + 5.5, -40], velocity: [0.10, -0.20, 0.06], sway: 0.5, size: 0.17, color: [0.9, 1.05, 1.5], opacity: 1, sprite: glow }));
 
+  // While the film needs it, more of that blue air: before the cloths while the court kneels there, then on the right
+  const veils = ([[0, -24, 19, 3.4, 0.30, 0], [0, -31, 19, 4.2, 0.36, 0], [0, -39, 19, 5, 0.36, 0], [10, -30, 10, 9, 0.26, 1], [10, -38, 10, 10, 0.30, 1]] as const).map(([x, z, w, h, most, when], i) => {
+    const s = fx.mist(w, h, '#3f62c4', 0, 90 + i * 5.1, P);
+    s.position.set(x, P + h * 0.42 + (when ? 0.6 : 0), z);
+    group.add(s);
+    return { s, most, when, opacity: s.material.uniforms.uOpacity! };
+  });
+  const ring = ringOfFire(R + EDGE);
+  group.add(ring.mesh);
+
   const double = buildDouble(someone, others, high, art, calm, glow);
   const dragon = createSpirit(kit.skin, high);
   const ash = { value: -1 };
@@ -458,6 +481,14 @@ export async function buildHall(shop: Workshop, likeness: Bowed, someone: Visito
       double.update(night, t, here, show);
       dragon.update(night, show);
       bowed.update(night, eye);
+      const e = night.at;
+      const { smoothstep } = THREE.MathUtils;
+      const air = [smoothstep(e, 0.4, 1.4) * (1 - smoothstep(e, 7.6, 8.5)), smoothstep(e, 18.6, 19.4) * (1 - smoothstep(e, 22.5, 25.5))];
+      for (const v of veils) {
+        v.opacity.value = v.most * air[v.when]!;
+        v.s.visible = show || air[v.when]! > 0;
+      }
+      ring.update(e, show);
       const near = show || eye.z < -28;
       canopy.update(near);
       drawn.visible = dashed.visible = milky.visible = show || !near;

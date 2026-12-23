@@ -89,6 +89,10 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
 }
 .palace-skip:hover { opacity: 1; }
 @keyframes palace-skip { from { opacity: 0; } }
+/* On an upright screen it lies on the gold of the carpet */
+@media (max-aspect-ratio: 1/1) {
+  .palace-skip { background: rgba(8, 4, 6, 0.72); border-radius: 2px; opacity: 1; }
+}
 
 /* Closing one's eyes, for the time of going elsewhere */
 .palace-dark { background: #080406; opacity: 0; transition: opacity 0.45s ease; }
@@ -163,6 +167,8 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
 .palace-room { font-size: 1.35rem; line-height: 1.2; color: var(--color-gold-bright); margin-bottom: 0.5rem; }
 .palace-big { font-weight: 300; font-size: clamp(2.4rem, 4.4vw, 4rem); line-height: 1; }
 .palace-big + p { margin-top: 0.8rem; }
+/* It takes the focus after the film, so that reading goes on from there: nothing to press, so no frame */
+#palace-hall:focus-visible { outline: none; }
 .palace-small { margin-top: 0.5rem; font-size: 1.08rem; line-height: 1.4; color: rgba(254, 243, 199, 0.82); }
 
 .palace-links { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; }
