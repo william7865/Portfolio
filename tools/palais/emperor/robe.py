@@ -282,8 +282,7 @@ for f in range(1, FRAMES + 1):
             _, sfx, d, a_, b_, w0 = h
             wr, el = P_['hand' + sfx], P_['lowerarm' + sfx]
             ax = (wr - el).normalized(); up = Vector((0, 0, 1)); up = (up - ax * up.dot(ax)).normalized(); sd = ax.cross(up) * 1.0
-            fwd_ = R_['pelvis'] @ Vector((0, -1, 0))
-            if sd.dot(fwd_ + Vector((0, 0, 0)) + (R_['pelvis'] @ Vector((d, 0, 0))) * .6) < 0: sd = -sd
+            sd = sd * -d         # the front of the sleeve, arms spread; it turns with the forearm, or the sleeve would stay twisted
             ang = -b_ / [1, 2, 3][Q] * 1.15
             w = wr - ax * .035 + ax * a_ * dj + (up * math.cos(ang) + sd * math.sin(ang)) * .040
             w = w0.lerp(w, smooth(f, 1, 16))
@@ -303,7 +302,7 @@ c.air_damping = opt('air', 1.2)
 c.vertex_group_mass = 'pin'; c.pin_stiffness = 1
 cs = cm.collision_settings
 cs.collision_quality = int(opt('cq', 3)); cs.distance_min = .006; cs.use_collision = True
-cs.use_self_collision = bool(opt('self', 1)); cs.self_distance_min = .006; cs.self_friction = 3
+cs.use_self_collision = bool(opt('self', 1)); cs.self_distance_min = .006; cs.self_friction = opt('sfric', 3)
 cm.point_cache.frame_start = 1; cm.point_cache.frame_end = FRAMES
 
 last = PRE + round(LAST * FPS); last = min(last, FRAMES)

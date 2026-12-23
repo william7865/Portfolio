@@ -206,7 +206,7 @@ for sfx in ('_l', '_r'):
     hands[sfx] = (list(key), I); HU[sfx] = np.array([k[1:] for k in key])
 arm.data.pose_position = 'POSE'
 shapes = {}
-for lab, e in (('a', 1.5), ('b', 10.2)):
+for lab, e in (('a', 1.5), ('b', WALK + PAUSE + SITTING + .8)):
     sc.frame_set(PRE + round(e * FPS)); dg = bpy.context.evaluated_depsgraph_get(); mm = bpy.data.meshes.new_from_object(body.evaluated_get(dg)); mm.transform(body.matrix_world)
     for sfx in ('_l', '_r'):
         P, R, _ = rig.solve(e, 0); M = bone((P, R, 0), 'hand' + sfx).inverted()

@@ -22,7 +22,7 @@ for f in range(1, FRAMES + 1):
     k = 1 - smooth(f, 6, 40)
     P, R, info = r.solve(e, k)
     r.apply(P, R, f)
-print('posed', FRAMES, 'frames in', round(time.time() - t, 1), 's; path', round(float(LENGTH), 2), 'm; arrives', round(ARRIVED, 2))
+print('posed', FRAMES, 'frames in', round(time.time() - t, 1), 's; path', round(float(LENGTH), 2), 'm; stands', round(WALK, 2))
 sc = bpy.context.scene; sc.frame_start = 1; sc.frame_end = FRAMES; sc.render.fps = FPS
 bpy.ops.wm.save_as_mainfile(filepath=S + '/out/body.blend')
 
@@ -33,7 +33,8 @@ sc.render.engine = 'BLENDER_WORKBENCH'; sc.display.shading.light = 'STUDIO'; sc.
 sc.render.resolution_x = 300; sc.render.resolution_y = 380
 cam = bpy.data.cameras.new('c'); cam.lens = 60; co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co
 sh = 0
-for e, ang in [(-1.95, 0), (-1.3, 0), (0, 30), (2.0, 60), (2.4, 60), (2.8, 60), (3.2, 60), (5.4, 0), (6.0, 0), (6.6, 0), (7.4, 60), (7.9, 60), (8.4, 60), (9.3, 60), (9.3, 0), (9.3, 90)]:
+D = WALK + PAUSE
+for e, ang in [(-1.95, 0), (-1.3, 0), (0, 30), (2.0, 60), (2.4, 60), (2.8, 60), (3.2, 60), (TURN[0], 0), (TURN[0] + .8, 0), (WALK, 0), (D + .5, 60), (D + 1, 60), (D + 1.5, 60), (D + 2.4, 60), (D + 2.4, 0), (D + 2.4, 90)]:
     f = PRE + round(e * FPS); sc.frame_set(f)
     g, yaw = ground(max(0, e)); a = math.radians(ang)
     c = Vector((g[0], g[1], .88)); co.location = c + Vector((math.sin(a) * 4.0, -math.cos(a) * 4.0, .35))

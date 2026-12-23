@@ -6,11 +6,12 @@ S = os.path.join(os.environ['PALAIS_WORK'], 'body')
 DATA = S + '/profile/extensions/.user/user_default/mpfb/data'
 FPS = 30
 PRE = 60                       # frames in which the robe settles on him, before he walks
-WALK, PAUSE, SITTING, REST = 6.4, .45, 2.1, 1.6
-FRAMES = PRE + round((WALK + PAUSE + SITTING + REST) * FPS)
+PAUSE, SITTING, REST = .4, 2.1, 1.6     # the walk's own length comes out of the footsteps, below
 SCALE = 1.3                    # the site enlarges him by this
-# Path of the site, chair units, relative to the throne (x right, z toward the visitor)
-PATH = [(-4.15, -3.35), (-3.0, -3.2), (-2.15, -2.55), (-1.98, -1.2), (-1.88, .05), (-1.3, .92), (-.5, 1.02), (0, .7)]
+# Path of the site, chair units, relative to the throne (x right, z toward the visitor): from behind the
+# screen, along the plinth, round its corner; he stops across the seat, then turns to the visitor on the spot
+PATH = [(-3.9, -3.3), (-3.1, -3.22), (-2.4, -2.75), (-2.02, -1.7), (-1.92, -.1), (-1.68, .66), (-1.08, 1.02), (-.5, 1.04), (0, 1.0)]
+PLACE = (0, .7)                # where he ends up standing, his calves near the seat
 SEAT_TOP = .57 / SCALE
 SEAT_FRONT = .47 / SCALE
 CUSHION_BACK = -.79 / SCALE
@@ -42,59 +43,75 @@ _pts = _catmull(PATH)
 _len = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(_pts, axis=0), axis=1))])
 LENGTH = _len[-1]
 def _at(s): return np.array([np.interp(s, _len, _pts[:, k]) for k in (0, 1)])
-def pace(k):
-    a = .1
-    if k < a: return k * k / (2 * a) / (1 - a)
-    if k > 1 - a: return (1 - a - (1 - k) ** 2 / (2 * a)) / (1 - a)
-    return (k - a / 2) / (1 - a)
+
+CRUISE = .75                   # metres per second: a man nobody hurries
+GATHER, SETTLE = .9, 1.1       # seconds to get going, and to come to a stop
+TRAVEL = LENGTH / CRUISE + (GATHER + SETTLE) / 2
+def _ramp(t, a): u = clamp(t / a); return a * (u ** 3 - u ** 4 / 2) + max(0, t - a)
+def _done(e):
+    """Metres covered at second e."""
+    if e >= TRAVEL: return LENGTH
+    return CRUISE * _ramp(max(0, e), GATHER) if e < TRAVEL - SETTLE else LENGTH - CRUISE * _ramp(TRAVEL - e, SETTLE)
+def _heading(s, w=.12):
+    d = _at(min(LENGTH, s + w)) - _at(max(0, s - w)); return math.atan2(d[0], d[1])
+
+# ── Footsteps: (second it lands, side, seconds the step took). Side 0 is his right ──
+FIRST, PACE, SMALL = .62, .72, .56        # first landing, a walking step, a turning step
+SWING = .66                    # part of a step during which the free foot travels
+HALF = .072                    # feet close together, as under a long robe
+_n = round((TRAVEL - .42 - FIRST) / PACE)
+STEP = (TRAVEL - .42 - FIRST) / _n
+# The last walking step is on the left foot: the right one opens the turn
+BEATS = [(FIRST + i * STEP, (_n - i + 1) % 2, STEP) for i in range(_n + 1)]
+BEATS += [(BEATS[-1][0] + (i + 1) * SMALL, i % 2, SMALL) for i in range(4)]
+TURN = (BEATS[-5][0] + .02, BEATS[-1][0] - .22)
+WALK = BEATS[-1][0] + .12
+FRAMES = PRE + round((WALK + PAUSE + SITTING + REST) * FPS)
 
 def ground(e):
     """Where he is at second e: position on the floor (Blender x, y) and heading (0 = facing the visitor)."""
-    s = pace(clamp(e / WALK)) * LENGTH
-    x, z = _at(s)
-    d = _at(min(LENGTH, s + .06)) - _at(max(0, min(LENGTH, s + .06) - .12))
-    yaw = math.atan2(d[0], d[1]) * (1 - smooth(e, WALK - 1.6, WALK - .05))
-    return np.array([x, -z]), yaw
+    s = _done(e); x, z = _at(s); k = smooth(e, *TURN)
+    x += (PLACE[0] / SCALE - _pts[-1, 0]) * k; z += (PLACE[1] / SCALE - _pts[-1, 1]) * k
+    return np.array([x, -z]), _heading(s) * (1 - k)
 
 def turn(yaw): return Matrix.Rotation(yaw, 3, 'Z')     # positive yaw turns him toward +x
 
-# ── Footsteps ──
-STEP = .66                     # seconds per step
-SWING = .62                    # part of one step during which the free foot travels
-HALF = .095
 SLOPE = math.radians(22)      # of the arms while the robe is put on
-_plants = {0: [], 1: []}       # (time it lands, x, y, yaw)
-def _plant(side, t, at):
+_plants = {0: [], 1: []}       # (second it lands, x, y, yaw, seconds the step took)
+def _plant(side, t, at, dur, half=HALF):
     p, yaw = ground(at)
-    o = turn(yaw) @ Vector((HALF if side else -HALF, -.02, 0))
-    _plants[side].append((t, p[0] + o.x, p[1] + o.y, yaw * 1.0))
-_plant(0, -9, 0); _plant(1, -9, 0)
-_t, _side = .55, 0
-while _t < WALK + .1:
-    _plant(_side, _t, min(WALK, _t + STEP * .52)); _side ^= 1; _t += STEP
-_plant(_side, _t, WALK); _plant(_side ^ 1, _t + STEP * .85, WALK)
-ARRIVED = _t + STEP * .85
+    o = turn(yaw) @ Vector((half if side else -half, -.02, 0))
+    _plants[side].append((t, p[0] + o.x, p[1] + o.y, yaw, dur))
+_plant(0, -9, 0, STEP, .095); _plant(1, -9, 0, STEP, .095)
+for _i, (_t, _side, _dur) in enumerate(BEATS):
+    _last = _i >= len(BEATS) - 2
+    # Each foot lands where his body will be when it passes over it
+    _plant(_side, _t, WALK if _last else _t + _dur * .56, _dur, .13 if _last else HALF)
 
 def foot(side, e):
     """Ankle-ground point, heading, lift, pitch (positive = toe down)."""
     L = _plants[side]
     i = max(k for k in range(len(L)) if L[k][0] <= e)
-    a = L[i]
-    if i + 1 < len(L):
-        b = L[i + 1]
-        start = b[0] - STEP * SWING
-        off = smooth(e, start - .24, start) * .5          # the heel comes off before the foot leaves
-        if e > start:
-            k = (e - start) / (b[0] - start); m = k * k * (3 - 2 * k)
-            far = clamp(math.hypot(b[1] - a[1], b[2] - a[2]) / .5)
-            pitch = lerp(.5, -.22, smooth(k, 0, .75)) * far
-            return Vector((lerp(a[1], b[1], m), lerp(a[2], b[2], m), 0)), lerp(a[3], b[3], m), .075 * math.sin(math.pi * k) * (.45 + .55 * far), pitch
-        return Vector((a[1], a[2], 0)), a[3], 0, off * clamp(math.hypot(b[1] - a[1], b[2] - a[2]) / .5)
-    return Vector((a[1], a[2], 0)), a[3], 0, 0
-def landing(side, e):
-    """1 when the weight is on this side."""
-    ph = (e - .55) / STEP
-    return .5 + .5 * math.cos(math.pi * (ph - (0 if side == 0 else 1)) - .5)
+    a = L[i]; size = lambda p, q: clamp(math.hypot(q[1] - p[1], q[2] - p[2]) / .8)
+    down = -.13 * size(L[i - 1], a) * (1 - smooth(e, a[0], a[0] + .14)) if i else 0      # the heel lands first
+    if i + 1 == len(L): return Vector((a[1], a[2], 0)), a[3], 0, down
+    b = L[i + 1]; far = size(a, b); start = b[0] - b[4] * SWING
+    if e <= start: return Vector((a[1], a[2], 0)), a[3], 0, down + .40 * far * smooth(e, start - .34, start)
+    k = (e - start) / (b[0] - start); m = k * k * (3 - 2 * k)
+    pitch = lerp(.40, -.13, smooth(k, 0, .8)) * far
+    return Vector((lerp(a[1], b[1], m), lerp(a[2], b[2], m), 0)), lerp(a[3], b[3], m), (.022 + .026 * far) * math.sin(math.pi * k), pitch
+
+# The beat his whole body keeps: 0 when the right foot lands, pi when the left one does
+_bt = np.array([b[0] for b in BEATS]); _bp = (np.arange(len(BEATS)) + BEATS[0][1]) * math.pi
+_bs = np.gradient(_bp, _bt)
+def beat(e):
+    if e <= _bt[0]: return _bp[0] + (e - _bt[0]) * _bs[0]
+    if e >= _bt[-1]: return _bp[-1] + (e - _bt[-1]) * _bs[-1]
+    i = int(np.searchsorted(_bt, e, 'right')) - 1; h = _bt[i + 1] - _bt[i]; t = (e - _bt[i]) / h
+    return float((2*t**3 - 3*t*t + 1) * _bp[i] + (t**3 - 2*t*t + t) * h * _bs[i] + (-2*t**3 + 3*t*t) * _bp[i + 1] + (t**3 - t*t) * h * _bs[i + 1])
+def swagger(e):
+    """How much of the walk shows in his body: all of it on the way, less while he turns, none once he stands."""
+    return smooth(e, .05, 1.) * lerp(1, .45, smooth(e, TRAVEL - 1.2, TRAVEL - .1)) * (1 - smooth(e, WALK - .6, WALK + .15))
 
 # ── The solver: every bone gets a world rotation; positions follow from the rest skeleton ──
 def frame_from(d, pole):
@@ -131,15 +148,15 @@ class Rig:
         sit = smoother((e - WALK - PAUSE) / SITTING) if e > WALK + PAUSE else 0.
         raw = clamp((e - WALK - PAUSE) / SITTING)
         g, yaw = ground(max(0, e))
-        walk = smooth(e, .1, .8) * (1 - smooth(e, WALK - .5, WALK + .25))
-        ph = (e - .55) / STEP * math.pi
-        wl, wr = landing(0, e), landing(1, e)
+        walk, ph = swagger(e), beat(e)
+        over = math.sin(ph - .3)                         # which leg carries him: 1 the right, -1 the left
+        lead = math.cos(ph)                              # which hip is ahead, when its foot lands
         T = turn(yaw)
         # Pelvis
         hip = (H['thigh_l'] + H['thigh_r']) / 2
-        bob = walk * (-.030 - .012 * math.cos(2 * ph + .3))
-        sway = walk * .024 * (wr - wl)
-        lean = math.sin(math.pi * raw) ** 1.0 * .55 * (1 - .15 * raw) + walk * .02 + sit * -.07
+        bob = walk * (-.026 - .010 * math.cos(2 * (ph - .4)))
+        sway = -walk * .020 * over
+        lean = math.sin(math.pi * raw) ** 1.0 * .55 * (1 - .15 * raw) + sit * -.07
         tilt = lerp(0, -.10, sit)
         stand = Vector((g[0], g[1], hip.z + .022 + bob)) + T @ Vector((sway, 0, 0))
         # Down and back: a quarter turn about the knees
@@ -147,10 +164,11 @@ class Rig:
         SEAT = Vector((0, .46, SEAT_TOP + .125))
         down = Vector((g[0], g[1] + (SEAT.y) * math.sin(a), lerp(hip.z + .022, SEAT.z, 1 - math.cos(a)) ))
         pel = stand.lerp(down, smooth(raw, 0, .12)) if raw > 0 else stand
-        Rp = T @ Matrix.Rotation(walk * .10 * math.sin(ph + .2), 3, 'Z') @ Matrix.Rotation(walk * .045 * (wl - wr), 3, 'Y') @ Matrix.Rotation(lean * .75 + tilt, 3, 'X')
+        Rp = T @ Matrix.Rotation(walk * .075 * lead, 3, 'Z') @ Matrix.Rotation(walk * .032 * over, 3, 'Y') @ Matrix.Rotation(lean * .75 + tilt, 3, 'X')
         breath = math.sin(max(e, 0) * 1.15)
-        Rc = T @ Matrix.Rotation(-walk * .055 * math.sin(ph + .2), 3, 'Z') @ Matrix.Rotation(-walk * .015 * (wl - wr), 3, 'Y') @ Matrix.Rotation(lean + .012 * breath * 0, 3, 'X')
-        Rh = T @ Matrix.Rotation(lean * .35 + .02, 3, 'X')
+        Rc = T @ Matrix.Rotation(-walk * .045 * lead, 3, 'Z') @ Matrix.Rotation(-walk * .010 * over, 3, 'Y') @ Matrix.Rotation(lean + .012 * breath * 0, 3, 'X')
+        ahead = clamp(ground(max(0, e + .45))[1] - yaw, -.5, .5)       # the eyes go first, the body follows
+        Rh = T @ Matrix.Rotation(ahead, 3, 'Z') @ Matrix.Rotation(lean * .35 + .02, 3, 'X')
         def mix(A, B, t): return A.to_quaternion().slerp(B.to_quaternion(), t).to_matrix()
         R['Root'] = I
         R['pelvis'] = Rp
@@ -165,7 +183,7 @@ class Rig:
         # Legs. MakeHuman's left is +x
         for sfx, side, d in (('_r', 0, -1), ('_l', 1, 1)):
             f, fy, lift, pitch = foot(side, max(e, -1))
-            open_ = sit * .05 * d
+            open_ = sit * .015 * d
             f = f + Vector((open_, 0, 0))
             Rf = turn(fy + d * lerp(.12, .22, sit)) @ Matrix.Rotation(pitch, 3, 'X')
             ankle = H['foot' + sfx]
