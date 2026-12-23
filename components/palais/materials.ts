@@ -27,7 +27,7 @@ export function createMaterials(c: { high: boolean; art: DragonArt; kit: DragonK
   const goldScales = carved(sculpt(kit.skin, { depth: 2.4, soft: 1.5, rough: [0.55, 0.24] }));
   const cuffArt = tex.goldCuff(art);
   const cuff = cutout({ ...matterProps(cuffArt.matter), alphaMap: cuffArt.alpha });
-  const tile = std({ color: '#c47d18', roughness: 0.34, side: THREE.DoubleSide });
+  const tile = std({ color: '#d98d1e', roughness: 0.32, side: THREE.DoubleSide, emissive: '#2a1603' });
   const under = std({ color: '#240a07', roughness: 0.9, side: THREE.DoubleSide });
   const marble = std({ color: '#8d8f96', roughness: 0.72, normalMap: stoneN });
   const bronze = std({

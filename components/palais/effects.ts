@@ -13,7 +13,7 @@ float fbm(vec2 p){ float a = 0.5, s = 0.0; for(int i=0;i<5;i++){ s += a*noise(p)
 
 export const time = { value: 0 };
 
-export const MOON = new THREE.Vector3(-0.47, 0.4, -1).normalize();
+export const MOON = new THREE.Vector3(-0.5, 0.53, -1).normalize();
 
 export function sky() {
   const mat = new THREE.ShaderMaterial({
@@ -27,7 +27,7 @@ export function sky() {
       void main(){
         vec3 d = normalize(vDir);
         float h = max(d.y, 0.0);
-        vec3 col = mix(vec3(0.075,0.026,0.036), vec3(0.018,0.026,0.062), smoothstep(0.0, 0.32, h));
+        vec3 col = mix(vec3(0.062,0.034,0.058), vec3(0.017,0.030,0.078), smoothstep(0.0, 0.26, h));
         col = mix(col, vec3(0.004,0.007,0.02), smoothstep(0.25, 0.9, h));
         vec2 sp = vec2(atan(d.x, -d.z), d.y);
         vec2 g = floor(sp * 190.0); float s = hash(g);

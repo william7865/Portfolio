@@ -6,18 +6,28 @@ import { GlossyFloor } from '../GlossyFloor';
 import { carved, type Workshop } from '../materials';
 import { buildRoof, figureGeometry, type RoofSpec } from '../roof';
 import * as tex from '../textures';
-import { brackets } from '../timber';
-import { TERRACE as P } from '@/lib/palais/rooms';
+import { columnDragon } from '../throne';
+import { beam, brackets } from '../timber';
+import { AVENUE } from '@/lib/palais/court';
+import { GROUND as G, STAIR, TERRACE as P, TIERS } from '@/lib/palais/rooms';
 
-/** The courtyard at night, the gate house and its two leaves, the city behind. */
+/**
+ * The courtyard at night, and what rises at the end of it: three terraces of
+ * marble, a hall with two roofs, its gate between two golden dragons, the city
+ * behind.
+ */
 
-const DOOR_W = 2.8;
-const DOOR_H = 5.4;
-/** Where the two braziers stand, left and right. */
-export const VATS = [-7.6, 7.6];
+const DOOR_W = 3.5;
+const DOOR_H = 7.9;
+/** The front of the hall: its columns, their height, and how far they stand before the wall. */
+const COLS = [4.9, 9.9, 14.6, 19.2, 23.6];
+const COL_H = 8.8;
+const PORCH = 3;
+/** Where the two braziers stand, left and right: on the second terrace, over the first steps. */
+export const VATS: [number, number, number][] = [-7.4, 7.4].map((x) => [x, TIERS[1]!.y, 8.9]);
 
 export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, plaqueMap: THREE.Texture) {
-  const { lacquer, lacquerDark, soot, gold, goldChased, goldBand, tile, under, marble, bronze, painted, jade, azure } = m;
+  const { lacquer, lacquerDark, soot, gold, goldChased, goldBand, goldScales, tile, under, marble, bronze, painted, jade, azure } = m;
   const { warmWindow, warmPaper, redLantern, lattice, tassel, tasselMat } = m;
   const [stoneC, stoneN, stoneA] = m.stone;
   const rnd = random(7);
@@ -34,10 +44,10 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     fx.mountains(-92, 20, 9.2, '#1c0e14', '#08070e')
   );
   const mists: [number, number, number, number, string, number][] = [
-    [-55, 130, 22, 6, '#2c1f2c', 0.6],
-    [-60, 150, 12, 3, '#2a2230', 0.5],
-    [9, 60, 5, 2.5, '#4a4556', 0.3],
-    [19, 60, 4, 2, '#4a4556', 0.26]
+    [-52, 190, 26, 7, '#33233a', 0.62],
+    [-100, 260, 40, 12, '#3a2a40', 0.55],
+    [17.5, 80, 4.4, G + 1.9, '#4a4556', 0.26],
+    [29, 80, 3.6, G + 1.6, '#4a4556', 0.22]
   ];
   mists.forEach(([z, w, h, y, c, o], i) => {
     const m = fx.mist(w, h, c, o, i * 7.3);
@@ -46,7 +56,7 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
   });
   outside.add(fx.skyLanterns(high ? 90 : 45));
   // Beyond the wall the city drowns in mist: sheets lying low, seen from the sky on arrival
-  for (const [y, z, w, d, c, o] of [[3.2, -62, 300, 110, '#8a7598', 0.8], [6.5, -80, 320, 90, '#94788f', 0.55], [1.6, -26, 260, 44, '#6d5c7e', 0.8]] as const) {
+  for (const [y, z, w, d, c, o] of [[3.2, -62, 300, 110, '#8a7598', 0.8], [6.5, -80, 320, 90, '#94788f', 0.55], [1.6, -46, 260, 30, '#6d5c7e', 0.8]] as const) {
     const m = fx.mist(w, d, c, o, y * 5.1);
     m.rotation.x = -Math.PI / 2;
     m.position.set(0, y, z);
@@ -56,8 +66,14 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
 
   await pause();
   // ── Courtyard ────────────────────────────────────────────────────────────
+  const plane = new THREE.PlaneGeometry(150, 118).rotateX(-Math.PI / 2);
+  {
+    // Slabs keep their size, however large the courtyard
+    const uv = plane.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 150) / 120, (uv.getY(i) * 118) / 76);
+  }
   const court = new GlossyFloor(
-    new THREE.PlaneGeometry(120, 76).rotateX(-Math.PI / 2),
+    plane,
     std({
       map: stoneC,
       normalMap: stoneN,
@@ -67,52 +83,77 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
       color: '#7b7d88',
       envMapIntensity: 0.15
     }),
-    { resolution: high ? 420 : 300, strength: 1.25, ripple: 0.035, blur: 0.08, every: 3 }
+    { resolution: high ? 420 : 300, strength: 1.35, ripple: 0.035, blur: 0.08, every: 3 }
   );
-  court.position.set(0, 0, 38);
+  court.position.set(0, G, 63);
   court.receiveShadow = true;
   outside.add(court);
 
-  // Terrace, steps, balustrade
+  // Three terraces, a balustrade around each, and a flight of steps on either side of a carved slab
   const stone = new Pile(high);
-  stone.box(marble, 32, P, 8.6, 0, P / 2, -0.3);
-  // Its coping stops at the doorstep: behind it, the hall has its own floor
-  stone.box(marble, 32.5, 0.16, 4.25, 0, P - 0.06, 2.025);
-  for (const d of [-1, 1]) stone.box(marble, 4.6, 0.16, 4.65, d * 13.95, P - 0.06, -2.425);
-  for (let i = 0; i < 7; i++) {
-    const h = P - (i * P) / 7;
-    stone.box(marble, 9.4, h, 0.4, 0, h / 2, 4.2 + i * 0.4);
-  }
-  for (const d of [-1, 1]) stone.box(marble, 0.5, 0.5, 3.4, d * 4.95, 0.3, 5.6);
-  stone.into(outside);
-  const paving = [stoneC, stoneN, stoneA].map((t) => {
-    const own = t.clone();
-    own.repeat.set(5.9, 0.75);
-    return own;
-  });
-  const flags = solo(
-    new THREE.PlaneGeometry(32, 4.05).rotateX(-Math.PI / 2),
-    std({ map: paving[0]!, normalMap: paving[1]!, roughnessMap: paving[2]!, color: '#a9a4a6', roughness: 0.85 })
-  );
-  flags.position.set(0, P + 0.026, 2.05);
-  flags.receiveShadow = true;
-  outside.add(flags);
-  const slab = solo(new THREE.BoxGeometry(2.4, 0.2, 3.12), [
-    marble, marble, carved(tex.ramp(art), 1.4), marble, marble, marble
-  ]);
-  slab.position.set(0, 0.57, 5.76);
-  slab.rotation.x = 0.405;
-  slab.castShadow = slab.receiveShadow = true;
-  outside.add(slab);
-
+  const paved: THREE.BufferGeometry[] = [];
   const posts: THREE.Matrix4[] = [];
   const rails: THREE.Matrix4[] = [];
-  for (const d of [-1, 1])
-    for (let i = 0; i < 7; i++) {
-      const x = d * (5.0 + i * 1.75);
-      posts.push(mat4(x, P, 3.85));
-      if (i < 6) rails.push(mat4(x + d * 0.875, P, 3.85));
+  const { steps: STEPS, tread: TREAD, wide: WIDE } = STAIR;
+  const GAP = 1.75;
+  const ramps: THREE.Matrix4[] = [];
+  TIERS.forEach(({ front, half, y }, t) => {
+    const below = TIERS[t + 1]?.y ?? G;
+    const rise = y - below;
+    const depth = front + 13;
+    // The top one leaves room for the hall and its own floor
+    if (t) stone.box(marble, half * 2, rise, depth, 0, y - rise / 2, front - depth / 2);
+    else {
+      stone.box(marble, half * 2, rise, front + 0.42, 0, y - rise / 2, (front - 0.42) / 2);
+      for (const d of [-1, 1]) stone.box(marble, half - 12.4, rise, 12.6, d * (12.4 + (half - 12.4) / 2), y - rise / 2, -6.7);
     }
+    // Mouldings, that catch the light of the fires
+    for (const [h, o, up] of [[0.14, 0.22, -0.07], [0.1, 0.12, -0.24], [0.16, 0.26, 0.08 - rise]] as const) {
+      stone.box(marble, half * 2 + o * 2, h, 0.5 + o, 0, y + up, front - 0.25 + o / 2);
+      for (const d of [-1, 1]) stone.box(marble, 0.5 + o, h, depth, d * (half - 0.25 + o / 2), y + up, front - depth / 2);
+    }
+    const flags = new THREE.PlaneGeometry(half * 2, t ? 4.6 : front - 0.02).rotateX(-Math.PI / 2);
+    const uv = flags.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * half * 2) / 5.4, (uv.getY(i) * (t ? 4.6 : front)) / 5.4);
+    paved.push(plain(flags.translate(0, y + 0.012, front - (t ? 2.3 : front / 2))));
+
+    for (let i = 0; i < STEPS; i++) {
+      const h = rise - (i * rise) / STEPS;
+      stone.box(marble, WIDE, h, TREAD, 0, below + h / 2, front + TREAD / 2 + i * TREAD);
+    }
+    const run = STEPS * TREAD;
+    const slope = Math.atan2(rise, run);
+    for (const d of [-1, 1]) stone.box(marble, 0.5, 0.34, Math.hypot(run, rise) + 0.3, d * (WIDE / 2 + 0.25), y - rise / 2 + 0.2, front + run / 2, 0, slope);
+    ramps.push(mat4(0, y - rise / 2 + 0.03, front + run / 2 + 0.06, 0, [1, 1, (Math.hypot(run, rise) + 0.1) / 3.12], slope));
+
+    const edge = front - 0.24;
+    for (const d of [-1, 1]) {
+      const n = Math.floor((half - WIDE / 2 - 0.4) / GAP);
+      for (let i = 0; i <= n; i++) {
+        const x = d * (WIDE / 2 + 0.3 + i * GAP);
+        posts.push(mat4(x, y, edge));
+        if (i < n) rails.push(mat4(x + (d * GAP) / 2, y, edge));
+      }
+      // Down the steps
+      for (const k of [0.98, 0.5, 0.02]) if (k < 0.9) posts.push(mat4(d * (WIDE / 2 + 0.3), below + rise * k + 0.05, front + run * (1 - k) + 0.1, 0, 0.92));
+      for (const k of [0.25, 0.75]) rails.push(mat4(d * (WIDE / 2 + 0.3), below + rise * k + 0.06, front + run * (1 - k), Math.PI / 2, [0.98, 0.92, 1], 0, slope));
+      const back = Math.floor((edge + 7) / GAP);
+      for (let i = 1; i <= back; i++) {
+        posts.push(mat4(d * (WIDE / 2 + 0.3 + n * GAP), y, edge - i * GAP));
+        rails.push(mat4(d * (WIDE / 2 + 0.3 + n * GAP), y, edge - (i - 0.5) * GAP, Math.PI / 2));
+      }
+    }
+  });
+  stone.into(outside);
+  const flags = solo(mergeGeometries(paved), std({ map: stoneC, normalMap: stoneN, roughnessMap: stoneA, color: '#a9a4a6', roughness: 0.85 }));
+  flags.receiveShadow = true;
+  outside.add(flags);
+  const slab = instances(new THREE.BoxGeometry(2.5, 0.2, 3.12), marble, ramps);
+  outside.add(
+    slab,
+    instances(new THREE.PlaneGeometry(2.4, 3.1).rotateX(-Math.PI / 2).translate(0, 0.106, 0), carved(tex.ramp(art), 1.4), ramps, { cast: false })
+  );
+
   const post = mergeGeometries([
     plain(new THREE.BoxGeometry(0.24, 1.0, 0.24).translate(0, 0.5, 0)),
     plain(lathe([[0, 1.0], [0.15, 1.02], [0.11, 1.1], [0.15, 1.22], [0.13, 1.42], [0.05, 1.5], [0, 1.52]], 12))
@@ -126,85 +167,117 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
   outside.add(instances(post, marble, posts), instances(rail, marble, rails));
 
   await pause();
-  // ── The gate house ───────────────────────────────────────────────────────
-  const gate = new Pile(high);
-  const frontCols = [-11.8, -7.6, -3.35, 3.35, 7.6, 11.8];
-  const shaft = new THREE.CylinderGeometry(0.36, 0.4, 5.6, 26).translate(0, 2.8, 0);
-  outside.add(
-    instances(shaft, lacquer, frontCols.map((x) => mat4(x, P, 2.4))),
-    instances(
-      lathe([[0.62, 0], [0.66, 0.1], [0.56, 0.22], [0.44, 0.3], [0.42, 0.36]]),
-      marble,
-      frontCols.map((x) => mat4(x, P, 2.4))
-    ),
-    instances(
-      new THREE.CylinderGeometry(0.385, 0.405, 0.7, 28, 1, true),
-      goldBand,
-      frontCols.flatMap((x) => [mat4(x, P + 0.72, 2.4), mat4(x, P + 5.2, 2.4)])
-    )
-  );
+  // ── The hall ─────────────────────────────────────────────────────────────
+  // Lamps below cannot reach everything under such eaves: its painted wood keeps a little of their light
+  const glowing = (of: THREE.MeshStandardMaterial, color: string, k: number) => {
+    const c = of.clone();
+    c.emissive.set(color).multiplyScalar(k);
+    return c;
+  };
+  const eavesPaint = painted.clone();
+  eavesPaint.emissive.set('#ffb070');
+  eavesPaint.emissiveMap = painted.map;
+  eavesPaint.emissiveIntensity = 0.42;
+  const greens = glowing(jade, '#1d6a50', 0.32);
+  const blues = glowing(azure, '#1d4a86', 0.4);
+  const soffit = glowing(under, '#5a200c', 0.42);
 
-  // Wall either side of the doors: red panels below, lit lattice above
-  for (const d of [-1, 1]) {
-    gate.box(lacquer, 0.55, DOOR_H + 0.7, 0.5, d * (DOOR_W + 0.28), P + (DOOR_H + 0.7) / 2, 0);
-    gate.box(gold, 0.07, DOOR_H + 0.1, 0.56, d * (DOOR_W + 0.034), P + DOOR_H / 2, 0.02);
-    gate.box(lacquerDark, 11.2, 8.8, 0.3, d * (DOOR_W + 6.1), P + 4.4, -0.15);
-    for (let i = 0; i < 4; i++) {
-      const x = d * (4.6 + i * 2.35);
-      gate.box(lacquer, 2.1, 1.5, 0.16, x, P + 0.95, 0.1);
-      gate.box(gold, 1.75, 0.05, 0.18, x, P + 1.5, 0.12);
-      gate.box(gold, 1.75, 0.05, 0.18, x, P + 0.42, 0.12);
-      gate.box(lacquer, 2.2, 0.16, 0.24, x, P + 1.82, 0.12);
-      const w = solo(new THREE.PlaneGeometry(2.05, 3.4), warmPaper);
-      w.position.set(x, P + 3.6, 0.03);
-      outside.add(w);
-      gateBars.push(mat4(x, P + 3.6, 0.1, 0, [2.05, 3.4, 0.08]));
-      gate.box(lacquer, 0.17, 5.4, 0.26, x + d * 1.17, P + 2.7, 0.1);
+  const gate = new Pile(high);
+  const front = COLS.flatMap((x) => [-x, x]);
+  const [LAST] = COLS.slice(-1) as [number];
+  const at = (y: number, k: number | [number, number, number] = 1) => front.map((x) => mat4(x, P + y, PORCH, 0, k));
+  outside.add(
+    instances(new THREE.CylinderGeometry(0.52, 0.57, COL_H, 30).translate(0, COL_H / 2, 0), lacquer, at(0)),
+    instances(lathe([[0.86, 0], [0.92, 0.14], [0.78, 0.3], [0.62, 0.42], [0.59, 0.5]]), marble, at(0)),
+    instances(new THREE.CylinderGeometry(0.55, 0.58, 0.9, 32, 1, true), goldBand, [...at(1), ...at(COL_H - 0.6)])
+  );
+  // The two columns of the gate have a dragon each, mirrored
+  await pause();
+  const coil = columnDragon(kit, high);
+  for (const d of [1, -1])
+    for (const [g, mat] of [[coil.scales, goldScales], [coil.rest, kit.material]] as const) {
+      const mesh = instances(g, mat, [mat4(-COLS[0]!, P + 0.15, PORCH)], { receive: false });
+      mesh.scale.x = d;
+      outside.add(mesh);
     }
+
+  // The wall behind them: panels below, windows of real lattice, and smaller ones above
+  const WALL = COL_H + 0.7;
+  for (const d of [-1, 1]) {
+    gate.box(lacquer, 0.7, WALL, 0.62, d * (DOOR_W + 0.35), P + WALL / 2, 0);
+    gate.box(goldChased, 0.34, DOOR_H, 0.68, d * (DOOR_W + 0.36), P + DOOR_H / 2, 0);
+    gate.box(gold, 0.07, DOOR_H + 0.1, 0.7, d * (DOOR_W + 0.034), P + DOOR_H / 2, 0.02);
+    const from = DOOR_W + 0.5;
+    gate.box(lacquerDark, LAST + 0.6 - from, WALL, 0.3, d * (from + (LAST + 0.6 - from) / 2), P + WALL / 2, -0.15);
+    gate.box(lacquerDark, 0.4, WALL, PORCH, d * (LAST + 0.4), P + WALL / 2, PORCH / 2);
+    COLS.slice(1).forEach((x1, i) => {
+      const x0 = i ? COLS[i]! : DOOR_W + 0.9;
+      const w = x1 - x0 - 0.5;
+      const x = d * (x0 + x1) * 0.5;
+      gate.box(lacquer, 0.44, WALL, 0.4, d * x1, P + WALL / 2, 0.1);
+      gate.box(lacquer, w, 1.7, 0.2, x, P + 1.05, 0.1);
+      const n = Math.max(1, Math.round(w / 2));
+      for (let k = 0; k < n; k++) gate.box(goldChased, w / n - 0.36, 0.95, 0.24, x - w / 2 + ((k + 0.5) * w) / n, P + 1.05, 0.1);
+      for (const y of [2.02, 6.75, 8.9]) gate.box(lacquer, w + 0.1, 0.22, 0.3, x, P + y, 0.12);
+      for (const y of [2.16, 6.9]) gate.box(gold, w, 0.05, 0.32, x, P + y, 0.12);
+      for (const [y, h] of [[4.4, 4.5], [7.85, 1.8]] as const) {
+        const pane = solo(new THREE.PlaneGeometry(w, h), warmPaper);
+        pane.position.set(x, P + y, 0.03);
+        outside.add(pane);
+        for (let k = 0; k < n; k++) {
+          const cx = x - w / 2 + ((k + 0.5) * w) / n;
+          gateBars.push(mat4(cx, P + y, 0.1, 0, [w / n, h, 0.08]));
+          if (k) gate.box(lacquer, 0.14, h, 0.2, x - w / 2 + (k * w) / n, P + y, 0.12);
+        }
+      }
+    });
   }
-  // Lintel with its four gold pegs, threshold
-  gate.box(lacquer, 6.3, 0.62, 0.6, 0, P + DOOR_H + 0.33, 0);
-  gate.box(gold, 6.3, 0.07, 0.64, 0, P + DOOR_H + 0.05, 0);
-  gate.box(lacquer, 5.6, 0.2, 0.42, 0, P + 0.1, 0.05);
-  gate.box(gold, 5.6, 0.04, 0.44, 0, P + 0.2, 0.05);
-  for (const x of [-2.1, -0.7, 0.7, 2.1])
-    gate.add(
-      goldChased,
-      new THREE.CylinderGeometry(0.2, 0.23, 0.36, 6).rotateX(Math.PI / 2),
-      mat4(x, P + DOOR_H + 0.36, 0.42)
-    );
-  // Upper storey
-  gate.box(lacquerDark, 22.4, 3.2, 4.4, 0, 11.5, 0);
-  for (let i = 0; i <= 8; i++) gate.box(lacquer, 0.3, 2.4, 0.3, -11 + i * 2.75, 11.2, 2.25);
-  gate.box(lacquer, 22.6, 0.22, 0.4, 0, 10.45, 2.3);
+  // Lintel with its gold pegs, threshold
+  gate.box(lacquer, DOOR_W * 2 + 1.4, 1.5, 0.66, 0, P + DOOR_H + 0.78, 0);
+  gate.box(goldChased, DOOR_W * 2 + 0.6, 0.6, 0.72, 0, P + DOOR_H + 1.02, 0);
+  gate.box(gold, DOOR_W * 2 + 0.8, 0.09, 0.74, 0, P + DOOR_H + 0.05, 0);
+  gate.box(lacquer, DOOR_W * 2, 0.2, 0.46, 0, P + 0.1, 0.05);
+  gate.box(gold, DOOR_W * 2, 0.04, 0.48, 0, P + 0.2, 0.05);
+  for (const x of [-2.6, -0.87, 0.87, 2.6])
+    gate.add(goldChased, new THREE.CylinderGeometry(0.24, 0.28, 0.42, 6).rotateX(Math.PI / 2), mat4(x, P + DOOR_H + 0.42, 0.5));
+  // The ceiling of the porch
+  gate.box(soffit, LAST * 2 + 1, 0.12, PORCH + 0.6, 0, P + WALL + 0.1, PORCH / 2);
+  for (let i = 0; i < 24; i++) gate.box(lacquer, 0.16, 0.2, PORCH, -LAST + (i + 0.5) * ((LAST * 2) / 24), P + WALL, PORCH / 2);
+
+  // Upper storey, set back between the two roofs
+  const FLOOR = 13.6;
+  // Its walls go up into the roof: nothing shows between them
+  gate.box(lacquerDark, LAST * 2, 7.9, 0.4, 0, FLOOR + 3.85, PORCH - 0.35);
+  for (const d of [-1, 1]) gate.box(lacquerDark, 0.4, 7.9, 14, d * LAST, FLOOR + 3.85, PORCH - 7.3);
+  gate.box(lacquer, LAST * 2 + 0.2, 0.26, 0.5, 0, FLOOR + 0.75, PORCH - 0.05);
+  gate.box(lacquer, LAST * 2 + 0.2, 0.22, 0.44, 0, FLOOR + 3.1, PORCH - 0.05);
+  const UP = 16;
+  const wide = (LAST * 2) / UP;
+  const matt = std({ color: '#7a0e08', roughness: 0.75 });
+  for (let i = 0; i <= UP; i++) gate.box(matt, 0.36, 3.4, 0.36, -LAST + i * wide, FLOOR + 1.9, PORCH);
+  for (let i = 0; i < UP; i++) {
+    if (Math.abs(i - (UP - 1) / 2) < 1) continue;
+    const x = -LAST + (i + 0.5) * wide;
+    const pane = solo(new THREE.PlaneGeometry(wide - 0.4, 2.1), warmPaper);
+    pane.position.set(x, FLOOR + 1.93, PORCH - 0.12);
+    outside.add(pane);
+    gateBars.push(mat4(x, FLOOR + 1.93, PORCH - 0.07, 0, [wide - 0.4, 2.1, 0.06]));
+  }
   gate.into(outside);
-  for (let i = 0; i < 8; i++) {
-    if (i === 3 || i === 4) continue;
-    const w = solo(new THREE.PlaneGeometry(2.3, 1.5), warmPaper);
-    w.position.set(-9.625 + i * 2.75, 11.3, 2.22);
-    outside.add(w);
-    gateBars.push(mat4(-9.625 + i * 2.75, 11.3, 2.26, 0, [2.3, 1.5, 0.06]));
-  }
   outside.add(instances(lattice, lacquerDark, gateBars, { cast: false }));
 
-  // Painted beams under both roofs
-  const beam = (w: number, h: number, y: number, z: number, n: number) => {
-    const g = new THREE.BoxGeometry(w, h, 0.42);
-    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n);
-    const m = solo(g, painted);
-    m.position.set(0, y, z);
-    m.castShadow = true;
-    return m;
-  };
-  outside.add(beam(24.6, 0.86, P + 6.02, 2.4, 5), beam(23, 0.5, 12.15, 2.36, 6));
-
-  // Bracket sets (dougong)
-  const bracketAt = [
-    ...Array.from({ length: 17 }, (_, i) => mat4(-11.8 + i * 1.475, P + 6.45, 2.4)),
-    ...Array.from({ length: 16 }, (_, i) => mat4(-11.2 + i * 1.493, 12.35, 2.4, 0, 0.75))
+  // Painted beams and brackets under both roofs
+  outside.add(
+    instances(beam(1, 1.05, 0.5), eavesPaint, [
+      ...Array.from({ length: 9 }, (_, i) => mat4((i - 4) * 5.3, P + COL_H + 0.05, PORCH, 0, [5.3, 1, 1])),
+      ...Array.from({ length: 11 }, (_, i) => mat4((i - 5) * 4.3, FLOOR + 3.75, PORCH, 0, [4.3, 0.82, 1]))
+    ])
+  );
+  const sets = [
+    ...Array.from({ length: 35 }, (_, i) => mat4((i - 17) * 1.38, P + COL_H + 0.58, PORCH, 0, 1.08)),
+    ...Array.from({ length: 35 }, (_, i) => mat4((i - 17) * 1.38, FLOOR + 4.16, PORCH, 0, 0.94))
   ];
-  for (const [m, g] of brackets({ azure, jade, gold })) outside.add(instances(g, m, bracketAt, { cast: false }));
+  for (const [mat, g] of brackets({ azure: blues, jade: greens, gold })) outside.add(instances(g, mat, sets, { cast: false }));
 
   // Roofs
   const capGeo = mergeGeometries([
@@ -220,43 +293,57 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
       g.add(instances(geo, m, at, { cast: cast && !spec.simple, receive: !spec.simple }));
     };
     add(r.tiles, tile);
-    add(r.under, under, false);
+    add(r.under, spec.simple ? under : soffit, false);
     add(r.ridges, tile);
     if (!spec.simple) {
-      g.add(instances(capGeo, gold, r.caps, { cast: false }));
-      g.add(instances(rafterGeo, jade, r.rafters, { cast: false }));
-      g.add(instances(figureGeo, tile, r.figures, { cast: false }));
+      const there = (small: THREE.Matrix4[]) => at.flatMap((a) => small.map((x) => a.clone().multiply(x)));
+      g.add(instances(capGeo, gold, there(r.caps), { cast: false }));
+      g.add(instances(rafterGeo, greens, there(r.rafters), { cast: false }));
+      g.add(instances(figureGeo, tile, there(r.figures), { cast: false }));
     }
     outside.add(g);
   };
   roof(
-    { topX: 11.6, topZ: 2.7, eaveX: 15.2, eaveZ: 5.8, yTop: 10.2, yEave: 8.5, lift: 1.0, skirt: true },
-    mat4(0, 0, 0)
+    { topX: LAST + 0.1, topZ: 9.4, eaveX: 28.4, eaveZ: 13.6, yTop: FLOOR + 0.4, yEave: 11.5, lift: 1.5, pitch: 0.5, skirt: true, sides: [0, 1, 3] },
+    mat4(0, 0, -6)
   );
-  roof({ topX: 8.8, topZ: 0.14, eaveX: 14.4, eaveZ: 5.5, yTop: 17.4, yEave: 13.05, lift: 1.25 }, mat4(0, 0, 0));
-  // The hall's own roof looming behind
+  roof({ topX: 15.5, topZ: 0.16, eaveX: 27, eaveZ: 13.2, yTop: 32, yEave: 18.9, lift: 2.3, pitch: 0.6 }, mat4(0, 0, -6));
+  // The long roof over the nave, behind; and the next hall, larger still, in the mist
   roof(
-    { topX: 17, topZ: 0.2, eaveX: 26, eaveZ: 19, yTop: 31, yEave: 17, lift: 2.6, pitch: 0.95, simple: true },
-    mat4(0, 0, -27)
+    { topX: 15, topZ: 0.2, eaveX: 25, eaveZ: 17, yTop: 29.5, yEave: 18.5, lift: 2, pitch: 0.95, simple: true },
+    mat4(0, 0, -33)
   );
+  const BEHIND = -92;
+  roof(
+    { topX: 30, topZ: 12, eaveX: 40, eaveZ: 19, yTop: 27, yEave: 21, lift: 2.6, pitch: 1.1, skirt: true, simple: true },
+    mat4(0, 0, BEHIND)
+  );
+  roof({ topX: 23, topZ: 0.3, eaveX: 37, eaveZ: 18, yTop: 56, yEave: 34, lift: 3.6, pitch: 1.1, simple: true }, mat4(0, 0, BEHIND));
 
   // Its walls, around the room one walks into
   const masonry = std({ color: '#2c2027', roughness: 0.9 });
   const shell = new Pile();
-  shell.box(lacquerDark, 40, 2, 28, 0, 18.4, -27);
+  shell.box(lacquerDark, 40, 1.4, 30, 0, 18, -33);
   for (const d of [-1, 1]) {
-    shell.box(lacquerDark, 7.6, 11.6, 28, d * 16.2, 5.8, -27);
+    shell.box(lacquerDark, 7.6, 17, 28, d * 16.2, 9.6, -33);
     // The plinth stays outside the walls: across the room it would hide the hall floor
-    shell.box(masonry, 9.6, 1.6, 34, d * 17.2, 0.8, -29.5);
+    shell.box(masonry, 9.6, 3.6, 40, d * 17.2, -0.6, -28);
   }
-  for (let i = 0; i <= 10; i++) shell.box(lacquer, 0.5, 5.6, 0.5, -19.5 + i * 3.9, 14.3, -12.9);
+  shell.box(lacquerDark, 66, 30, 26, 0, 15, BEHIND);
+  shell.box(masonry, 96, 8, 46, 0, 1, BEHIND);
   shell.into(outside, { cast: false, receive: false });
+  const far = instances(
+    new THREE.PlaneGeometry(4.2, 4),
+    warmWindow,
+    Array.from({ length: 11 }, (_, i) => mat4((i - 5) * 5.6, 30.2, BEHIND + 13.1)),
+    { cast: false, receive: false }
+  );
+  outside.add(far);
 
   // The rest of the city: pavilions fading into the mist
   const city = [
     [36, -40, 1.0], [60, -34, 1.15], [84, -50, 1.3], [48, -66, 1.25], [24, -72, 1.1], [108, -40, 1.1], [72, -84, 1.5], [34, -98, 1.5]
   ].flatMap(([x, z, k]) => [mat4(-x!, 0, z!, 0.12, k), mat4(x!, 0, z!, -0.12, k)]);
-  city.push(mat4(0, 0, -92, 0, [2.1, 1.9, 1.9]));
   roof({ topX: 7.4, topZ: 0.2, eaveX: 12, eaveZ: 8, yTop: 13, yEave: 7.4, lift: 1.5, pitch: 0.95, simple: true }, ...city);
   roof({ topX: 5, topZ: 0.16, eaveX: 7.6, eaveZ: 4.6, yTop: 18.4, yEave: 14.6, lift: 1.2, pitch: 0.95, simple: true }, ...city.filter((_, i) => i % 3 !== 1));
   const no = { cast: false, receive: false };
@@ -271,7 +358,7 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     )
   );
   const land = solo(new THREE.PlaneGeometry(700, 260).rotateX(-Math.PI / 2), std({ color: '#120b12', roughness: 1 }));
-  land.position.set(0, -0.05, -131);
+  land.position.set(0, G - 0.05, -119);
   outside.add(land);
 
   // Plaque between the two roofs
@@ -287,50 +374,56 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     }),
     gold
   ]);
-  board.position.set(0, 11.45, 3.05);
+  board.position.set(0, FLOOR + 1.95, PORCH + 0.75);
   board.rotation.x = 0.16;
+  board.scale.setScalar(1.55);
   outside.add(board);
 
-  // Enclosure walls and corner towers
-  const enclosure = new Pile();
-  const rods: THREE.Matrix4[] = [];
-  for (const d of [-1, 1]) {
-    enclosure.box(lacquerDark, 50, 5.6, 1.1, d * 40, 2.8, -1.2);
-    enclosure.box(marble, 50, 0.8, 1.3, d * 40, 0.4, -1.2);
-    const cap = new THREE.CylinderGeometry(0.02, 1.15, 0.85, 4, 1).rotateY(Math.PI / 4);
-    enclosure.add(tile, cap, mat4(d * 40, 6.0, -1.2, 0, [31, 1, 1]));
-    for (let i = 0; i < 90; i++) rods.push(mat4(d * (15.4 + i * 0.55), 5.98, -0.78, 0, 1, 0.82));
-  }
-  enclosure.into(outside);
-  outside.add(instances(new THREE.CylinderGeometry(0.1, 0.1, 1.15, 7), tile, rods, { cast: false }));
-  for (const d of [-1, 1]) {
-    const t = new Pile();
-    const x = d * 37;
-    const z = -20;
-    t.box(masonry, 13, 8, 13, x, 4, z);
-    t.box(marble, 13.6, 0.5, 13.6, x, 8, z);
-    t.box(marble, 13.4, 0.3, 13.4, x, 1.2, z);
-    t.box(lacquerDark, 9, 5, 9, x, 10.5, z);
-    t.box(lacquerDark, 6.6, 4, 6.6, x, 16.4, z);
-    t.into(outside, { cast: false, receive: false });
-    for (const [w, y, zz] of [[7.6, 10.6, 4.55], [5.4, 16.2, 3.35]] as const) {
-      const pane = solo(new THREE.PlaneGeometry(w, 2.4), warmWindow);
-      pane.position.set(x, y, z + zz);
-      outside.add(pane);
+  // Long galleries on both sides of the courtyard, and towers at its corners
+  const wings = [-1, 1].map((d) => mat4(d * 47, 0, 34, d * (Math.PI / 2)));
+  roof({ topX: 40, topZ: 0.2, eaveX: 44, eaveZ: 6.6, yTop: 9.4, yEave: 5, lift: 0.9, pitch: 0.95, simple: true }, ...wings);
+  outside.add(
+    instances(merged(new THREE.BoxGeometry(84, 2.2, 11).translate(0, G + 1.1, 0), new THREE.BoxGeometry(85, 0.3, 11.6).translate(0, G + 2.2, 0)), marble, wings, no),
+    instances(new THREE.BoxGeometry(82, 6, 8).translate(0, 2.4, 0), lacquerDark, wings, no),
+    instances(
+      merged(...Array.from({ length: 20 }, (_, i) => new THREE.PlaneGeometry(2.9, 3).rotateY(Math.PI).translate((i - 9.5) * 4.1, 2.2, -4.05))),
+      warmWindow,
+      wings,
+      no
+    )
+  );
+  const towers = [-1, 1].map((d) => mat4(d * 42, 0, -14));
+  outside.add(
+    instances(new THREE.BoxGeometry(15, 12, 15).translate(0, G + 6, 0), masonry, towers, no),
+    instances(merged(new THREE.BoxGeometry(15.8, 0.5, 15.8).translate(0, G + 12, 0), new THREE.BoxGeometry(15.4, 0.4, 15.4).translate(0, G + 2, 0)), marble, towers, no),
+    instances(merged(new THREE.BoxGeometry(10.4, 5, 10.4).translate(0, 12, 0), new THREE.BoxGeometry(7.6, 4.4, 7.6).translate(0, 18.6, 0)), lacquerDark, towers, no),
+    instances(merged(new THREE.PlaneGeometry(8.8, 2.6).translate(0, 12, 5.25), new THREE.PlaneGeometry(6.2, 2.4).translate(0, 18.4, 3.85)), warmWindow, towers, no)
+  );
+  roof({ topX: 3.9, topZ: 3.9, eaveX: 8.8, eaveZ: 8.8, yTop: 17, yEave: 14.2, lift: 1.5, pitch: 0.8, skirt: true, simple: true }, ...towers);
+  roof({ topX: 1.8, topZ: 0.2, eaveX: 7, eaveZ: 7, yTop: 26, yEave: 20.6, lift: 1.7, pitch: 0.8, simple: true }, ...towers);
+
+  // Pagodas over the city, a lamp at every floor
+  const floors: THREE.Matrix4[] = [];
+  for (const [x, z, k] of [[-58, -96, 1.25], [66, -118, 1.5], [104, -88, 1.1], [-112, -120, 1.5]] as const)
+    for (let i = 0; i < 7; i++) {
+      const s = k * (1 - i * 0.085);
+      floors.push(mat4(x, k * (2 + i * 5.1 - i * i * 0.13), z, 0.3, [s, k * (1 - i * 0.045), s]));
     }
-    roof({ topX: 3.4, topZ: 3.4, eaveX: 7.6, eaveZ: 7.6, yTop: 15, yEave: 12.6, lift: 1.3, pitch: 0.8, skirt: true, simple: true }, mat4(x, 0, z));
-    roof({ topX: 1.6, topZ: 0.2, eaveX: 6, eaveZ: 6, yTop: 22.6, yEave: 18, lift: 1.4, pitch: 0.8, simple: true }, mat4(x, 0, z));
-  }
+  roof({ topX: 3.4, topZ: 3.4, eaveX: 7.2, eaveZ: 7.2, yTop: 5.6, yEave: 3.9, lift: 1.1, pitch: 0.9, skirt: true, simple: true }, ...floors);
+  outside.add(
+    instances(new THREE.BoxGeometry(7.4, 4.4, 7.4).translate(0, 2, 0), lacquerDark, floors, no),
+    instances(merged(...[-2.1, 0, 2.1].map((x) => new THREE.PlaneGeometry(1.5, 2.1).translate(x, 2, 3.74))), warmWindow, floors, no)
+  );
 
   await pause();
   // ── Doors ────────────────────────────────────────────────────────────────
   const studs: THREE.Matrix4[] = [];
   for (let i = 0; i < 9; i++)
     for (let j = 0; j < 9; j++) {
-      const x = 0.3 + i * 0.272;
-      const y = 0.52 + j * 0.545;
-      if (i >= 7 && Math.abs(y - 2.7) < 0.4) continue;
-      studs.push(mat4(x, y, 0.1));
+      const x = 0.36 + i * 0.342;
+      const y = 0.76 + j * 0.8;
+      if (i >= 7 && Math.abs(y - 3.96) < 0.5) continue;
+      studs.push(mat4(x, y, 0.1, 0, 1.3));
     }
   const studGeo = mergeGeometries([
     plain(new THREE.SphereGeometry(0.085, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 1.15)),
@@ -357,7 +450,8 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     p.into(inner);
     inner.add(instances(studGeo, gold, studs));
     const k = knocker();
-    k.position.set(DOOR_W - 0.42, 2.72, 0.1);
+    k.position.set(DOOR_W - 0.55, 3.9, 0.1);
+    k.scale.setScalar(1.3);
     inner.add(k);
     // The right leaf is the left one mirrored
     if (side === 1) inner.scale.x = -1;
@@ -370,13 +464,14 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
   const leftLeaf = leaf(-1);
   const rightLeaf = leaf(1);
   const through = fx.doorGlow();
-  through.mesh.position.set(0, P + 2.9, 0.5);
+  through.mesh.position.set(0, P + 4.1, 0.5);
+  through.mesh.scale.set(1.25, 1.42, 1);
   outside.add(through.mesh);
 
   await pause();
   // ── Things in the courtyard ──────────────────────────────────────────────
   const hanging: THREE.Group[] = [];
-  for (const [x, y, s] of [[-5.5, 6.1, 1], [5.5, 6.1, 1], [-9.7, 6.1, 0.86], [9.7, 6.1, 0.86]] as const) {
+  for (const [x, y, s] of [-1, 1].flatMap((d) => [7.4, 12.25, 16.9, 21.4].map((c, i) => [d * c, P + 7.1, 1.45 - i * 0.08] as const))) {
     const g = new THREE.Group();
     const body = solo(new THREE.SphereGeometry(0.72, 28, 18).scale(1, 0.84, 1), redLantern);
     const p = new Pile();
@@ -388,7 +483,7 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     g.add(body);
     // Swings from its hook
     const hook = new THREE.Group();
-    hook.position.set(x, y + 1.6, 3.5);
+    hook.position.set(x, y + 1.6 * s, PORCH + 1.5);
     g.position.y = -1.6;
     g.scale.setScalar(s);
     hook.add(g);
@@ -400,30 +495,27 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     [[0, 0], [0.5, 0], [0.55, 0.08], [0.78, 0.35], [0.98, 0.8], [1.0, 1.05], [0.9, 1.25], [1.02, 1.32], [1.04, 1.42], [0.92, 1.42], [0.84, 1.25], [0, 1.2]],
     36
   );
-  const vats = VATS;
-  outside.add(instances(vat, bronze, vats.map((x) => mat4(x, 0.18, 9.6))));
+  const K = 1.25;
   outside.add(
-    instances(
-      lathe([[0, 0], [0.9, 0], [0.9, 0.12], [0.74, 0.2], [0, 0.2]]),
-      marble,
-      vats.map((x) => mat4(x, 0, 9.6))
-    )
+    instances(vat, bronze, VATS.map(([x, y, z]) => mat4(x, y + 0.22, z, 0, K))),
+    instances(lathe([[0, 0], [0.9, 0], [0.9, 0.12], [0.74, 0.2], [0, 0.2]]), marble, VATS.map(([x, y, z]) => mat4(x, y, z, 0, K)))
   );
-  const fires = vats.map((x) => {
+  const fires = VATS.map(([x, y, z]) => {
     const f = fx.flame();
-    f.position.set(x, 1.32, 9.6);
+    f.position.set(x, y + 1.75, z);
+    f.scale.setScalar(1.35);
     outside.add(f);
     return f;
   });
   outside.add(
-    ...vats.map((x) =>
+    ...VATS.map(([x, y, z]) =>
       fx.drift({
-        count: 40,
-        box: [2.4, 6, 2.4],
-        center: [x, 4.4, 9.6],
-        velocity: [0.1, 1.3, 0],
-        sway: 0.25,
-        size: 0.05,
+        count: 60,
+        box: [3, 9, 3],
+        center: [x, y + 6, z],
+        velocity: [0.1, 1.5, 0],
+        sway: 0.3,
+        size: 0.06,
         color: [5, 1.8, 0.5],
         opacity: 1,
         sprite: glow
@@ -431,8 +523,27 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     )
   );
 
+  // Two pillars of white marble, a dragon wound around each, at the head of the avenue
+  const pillars = [mat4(-13.2, G, 21.5, 0, 1.12)];
+  const pillar = merged(
+    new THREE.CylinderGeometry(0.56, 0.62, 8.2, 28).translate(0, 4.5, 0),
+    lathe([[1.5, 0], [1.5, 0.35], [1.3, 0.45], [1.3, 0.8], [1.0, 0.95], [0.72, 1.25], [0.62, 1.4]], 8),
+    lathe([[0.56, 8.4], [0.95, 8.65], [0.98, 8.85], [0.6, 9.0], [0.7, 9.2], [0.3, 9.5], [0.34, 9.75], [0, 10.1]], 20),
+    new THREE.BoxGeometry(2.9, 0.62, 0.2).translate(0.35, 7.5, 0),
+    new THREE.SphereGeometry(0.42, 16, 10).scale(1, 1, 0.34).translate(1.85, 7.65, 0),
+    new THREE.SphereGeometry(0.34, 16, 10).scale(1, 1, 0.34).translate(-1.15, 7.4, 0)
+  );
+  const whiteMarble = std({ color: '#c9c4c2', roughness: 0.66, normalMap: marble.normalMap });
+  const carvedMarble = std({ color: '#dcd6d2', roughness: 0.6, normalMap: goldScales.normalMap, normalScale: new THREE.Vector2(0.7, 0.7) });
+  for (const d of [1, -1])
+    for (const [g, mat] of [[pillar, whiteMarble], [coil.scales, carvedMarble], [coil.rest, carvedMarble]] as const) {
+      const mesh = instances(g, mat, g === pillar ? pillars : pillars.map((p) => p.clone().multiply(mat4(0, 0.4, 0))));
+      mesh.scale.x = d;
+      outside.add(mesh);
+    }
+
   // Stone lanterns lining the approach
-  const lampAt = [13.5, 19.5, 25.5].flatMap((z) => [mat4(-6.2, 0, z), mat4(6.2, 0, z)]);
+  const lampAt = [20.5, 27, 33.5, 40, 46.5].flatMap((z) => [mat4(-5.6, G, z), mat4(5.6, G, z)]);
   outside.add(
     instances(
       mergeGeometries([
@@ -459,6 +570,23 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     )
   );
 
+  // The lanterns of those who line the avenue
+  const held = AVENUE.map((c) => mat4(c.x + Math.sin(c.ry) * 0.5, P + c.y + 1.36, c.z + Math.cos(c.ry) * 0.5, 0.4, 0.62));
+  outside.add(
+    instances(new THREE.CylinderGeometry(0.33, 0.27, 0.72, 6, 1, true), m.paperLantern, held, { cast: false }),
+    instances(
+      merged(
+        new THREE.CylinderGeometry(0.16, 0.4, 0.13, 6).translate(0, 0.42, 0),
+        new THREE.CylinderGeometry(0.29, 0.2, 0.09, 6).translate(0, -0.4, 0),
+        new THREE.TorusGeometry(0.1, 0.018, 6, 16).translate(0, 0.56, 0)
+      ),
+      gold,
+      held,
+      { cast: false }
+    ),
+    instances(tassel.clone().scale(0.6, 0.6, 0.6).translate(0, -0.42, 0), tasselMat, held, { cast: false })
+  );
+
   // Plum trees in bloom, framing the view
   const twigs: THREE.Matrix4[] = [];
   const blooms: THREE.Matrix4[] = [];
@@ -482,8 +610,8 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
       grow(to, d, len * (0.68 + rnd() * 0.2), rad * 0.68, depth - 1, lean * 0.8);
     }
   };
-  grow(new THREE.Vector3(-12.4, 0, 20.5), new THREE.Vector3(0.18, 1, 0.1).normalize(), 2.5, 0.27, 6, 0.3);
-  grow(new THREE.Vector3(12.8, 0, 17), new THREE.Vector3(-0.2, 1, 0.1).normalize(), 2.6, 0.27, 6, -0.3);
+  grow(new THREE.Vector3(-14.6, G, 32), new THREE.Vector3(0.18, 1, 0.1).normalize(), 2.9, 0.3, 6, 0.3);
+  grow(new THREE.Vector3(14.8, G, 30), new THREE.Vector3(-0.2, 1, 0.1).normalize(), 3, 0.3, 6, -0.3);
   const flower = document.createElement('canvas');
   flower.width = flower.height = 64;
   {
@@ -506,7 +634,7 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
   const flowerMap = new THREE.CanvasTexture(flower);
   flowerMap.colorSpace = THREE.SRGBColorSpace;
   outside.add(
-    instances(new THREE.CylinderGeometry(0.72, 1, 1, 7), soot, twigs),
+    instances(new THREE.CylinderGeometry(0.72, 1, 1, 7), soot, twigs, { cast: false }),
     instances(
       new THREE.PlaneGeometry(0.23, 0.23),
       cutout({
@@ -522,8 +650,8 @@ export async function buildGate({ high, m, art, kit, glow, pause }: Workshop, pl
     ),
     fx.drift({
       count: high ? 170 : 70,
-      box: [34, 13, 34],
-      center: [0, 5.5, 20],
+      box: [38, 15, 40],
+      center: [0, 4, 30],
       velocity: [0.55, -0.62, 0.25],
       sway: 0.5,
       size: 0.13,

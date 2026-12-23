@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOWS, COURT, gestureAt, greeting, KNEELS, STANDS, type Courtier } from '@/lib/palais/court';
+import { AVENUE, BOWS, COURT, gestureAt, greeting, KNEELS, STANDS, type Courtier } from '@/lib/palais/court';
 import type { Steps } from '@/lib/palais/entrance';
 import { std } from './build';
 import { time } from './effects';
@@ -246,8 +246,11 @@ function figures(pack: Pack, map: THREE.Texture, most: number) {
 
 type Person = Courtier & { matrix: THREE.Matrix4; gesture: number; bend: number; face: number; own: number; silk: THREE.Color; shade: THREE.Matrix4 };
 
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
+
 export function createCourt({ fine, light, map }: CourtPack, high: boolean, floor: number, glow: THREE.Texture) {
-  const people: Person[] = COURT.filter((c, i) => high || c.rank === 'servant' || i % 4 < 2).map((c, i) => {
+  const indoors = COURT.filter((c, i) => high || c.rank === 'servant' || i % 4 < 2);
+  const people: Person[] = [...indoors, ...AVENUE].map((c, i) => {
     const own = (i * 0.618) % 1;
     const s = SCALE * (0.97 + 0.07 * ((i * 0.37) % 1));
     const silk = SILK[c.rank];
@@ -294,15 +297,23 @@ export function createCourt({ fine, light, map }: CourtPack, high: boolean, floo
      * @param e seconds since the emperor set off, or -1
      * @param waiting he is already seated: so they are on their knees
      * @param still without motion
+     * @param seen  which of them may be in sight
      */
-    update(t: number, e: number, steps: Steps, waiting: boolean, still: boolean, eye: THREE.Vector3) {
+    update(t: number, e: number, steps: Steps, waiting: boolean, still: boolean, eye: THREE.Vector3, seen: { hall: boolean; avenue: boolean }) {
       const dt = Math.min(0.05, Math.max(0, t - last));
       last = t;
       const close: Person[] = [];
       const others: Person[] = [];
       people.forEach((p, i) => {
+        const inside = i < indoors.length;
+        if (!(inside ? seen.hall : seen.avenue)) {
+          p.gesture = STANDS;
+          shades.setMatrixAt(i, NOWHERE);
+          return;
+        }
         const away = Math.hypot(eye.x - p.x, eye.z - p.z);
-        if (waiting && e >= 0) p.gesture = KNEELS;
+        if (!inside) p.gesture = STANDS;
+        else if (waiting && e >= 0) p.gesture = KNEELS;
         else if (e >= 0) p.gesture = Math.max(gestureAt(e - p.own * 0.5, p.far, steps), Math.min(p.gesture, KNEELS) * (e < 3 ? 1 : 0));
         // Once he has gone, they stand up again, unless nobody is there to see it
         else p.gesture = still || away > 26 ? STANDS : Math.max(STANDS, p.gesture - dt * 1.3);

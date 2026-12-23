@@ -7,6 +7,7 @@ import { ToneMappingMode, type EffectComposer as Composer } from 'postprocessing
 import * as THREE from 'three';
 import { buildWorld, type Tier, type World } from './world';
 import { breathe, compile, compileMaterials, materialsOf } from './compile';
+import type { Steps } from '@/lib/palais/entrance';
 import { bars, FILM_FROM, filmAt, filmLength, type Frame } from '@/lib/palais/film';
 import { stillAt, viewAt } from '@/lib/palais/path';
 import { createSharpness } from '@/lib/palais/sharpness';
@@ -21,6 +22,9 @@ export type Moment = {
   sheet: number;
   /** 0 → 1: the black bars of the film. */
   bars: number;
+  /** How far into the film, in seconds, or -1; and how long the emperor walks, stands, sits down. */
+  film: number;
+  steps: Steps | null;
 };
 
 type Props = {
@@ -45,7 +49,7 @@ type Props = {
   onFail: () => void;
 };
 
-const ARRIVAL_SECONDS = 5.2;
+const ARRIVAL_SECONDS = 7.5;
 /** Beyond this many screens, one does not run across the palace: one is simply there. */
 const JUMP = 2;
 const DARK_SECONDS = 0.2;
@@ -241,7 +245,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     s.yaw = yaw;
     placeCamera(camera, s.u, arrival, gaze, still ? 0 : t, { audience: s.audience, film, held: s.held, lean: still ? 0 : s.lean });
     world.update(t, s.u, camera, gaze, s.waiting, s.filming ? s.film!.shot : -1);
-    onFrame({ u: still ? target.current : s.u, sheet: s.sheet, bars: s.filming ? bars(e, world.steps) : 0 });
+    onFrame({ u: still ? target.current : s.u, sheet: s.sheet, bars: s.filming ? bars(e, world.steps) : 1 - THREE.MathUtils.smoothstep(arrival, 0.7, 1), film: s.filming ? e : -1, steps: world.steps });
   }, -1);
 
   return null;
@@ -285,7 +289,7 @@ export default memo(function Scene(props: Props) {
       // Not a frame before everything is compiled: drawing would freeze the page
       frameloop="never"
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
-      camera={{ fov: 43, near: 0.1, far: 420, position: [0, 24, 66] }}
+      camera={{ fov: 43, near: 0.1, far: 420, position: [-19, 47, 92] }}
       // Only the doors move: world.ts asks for new shadows when they do
       onCreated={({ gl }) => {
         gl.shadowMap.autoUpdate = false;

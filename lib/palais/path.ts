@@ -40,10 +40,13 @@ const step = (u: number, x: number, z: number, yaw: number, { y = 3.45, pitch = 
 const { hall, gallery, crossing, study, throne } = FROM;
 const KEYS: Key[] = [
   // The courtyard and the gate
-  toward(0, [0, 2.2, 36], [0, 5.0, 0]),
-  toward(0.93, [0, 2.0, 20], [0, 5.4, 0]),
-  toward(1.86, [0, 2.6, 10.4], [0, 4.7, -2]),
-  toward(2.44, [0, 3.0, 4.6], [0, 4.5, -14]),
+  toward(0, [0, -0.1, 48], [0, 9.6, 0]),
+  toward(0.72, [0, -0.4, 32], [0, 10.2, 0]),
+  toward(1.24, [0, -0.35, 20], [0, 9.6, -2]),
+  // Up the three flights of steps
+  toward(1.56, [0, 0.55, 15], [0, 8.4, -4]),
+  toward(1.94, [0, 1.95, 10.2], [0, 7.2, -8]),
+  toward(2.34, [0, 3.05, 5.4], [0, 5.9, -14]),
   toward(hall - 0.28, [0, 3.1, 0.2], [0, 6.2, -14], 0, 50),
   // The great hall: the eyes come down from its ceiling to the throne, a pause on the threshold
   toward(hall - 0.08, [0, 3.1, -2.1], [0, 9.4, -20], 0, 58),

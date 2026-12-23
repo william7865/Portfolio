@@ -118,6 +118,12 @@ export function anchorAt(u: number): Anchor {
 /** Where the emperor starts walking in: as the visitor leaves the study. */
 export const EMPEROR_FROM = throne - 0.6;
 
+/** How open the gate is: it opens while one climbs. */
+export function opening(u: number): number {
+  const t = Math.min(1, Math.max(0, (u - 1.15) / 1.15));
+  return t * t * (3 - 2 * t);
+}
+
 /**
  * How deep into the palace, 0 at the courtyard, 1 before the throne. The gate
  * and the hall were composed on this scale; the side rooms do not move it.

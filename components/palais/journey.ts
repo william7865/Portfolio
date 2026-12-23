@@ -6,8 +6,8 @@ import { viewAt, type View } from '@/lib/palais/path';
 
 type Pose = { pos: [number, number, number]; look: [number, number, number] };
 
-/** Where the arrival starts: high in the mist, above the courtyard. */
-const ARRIVAL: Pose = { pos: [0, 24, 66], look: [0, 12, -10] };
+/** Where the arrival starts: high over the city, the great halls one behind the other. */
+const ARRIVAL: Pose = { pos: [-19, 47, 92], look: [2, 14, -30] };
 
 /**
  * How far the subject steps aside to leave room for the words: share of the width, or of the height
@@ -45,7 +45,8 @@ export function placeCamera(
   const level = Math.cos(view.pitch);
   look.set(-Math.sin(view.yaw) * level, Math.sin(view.pitch), -Math.cos(view.yaw) * level).multiplyScalar(away).add(pos);
   if (arrival < 1) {
-    const e = 1 - Math.pow(1 - arrival, 3);
+    // As a crane comes down: it lets go gently, and settles gently
+    const e = arrival * arrival * arrival * (arrival * (6 * arrival - 15) + 10);
     pos.lerpVectors(other.set(...ARRIVAL.pos), pos, e);
     look.lerpVectors(other.set(...ARRIVAL.look), look, e);
   }

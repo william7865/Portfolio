@@ -180,7 +180,9 @@ export async function buildHall({ high, m, art, kit, glow, pause }: Workshop, ac
     }
   }
   // Inner face of the gate wall, and the back wall
-  walls.box(lacquerDark, 23, N - H + 4, 0.2, 0, P + (N + H - 4) / 2 + 0.4, -0.45);
+  const LINTEL = 8.2;
+  walls.box(lacquerDark, 23, N + 0.6 - LINTEL, 0.2, 0, P + (N + 0.6 + LINTEL) / 2, -0.45);
+  for (const d of [-1, 1]) walls.box(lacquerDark, 7.7, LINTEL, 0.2, d * 7.65, P + LINTEL / 2, -0.45);
   walls.box(lacquerDark, 23, N + 0.6, 0.3, 0, P + N / 2, HALL_END);
   walls.into(hall, { cast: false });
   const pane = new THREE.PlaneGeometry(4.1, 4.5);

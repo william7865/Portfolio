@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOWS, clearOfCandles, COURT, gestureAt, greeting, KNEELS, ROOM, STANDS } from './court';
+import { AVENUE, BOWS, clearOfCandles, COURT, gestureAt, greeting, KNEELS, ROOM, STANDS } from './court';
 import { viewAt } from './path';
 import { COLUMN_ROWS } from './rooms';
 import { END } from './stations';
@@ -18,6 +18,13 @@ describe('the court', () => {
           expect(Math.hypot(v.x - x, v.z - z), `u ${u.toFixed(2)}, ${c.x} ${c.z}`).toBeGreaterThan(ROOM + 0.35);
         }
       }
+    }
+  });
+
+  it('leaves the avenue and the steps free too', () => {
+    for (let u = 0; u <= 3; u += 0.01) {
+      const v = viewAt(u);
+      for (const c of AVENUE) expect(Math.hypot(v.x - c.x, v.z - c.z), `u ${u.toFixed(2)}, ${c.x} ${c.z}`).toBeGreaterThan(2);
     }
   });
 

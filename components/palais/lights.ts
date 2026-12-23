@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CALM, type Cues } from '@/lib/palais/entrance';
 import { DESK, PAINTING, PAINTINGS, RACK } from '@/lib/palais/rooms';
-import { BLOCKS, depth, FROM } from '@/lib/palais/stations';
+import { BLOCKS, depth, FROM, opening } from '@/lib/palais/stations';
 import { VATS } from './rooms/gate';
 import { TERRACE as P } from '@/lib/palais/rooms';
 
@@ -40,6 +40,9 @@ const SHOWN = [
   { block: BLOCKS.path, from: new THREE.Vector3(DESK.x - 0.2, P + 5, DESK.z + 1.6), to: new THREE.Vector3(DESK.x - 0.2, P + DESK.y, DESK.z), power: 7 }
 ];
 
+/** The lamps of the red lanterns, under the eaves. */
+const EAVE: [number, number, number] = [9.5, P + 6.4, 7.4];
+
 /** On whom the hall's own lamp falls, shot after shot: the court, mostly. */
 const SET: Partial<Record<number, { at: [number, number, number]; power: number }>> = {
   0: { at: [0, P + 5.4, -19.5], power: 70 },
@@ -48,12 +51,12 @@ const SET: Partial<Record<number, { at: [number, number, number]; power: number 
 };
 
 export function createLights(scene: THREE.Scene, high: boolean, throneTop: number) {
-  const fogOut = new THREE.Color('#150d16');
+  const fogOut = new THREE.Color('#1d1a2e');
   const fogIn = new THREE.Color('#2a0f07');
   const skyOut = new THREE.Color('#53618f');
   const skyIn = new THREE.Color('#8a4a24');
   const skyHushed = new THREE.Color('#43598f');
-  const fog = new THREE.FogExp2('#150d16', 0.0125);
+  const fog = new THREE.FogExp2('#150d16', 0.0088);
   scene.fog = fog;
 
   const hemi = new THREE.HemisphereLight('#53618f', '#2a0f0a', 0.7);
@@ -63,7 +66,7 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
   let indoors: boolean | null = null;
   moon.castShadow = true;
   moon.shadow.mapSize.setScalar(high ? 2048 : 1024);
-  Object.assign(moon.shadow.camera, { left: -24, right: 24, top: 22, bottom: -18, near: 5, far: 85 });
+  Object.assign(moon.shadow.camera, { left: -46, right: 42, top: 42, bottom: -32, near: 5, far: 120 });
   moon.shadow.bias = -0.0006;
   moon.shadow.normalBias = 0.05;
   const lamp = (c: string, i: number, d: number, x: number, y: number, z: number) => {
@@ -72,8 +75,8 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
     l.userData.base = i;
     return l;
   };
-  const fires = VATS.map((x) => lamp('#ff7a2a', 62, 17, x, 2.7, 10));
-  const eaves = [lamp('#ff9444', 36, 14, -4.9, 5.4, 6.2), lamp('#ff9444', 36, 14, 4.9, 5.4, 6.2)];
+  const fires = VATS.map(([x, y, z]) => lamp('#ff7a2a', 130, 26, x, y + 2.6, z + 0.4));
+  const eaves = [lamp('#ff9444', 120, 24, -EAVE[0], EAVE[1], EAVE[2]), lamp('#ff9444', 120, 24, ...EAVE)];
   const nave = [-7, -17].map((z) => lamp('#ffb060', 72, 16, 0, P + 6, z));
   const throneLight = lamp('#ffbe72', 66, 16, 0, P + 6.4, -38.5);
   const spill = new THREE.SpotLight('#ffb155', 0, 34, 0.62, 0.7, 1.3);
@@ -100,7 +103,7 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
   return function set(t: number, u: number, cues: Cues = CALM, him: THREE.Vector3 = nowhere, dragon: THREE.Vector3 = nowhere, shot = -1) {
     const p = depth(u);
     const inside = ease(p, 0.34, 0.46);
-    const open = ease(p, 0.15, 0.4);
+    const open = opening(u);
     const flick = (s: number) => 0.86 + 0.14 * Math.sin(t * 9.1 + s) * Math.sin(t * 5.3 + s * 2.7) + 0.06 * Math.sin(t * 23 + s);
     const out = 1 - inside;
     // The two braziers' lamps are no use indoors: past the threshold they light the far nave
@@ -111,7 +114,7 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
         l.color.set('#ffb060');
         l.intensity = 72 * ease(p, 0.465, 0.56);
       } else {
-        l.position.set(VATS[i]!, 2.7, 10);
+        l.position.set(VATS[i]![0], VATS[i]![1] + 2.6, VATS[i]![2] + 0.4);
         l.color.set('#ff7a2a');
         l.intensity = l.userData.base * flick(i * 4) * out;
       }
@@ -119,7 +122,7 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
     // The lamps of the eaves do the same, room after room. In the end one lights the
     // emperor's face, the other his outline
     eaves.forEach((l, i) => {
-      if (!walked) place(l, { at: [i ? 4.9 : -4.9, 5.4, 6.2], color: '#ff9444', power: l.userData.base }, out);
+      if (!walked) place(l, { at: [i ? EAVE[0] : -EAVE[0], EAVE[1], EAVE[2]], color: '#ff9444', power: l.userData.base }, out);
       else if (u < crossing + 0.65) place(l, GALLERY[i]!, during(u, gallery - 0.6, gallery + 0.2, crossing + 0.2, crossing + 0.6));
       else if (u < throne + 0.32) place(l, STUDY[i]!, during(u, crossing + 0.7, study + 0.1, throne - 0.05, throne + 0.3));
       else place(l, EMPEROR[i]!, ease(u, throne + 0.35, throne + 1) * (1 - (i ? 0.2 : 0.4) * cues.hush));
@@ -153,7 +156,7 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
       } else spill.intensity = 0;
     } else {
       spill.position.set(0, P + 5, -9);
-      spill.target.position.set(0, 0, 9);
+      spill.target.position.set(0, -1.5, 12);
       spill.color.set('#ffb155');
     }
     if (before > 0) {
@@ -190,7 +193,7 @@ export function createLights(scene: THREE.Scene, high: boolean, throneTop: numbe
     hemi.intensity = (0.7 - 0.35 * inside) * (1 + 0.5 * hush);
     hemi.color.lerpColors(skyOut, skyIn, inside).lerp(skyHushed, 0.85 * hush);
     fog.color.lerpColors(fogOut, fogIn, inside);
-    fog.density = 0.0125 - 0.0015 * inside;
+    fog.density = 0.0088 + 0.0022 * inside;
     return moved;
   };
 }

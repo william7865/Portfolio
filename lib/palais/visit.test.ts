@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { stillAt, viewAt } from './path';
-import { CANDLES, standing } from './rooms';
+import { CANDLES, GROUND, groundAt, standing, STAIR, TERRACE, TIERS } from './rooms';
 import { PROJECTS, FAMILIES } from './content';
-import { anchorAt, BLOCK_IDS, BLOCKS, depth, END, FROM, scrollFor, shown, stationAt, STATIONS, TOTAL, visitAt } from './stations';
+import { anchorAt, BLOCK_IDS, BLOCKS, depth, END, FROM, opening, scrollFor, shown, stationAt, STATIONS, TOTAL, visitAt } from './stations';
 import { PAINTINGS } from './rooms';
 import en from '../../messages/en.json';
 import fr from '../../messages/fr.json';
@@ -124,9 +124,27 @@ describe('the walk', () => {
 
   it('keeps the eyes at eye level', () => {
     for (const u of every(0.02)) {
-      expect(viewAt(u).y).toBeGreaterThanOrEqual(1.95);
-      expect(viewAt(u).y).toBeLessThanOrEqual(4.2);
+      const v = viewAt(u);
+      const eyes = v.y - groundAt(v.z);
+      expect(eyes, `u ${u.toFixed(2)}`).toBeGreaterThanOrEqual(1.7);
+      expect(eyes, `u ${u.toFixed(2)}`).toBeLessThanOrEqual(3);
     }
+  });
+
+  it('climbs three flights of steps to the gate', () => {
+    expect(groundAt(0)).toBe(TERRACE);
+    expect(groundAt(40)).toBeCloseTo(GROUND);
+    TIERS.forEach((t, i) => {
+      expect(groundAt(t.front)).toBeCloseTo(t.y);
+      const foot = t.front + STAIR.steps * STAIR.tread;
+      expect(groundAt(foot)).toBeCloseTo(TIERS[i + 1]?.y ?? GROUND);
+      expect(foot).toBeLessThan(TIERS[i + 1]?.front ?? 20);
+    });
+  });
+
+  it('opens the gate before one goes through it', () => {
+    expect(opening(1)).toBe(0);
+    for (const u of every(0.02)) if (viewAt(u).z < 3.6) expect(opening(u), `u ${u.toFixed(2)}`).toBeGreaterThan(0.99);
   });
 
   it('without motion, holds one of the readable views', () => {

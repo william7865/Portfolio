@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TERRACE as P, type SideRoom } from '@/lib/palais/rooms';
 import { FILM_FROM } from '@/lib/palais/film';
-import { BLOCKS, depth, EMPEROR_FROM, FROM } from '@/lib/palais/stations';
+import { BLOCKS, depth, EMPEROR_FROM, FROM, opening } from '@/lib/palais/stations';
 import { loadActor } from './actor';
 import { breathe, compile, nextFrame } from './compile';
 import { createCourt, loadCourt } from './court';
@@ -117,8 +117,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   await pause();
   const furnish = createFurnish(shop);
   workshop.close();
-  hall.group.add(court.group);
-  scene.add(gate.group, gate.doors, hall.group);
+  scene.add(court.group, gate.group, gate.doors, hall.group);
   const lights = createLights(scene, high, hall.throne.top);
 
   // ── Frame update ─────────────────────────────────────────────────────────
@@ -264,13 +263,14 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   ) => {
     const p = depth(u);
     fx.time.value = t;
-    const open = ease(p, 0.15, 0.4);
+    const open = opening(u);
     if (open !== lastOpen) {
       renderer.shadowMap.needsUpdate = true;
       lastOpen = open;
     }
     if (!warm) {
-      gate.group.visible = p < 0.53;
+      // Once through the gate, one no longer sees it: nor its roofs, which would show under the high ceiling
+      gate.group.visible = camera.position.z > -0.6;
       // From deep inside a side room, its doors are out of sight, and the hall with them
       const inGallery = within(u, FROM.gallery + 0.98, FROM.gallery + 4.9);
       hall.group.visible = p > 0.14 && !inGallery && !within(u, FROM.study + 0.75, FROM.study + 1.66);
@@ -285,7 +285,7 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
     if (u > from + 0.03) here = true;
     if (u < from - 0.02) here = false;
     const cues = hall.throne.update(t, here, gaze, waiting, warm);
-    if (hall.group.visible) court.update(t, hall.throne.emperor.seconds, actor.meta, waiting, still, camera.position);
+    court.update(t, hall.throne.emperor.seconds, actor.meta, waiting, still, camera.position, { hall: hall.group.visible, avenue: gate.group.visible });
     // From behind the throne, its pearl would hide the hall: a set is made to be moved
     hall.throne.pearl.visible = shot !== 2;
     if (lights(t, u, cues, hall.throne.at, hall.throne.dragon, shot)) renderer.shadowMap.needsUpdate = true;

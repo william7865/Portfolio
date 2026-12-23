@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COURT } from './court';
-import { AUDIENCE, bars, cuts, filmAt, filmLength, FILM_FROM } from './film';
+import { AUDIENCE, bars, cuts, filmAt, filmLength, FILM_FROM, score } from './film';
 import { CANDLES, COLUMN_ROWS, NAVE } from './rooms';
 import { BLOCKS, EMPEROR_FROM } from './stations';
 
@@ -71,6 +71,13 @@ describe('the film of his entrance', () => {
     expect(f.aside).toBeCloseTo(1);
     expect(f.soft).toBeCloseTo(0);
     expect(f.roll).toBeCloseTo(0);
+  });
+
+  it('beats a drum on every cut but the last, which is silent', () => {
+    const drums = score(steps).filter((s) => s.kind === 'drum').map((s) => s.at);
+    for (const c of cuts(steps).slice(1, 5)) expect(drums.some((d) => Math.abs(d - c) < 0.01), `cut at ${c}`).toBe(true);
+    expect(Math.max(...drums)).toBeLessThan(cuts(steps)[5]!);
+    drums.slice(1).forEach((d, i) => expect(d).toBeGreaterThan(drums[i]!));
   });
 
   it('opens and closes the bars', () => {

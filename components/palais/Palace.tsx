@@ -8,7 +8,7 @@ import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
 import { stopCoasting } from '@/components/system/SmoothScroll';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
-import { anchorAt, BLOCKS, depth, END, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
+import { anchorAt, BLOCKS, depth, END, opening, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
 import { createAmbience, type Ambience } from './ambience';
 import { Block } from './Block';
 import { Guard } from './Guard';
@@ -111,7 +111,7 @@ export function Palace() {
       target.current = visitAt(window.scrollY, tops, unit);
       past = Math.max(0, window.scrollY - scrollFor(END, tops, unit));
       // Before the 3D, or without it, the words follow the page itself
-      if (!live.current) paint({ u: target.current, sheet: 1, bars: 0 });
+      if (!live.current) paint({ u: target.current, sheet: 1, bars: 0, film: -1, steps: null });
       // The film plays over the end of the visit, not over the foot of the page
       if (filming.current && past > 1) window.scrollTo({ top: scrollFor(END, tops, unit), behavior: 'instant' });
     }
@@ -209,7 +209,7 @@ export function Palace() {
     setMode('none');
     filming.current = false;
     setFilm(false);
-    paint({ u: target.current, sheet: 1, bars: 0 });
+    paint({ u: target.current, sheet: 1, bars: 0, film: -1, steps: null });
   }, [paint]);
   const onDark = useCallback((dark: boolean) => {
     root.current?.toggleAttribute('data-dark', dark);
@@ -220,10 +220,11 @@ export function Palace() {
       paint(now);
       const at = performance.now();
       const p = depth(now.u);
-      const open = ramp(0.15, 0.4, p);
+      const open = opening(now.u);
       const speed = (Math.abs(open - last.current.open) / Math.max(1, at - last.current.t)) * 1000;
       last.current = { open, t: at };
       ambience.current?.set(ramp(0.4, 0.56, p), speed);
+      ambience.current?.film(now.film, now.steps);
     },
     [paint]
   );

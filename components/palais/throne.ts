@@ -362,8 +362,11 @@ export function buildThrone(c: Ctx) {
   };
 }
 
-/** Dragons wound around the last columns before the throne. Origin at the foot of the column. */
+/** Dragons wound around the columns before the throne and the gate. Origin at the foot of the column. */
+const coiled = new WeakMap<DragonKit, ReturnType<typeof dragon>>();
 export function columnDragon(kit: DragonKit, high: boolean) {
+  const made = coiled.get(kit);
+  if (made) return made;
   const TURNS = 2.9;
   const FACING = 0.62; // it comes round to the visitor's side before letting go
   const n = 60;
@@ -375,7 +378,7 @@ export function columnDragon(kit: DragonKit, high: boolean) {
   });
   // It lets go of the column and stretches toward the visitor
   points.push(V(0.6, 5.96, 0.94), V(0.78, 6.22, 1.24), V(0.86, 6.24, 1.58), V(0.86, 6.08, 1.86));
-  return dragon(kit, points, {
+  const d = dragon(kit, points, {
     radius: 0.25,
     up: (p, _, t) => V(p.x, 0, p.z).normalize().lerp(V(0.1, 1, -0.2), ease(t, 0.88, 0.96)),
     legs: [[0.47, 1], [0.53, -1], [0.79, 1], [0.835, -1]],
@@ -383,4 +386,6 @@ export function columnDragon(kit: DragonKit, high: boolean) {
     detail: high ? 1 : 0.45,
     headScale: 1.3
   });
+  coiled.set(kit, d);
+  return d;
 }

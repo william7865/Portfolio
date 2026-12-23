@@ -20,6 +20,8 @@ export type RoofSpec = {
   skirt?: boolean;
   /** Far silhouette: no rafters, no figures. */
   simple?: boolean;
+  /** Which slopes: 0 front, 1 right, 2 back, 3 left. All of them, usually. */
+  sides?: number[];
 };
 
 export type RoofParts = {
@@ -170,7 +172,7 @@ export function buildRoof(r: RoofSpec): RoofParts {
   const caps: THREE.Matrix4[] = [];
   const rafters: THREE.Matrix4[] = [];
   const figures: THREE.Matrix4[] = [];
-  const sides = [0, 1, 2, 3];
+  const sides = r.sides ?? [0, 1, 2, 3];
 
   const tiles = mergeGeometries(
     sides.flatMap((s) => [strip(slope(r, s, 0)), strip(tileRows(r, s, caps))])

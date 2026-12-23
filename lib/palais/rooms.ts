@@ -3,6 +3,23 @@
 /** Height of the terrace, and of every floor inside. */
 export const TERRACE = 1.2;
 
+/** The courtyard, and the three terraces one climbs to the gate: how far each one comes forward, and its height. */
+export const GROUND = -2.6;
+const RISE = (TERRACE - GROUND) / 3;
+export const TIERS = [
+  { front: 5.2, half: 27.5, y: TERRACE },
+  { front: 9.8, half: 31.5, y: TERRACE - RISE },
+  { front: 14.4, half: 35.5, y: TERRACE - 2 * RISE }
+];
+/** A flight of steps: their number, how deep each one is, and how wide they all are. */
+export const STAIR = { steps: 7, tread: 0.4, wide: 9.4 };
+/** Height of the ground at `z`, on the way to the gate. */
+export function groundAt(z: number): number {
+  let y = TERRACE;
+  for (const t of TIERS) if (z > t.front) y -= RISE * Math.min(1, (z - t.front) / (STAIR.steps * STAIR.tread));
+  return y;
+}
+
 /** The nave of the great hall rises above its aisles, up to high windows. */
 export const NAVE = { x: 4.6, height: 15.6 };
 

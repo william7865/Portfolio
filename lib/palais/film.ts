@@ -106,6 +106,33 @@ export function filmAt(e: number, steps: Steps, him: { x: number; y: number; z: 
   };
 }
 
+/** What one hears, and when: drums that land on the cuts, robes as the court goes down, the breath of the dragon. */
+export type Sound = { at: number; kind: 'drum' | 'robes' | 'dragon' | 'rest'; force: number };
+export function score(steps: Steps): Sound[] {
+  const c = cuts(steps);
+  const seated = steps.walk + steps.pause + steps.sitting;
+  const drum = (at: number, force: number): Sound => ({ at, kind: 'drum', force });
+  const between = (from: number, to: number, n: number, force: number) =>
+    Array.from({ length: n }, (_, i) => drum(from + ((to - from) * (i + 1)) / (n + 1), force));
+  return [
+    drum(0.05, 0.9),
+    { at: 0.8, kind: 'robes' as const, force: 0.7 },
+    ...between(0, c[1]!, 1, 0.5),
+    drum(c[1]!, 0.7),
+    ...between(c[1]!, c[2]!, 1, 0.5),
+    drum(c[2]!, 1),
+    { at: c[2]!, kind: 'dragon' as const, force: 1 },
+    { at: c[2]! + 0.2, kind: 'robes' as const, force: 1 },
+    // It hastens until he faces the hall
+    ...between(c[2]!, c[3]!, 4, 0.6),
+    drum(c[3]!, 1),
+    drum(c[4]!, 0.6),
+    drum(seated - 0.16, 0.8),
+    drum(seated, 1),
+    { at: seated, kind: 'rest' as const, force: 1 }
+  ].sort((a, b) => a.at - b.at);
+}
+
 /** The black bars, 0..1: they close as it starts, and open as one is led to the throne. */
 export function bars(e: number, steps: Steps): number {
   if (e < 0) return 0;

@@ -1,5 +1,5 @@
 import type { Steps } from './entrance';
-import { CANDLES } from './rooms';
+import { CANDLES, groundAt, TERRACE, TIERS } from './rooms';
 
 /**
  * The court: who waits in the great hall, where, and when each of them kneels.
@@ -41,6 +41,13 @@ export const COURT: Courtier[] = [
     [3.35, 4.6].map((x) => ({ x: side * x, z: THRONE + 1.02, y: DAIS, rank: 'servant' as const, far: 1, ry: facing(side * x, THRONE + 1.02, 0, THRONE) }))
   )
 ];
+
+/** Those who light the way outside, lantern in hand: along the avenue, up the steps, at the gate. */
+export const AVENUE: Courtier[] = [
+  ...[43, 37.5, 32, 26.5, 21].map((z) => [3.7, z] as const),
+  [5.75, TIERS[2]!.front - 0.95] as const,
+  [5.75, TIERS[0]!.front - 0.95] as const
+].flatMap(([x, z]) => [-1, 1].map((side) => ({ x: side * x, z, y: groundAt(z) - TERRACE, ry: facing(side * x, z, 0, z + 1.2), rank: 'servant' as const, far: 60 })));
 
 /** Room one of them takes, bowed to the ground. */
 export const ROOM = 0.45;
