@@ -12,7 +12,7 @@ import { AFTER, EVE, nightAt } from '@/lib/palais/night';
 import { stillAt, viewAt } from '@/lib/palais/path';
 import { createRest, type Rest } from '@/lib/palais/rest';
 import { createSharpness } from '@/lib/palais/sharpness';
-import { BLOCKS, FROM } from '@/lib/palais/stations';
+import { BLOCKS, FROM, unrolled } from '@/lib/palais/stations';
 import { placeCamera } from './journey';
 import { Grade } from './lens';
 
@@ -233,8 +233,8 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
 
     // At his feet, he grants a word; then the sheet unrolls
     s.heard = s.u > LETTER - 0.25 ? s.heard + step : s.u < LETTER - 0.5 ? 0 : s.heard;
-    const open = s.u > LETTER - 0.12 && s.heard > SPEAKS;
-    if (still) s.sheet = s.u > LETTER - 0.12 ? 1 : 0;
+    const open = unrolled(s.u) && s.heard > SPEAKS;
+    if (still) s.sheet = unrolled(target.current) ? 1 : 0;
     else s.sheet = open ? Math.min(1, s.sheet + step / 0.7) : Math.max(0, s.sheet - step / 0.4);
 
     const gaze = { x: s.gx, y: s.gy };

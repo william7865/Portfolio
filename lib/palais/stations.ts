@@ -70,6 +70,14 @@ export function shown(id: BlockId, u: number): number {
   return comes * (1 - goes);
 }
 
+/**
+ * Whether the letter is unrolled, seen from here. One writes in it: unlike the other words it never
+ * stays half faded where the visitor happens to stop, it is either rolled up or solid paper.
+ */
+export function unrolled(u: number): boolean {
+  return u > BLOCKS.contact[0] - 0.2;
+}
+
 export const BLOCK_IDS = Object.keys(BLOCKS) as BlockId[];
 
 /**

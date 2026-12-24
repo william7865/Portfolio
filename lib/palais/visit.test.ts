@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { stillAt, viewAt } from './path';
 import { GROUND, groundAt, standing, STAIR, TERRACE, TIERS } from './rooms';
 import { PROJECTS, FAMILIES } from './content';
-import { anchorAt, BLOCK_IDS, BLOCKS, END, FROM, opening, scrollFor, shown, stationAt, STATIONS, TOTAL, visitAt } from './stations';
+import { anchorAt, BLOCK_IDS, BLOCKS, END, FROM, opening, scrollFor, shown, stationAt, STATIONS, TOTAL, unrolled, visitAt } from './stations';
 import { PAINTINGS } from './rooms';
 import en from '../../messages/en.json';
 import fr from '../../messages/fr.json';
@@ -50,6 +50,11 @@ describe('from the scroll to the visit', () => {
     expect(shown('project2', BLOCKS.project1[1])).toBe(0);
     expect(shown('title', 1)).toBe(0);
     expect(shown('contact', END + 3)).toBe(1);
+  });
+
+  it('unrolls the letter for good a little before its place, and not among the other words', () => {
+    for (const u of every(0.01, BLOCKS.contact[0] - 0.19)) expect(unrolled(u)).toBe(true);
+    for (const u of every(0.05, 0, FROM.throne + 0.5)) expect(unrolled(u)).toBe(false);
   });
 
   it('survives a page that is not laid out yet', () => {

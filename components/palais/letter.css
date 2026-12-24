@@ -246,6 +246,8 @@
 .letter-foot > a { color: var(--color-gold-bright); }
 .letter-foot a:hover { text-decoration: underline; text-underline-offset: 0.25em; }
 body:has(.palace) footer { display: none; }
+/* Where nothing unrolls, it simply fades in */
+.palace:not([data-ready='true']) .palace-stay[data-block='contact'] .palace-text { transition: opacity 0.35s; }
 
 @media (max-aspect-ratio: 1/1) {
   .palace-sheet { --side: 1.6rem; }

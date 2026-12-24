@@ -9,7 +9,7 @@ import { stopCoasting } from '@/components/system/SmoothScroll';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
 import { FILM_FROM, FILM_LEADS, LINES, type Line } from '@/lib/palais/film';
 import { viewAt } from '@/lib/palais/path';
-import { anchorAt, BLOCKS, END, FROM, opening, scrollFor, shown, STATIONS, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
+import { anchorAt, BLOCKS, END, FROM, opening, scrollFor, shown, STATIONS, unrolled, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
 import { createAmbience, type Ambience } from './ambience';
 import { Block } from './Block';
 import { Guard } from './Guard';
@@ -85,7 +85,7 @@ export function Palace() {
     for (const v of el.querySelectorAll<HTMLElement>('[data-voice]')) v.style.opacity = said?.line === v.dataset.voice ? said!.force.toFixed(3) : '0';
     for (const b of el.querySelectorAll<HTMLElement>('[data-block]')) {
       const id = b.dataset.block as BlockId;
-      const o = id === 'contact' ? shown(id, u) * Math.min(1, sheet * 3) : shown(id, u);
+      const o = id === 'contact' ? Math.min(1, sheet * 3) : shown(id, u);
       const text = b.querySelector<HTMLElement>('.palace-text')!;
       text.style.opacity = o.toFixed(3);
       text.style.transform = o < 1 && id !== 'contact' ? `translate3d(0, ${(18 * (1 - o)).toFixed(1)}px, 0)` : '';
@@ -114,7 +114,7 @@ export function Palace() {
       target.current = visitAt(window.scrollY, tops, unit);
       past = Math.max(0, window.scrollY - scrollFor(END, tops, unit));
       // Before the 3D, or without it, the words follow the page itself
-      if (!live.current) paint({ u: target.current, sheet: 1, bars: 0, film: -1, said: null });
+      if (!live.current) paint({ u: target.current, sheet: unrolled(target.current) ? 1 : 0, bars: 0, film: -1, said: null });
     }
     function size() {
       const before = layout.current;
@@ -182,7 +182,8 @@ export function Palace() {
     // The title is behind them, and the film has begun
     if (filming.current && id === 'title') return;
     if (id === 'contact' && (e.target as HTMLElement).matches('input, textarea')) writing.current = true;
-    if (!back && shown(id, target.current) < 0.5) goTo(BLOCKS[id][0] + 0.01);
+    const seen = id === 'contact' ? unrolled(target.current) : shown(id, target.current) >= 0.5;
+    if (!back && !seen) goTo(BLOCKS[id][0] + 0.01);
   };
   const onBlur = (e: FocusEvent) => {
     writing.current = false;
@@ -210,7 +211,7 @@ export function Palace() {
     setMode('none');
     filming.current = false;
     setFilm(false);
-    paint({ u: target.current, sheet: 1, bars: 0, film: -1, said: null });
+    paint({ u: target.current, sheet: unrolled(target.current) ? 1 : 0, bars: 0, film: -1, said: null });
   }, [paint]);
   const onDark = useCallback((dark: boolean) => {
     root.current?.toggleAttribute('data-dark', dark);
