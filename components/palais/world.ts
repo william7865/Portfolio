@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FILES } from '@/lib/palais/files';
 import { TERRACE as P, type SideRoom } from '@/lib/palais/rooms';
 import { AFTER, DOUBLE, type Night } from '@/lib/palais/night';
 import { viewAt } from '@/lib/palais/path';
@@ -73,7 +74,7 @@ function environment(renderer: THREE.WebGLRenderer) {
 
 export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, tier: Tier, still = false) {
   const high = tier === 'high';
-  const base = '/palais/';
+  const base = FILES;
 
   const [stoneC, stoneN, stoneA, lacN, plaqueMap, workshop, kit, art, giant, courtiers, bowed, someone, others] = await Promise.all([
     load(`${base}floor-map.webp`, { color: true, repeat: [22, 14] }),
@@ -249,10 +250,13 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   /** Brings in the rooms one after the other, the one at `u` first. */
   const complete = async (u: number, only = false) => {
     const first = roomAt(u);
-    if (first) await fetchRoom(first);
-    if (only) return;
-    await fetchRoom('gallery');
-    await fetchRoom('study');
+    try {
+      if (first) await fetchRoom(first);
+      // Whoever has left the palace meanwhile no longer needs the others, nor to hear that one is missing
+      for (const name of only ? [] : (['gallery', 'study'] as const)) if (!gone) await fetchRoom(name);
+    } catch (e) {
+      if (!gone) throw e;
+    }
   };
 
   /**

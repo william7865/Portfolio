@@ -41,7 +41,11 @@ export function useSheet() {
     setOpen(i);
   }, []);
   const close = useCallback(() => {
-    if (ours.current) return window.history.back();
+    if (ours.current) {
+      // Once: pressed twice, it would leave the page
+      ours.current = false;
+      return window.history.back();
+    }
     window.history.replaceState(window.history.state, '', '#projets');
     setOpen(-1);
   }, []);

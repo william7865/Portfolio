@@ -161,6 +161,7 @@
     "images": {
       "none": "Your device can’t show 3D. Here is the palace in pictures, with everything in it.",
       "heavy": "Your device struggles with 3D. Here is the palace in pictures, with everything in it.",
+      "failed": "The 3D stopped. Here is the palace in pictures, with everything in it.",
       "spare": "Your browser is saving data. Here is the palace in pictures, with everything in it.",
       "show": "Show in 3D",
       "slow": "The 3D is choppy on your device.",

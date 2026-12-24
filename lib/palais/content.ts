@@ -1,4 +1,5 @@
 import projects from '../../content/data/projects.json';
+import { FILES } from './files';
 import skills from '../../content/data/skills.json';
 
 /** What the rooms show, in the order one meets it. The palace and its texts both read it here. */
@@ -21,7 +22,7 @@ const PHOTOGRAPHED: Record<string, { src: string; credit?: string }> = {
 /** What its sheet shows: the project itself, or failing that its painting. */
 export const pictureOf = (slug: string) => {
   const photo = PHOTOGRAPHED[slug];
-  return { src: photo?.src ?? `/palais/rooms/${PAINTED[slug]!.file}.webp`, credit: photo?.credit, painted: !photo };
+  return { src: photo?.src ?? `${FILES}rooms/${PAINTED[slug]!.file}.webp`, credit: photo?.credit, painted: !photo };
 };
 
 const FAMILY = [

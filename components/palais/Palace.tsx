@@ -9,7 +9,7 @@ import { stopCoasting } from '@/components/system/SmoothScroll';
 import { VersionLink } from '@/components/system/VersionLink';
 import { fetchAhead, PHONE, spares } from '@/lib/palais/ahead';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
-import { FILM_FROM, FILM_LEADS, LINES, type Line } from '@/lib/palais/film';
+import { FILM_LEADS, LINES, type Line } from '@/lib/palais/film';
 import { viewAt, viewOf } from '@/lib/palais/path';
 import { anchorAt, BLOCKS, END, FROM, opening, scrollFor, shown, STATIONS, unrolled, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
 import { createAmbience, type Ambience } from './ambience';
@@ -18,7 +18,7 @@ import { Guard } from './Guard';
 import { Letter, LetterFoot } from './Letter';
 import { ProjectLinks, ProjectSheet } from './ProjectSheet';
 import type { Moment } from './Scene';
-import { Stills } from './Stills';
+import { fetchStill, Stills } from './Stills';
 import { askedFor, sheetHash, useSheet } from './useSheet';
 import type { Tier } from './world';
 import './palace.css';
@@ -26,11 +26,11 @@ import './palace.css';
 const loadScene = () => import('./Scene');
 const Scene = dynamic(loadScene, { ssr: false });
 
-/** Why there are pictures instead of the 3D: it does not work here, it would crawl, data is counted, or the visitor said so. */
-type Images = 'none' | 'heavy' | 'spare' | 'chosen';
+/** Why there are pictures instead of the 3D: it does not work here, it would crawl, it broke, data is counted, or the visitor said so. */
+type Images = 'none' | 'heavy' | 'failed' | 'spare' | 'chosen';
 type Mode = { tier: Tier; still: boolean } | Images | null;
-/** What the visitor asked for, kept when they change language. */
-let asked: '3d' | 'chosen' | null = null;
+/** What the visitor asked for, or what happened, kept when they change language. */
+let asked: '3d' | 'chosen' | 'failed' | null = null;
 type Step = { period: string; org: string; place: string; role: string; points: string[] };
 
 const ANCHORS = STATIONS.flatMap((s) => (s.anchor ? [s.anchor] : []));
@@ -68,7 +68,7 @@ if (typeof window !== 'undefined' && /^\/(fr|en)\/?$/.test(window.location.pathn
 function fit(): Mode {
   const no = cannot();
   if (no === 'none') return no;
-  if (asked === 'chosen') return asked;
+  if (asked === 'chosen' || asked === 'failed') return asked;
   if (asked !== '3d' && (no || spares())) return no ?? 'spare';
   return { tier: window.matchMedia(PHONE).matches ? 'low' : 'high', still: window.matchMedia('(prefers-reduced-motion: reduce)').matches };
 }
@@ -112,6 +112,7 @@ export function Palace() {
   const [view, setView] = useState<BlockId>('title');
   const [slow, setSlow] = useState(false);
   const enterRef = useRef<HTMLButtonElement | null>(null);
+  const entering = useRef(false);
   const [place, setPlace] = useState<Anchor>('accueil');
   const ambience = useRef<Ambience | null>(null);
   const last = useRef({ open: 0, t: 0 });
@@ -200,13 +201,16 @@ export function Palace() {
     };
   }, [place]);
 
-  const goTo = useCallback((u: number, onFoot = false) => {
+  /** `then`: once there, unless the visitor went elsewhere on the way. */
+  const goTo = useCallback((u: number, onFoot = false, then?: () => void) => {
     cancelAnimationFrame(walk.current);
     stopCoasting();
     const from = window.scrollY;
     const to = scrollFor(u, layout.current.tops, layout.current.unit);
     if (!onFoot || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       window.scrollTo({ top: to, behavior: 'instant' });
+      target.current = u;
+      then?.();
       return;
     }
     const ms = Math.min(7500, 1400 + (Math.abs(to - from) / Math.max(1, layout.current.unit)) * 1700);
@@ -216,8 +220,20 @@ export function Palace() {
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
       if (k < 1) walk.current = requestAnimationFrame(step);
+      else {
+        target.current = u;
+        then?.();
+      }
     };
     walk.current = requestAnimationFrame(step);
+  }, []);
+
+  /** What had the focus is gone: reading goes on from the title one is before. */
+  const settle = useCallback(() => {
+    const title = root.current?.querySelector<HTMLElement>('[data-block][data-on] :is(h1, h2, h3)');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
   }, []);
 
   /** Reaching a link with the keyboard brings its room along. */
@@ -244,6 +260,17 @@ export function Palace() {
     const i = askedFor();
     if (i >= 0) goTo(BLOCKS[PROJECT_BLOCKS[i]!][0] + 0.3);
   }, [goTo]);
+
+  // The sheet closed, one is where one was: going back, a browser may land at the start of the gallery instead
+  const stood = useRef(-1);
+  useEffect(() => {
+    if (sheet.open >= 0) {
+      if (stood.current < 0) stood.current = target.current;
+    } else if (stood.current >= 0) {
+      goTo(stood.current);
+      stood.current = -1;
+    }
+  }, [sheet.open, goTo]);
 
   /** The painting one stands before, if it is under the pointer: pressing it does what the link beside it does. */
   const pointed = (e: PointerEvent | MouseEvent) => {
@@ -276,6 +303,7 @@ export function Palace() {
   const leave3D = useCallback(
     (why: Images) => {
       live.current = false;
+      const lost = skipRef.current && document.activeElement === skipRef.current;
       if (root.current) delete root.current.dataset.dark;
       setView(viewOf(target.current));
       setMode(why);
@@ -285,11 +313,28 @@ export function Palace() {
       ambience.current?.stop();
       ambience.current = null;
       paint({ u: target.current, sheet: unrolled(target.current) ? 1 : 0, bars: 0, film: -1, said: null });
+      if (lost) settle();
     },
-    [paint]
+    [paint, settle]
   );
-  const onFail = useCallback(() => leave3D('none'), [leave3D]);
-  const onSlow = useCallback(() => setSlow(true), []);
+  const onFail = useCallback(() => {
+    asked = 'failed';
+    leave3D('failed');
+  }, [leave3D]);
+  // Offered once, and not to whoever asked for the 3D
+  const onSlow = useCallback(() => {
+    if (asked !== '3d') setSlow(true);
+  }, []);
+  const choose = async (what: '3d' | 'chosen') => {
+    asked = what;
+    if (what === 'chosen') {
+      // The picture first, then the 3D goes: never a black screen in between
+      await fetchStill(viewOf(target.current));
+      leave3D('chosen');
+    }
+    setSlow(false);
+    settle();
+  };
   const onPicture = useCallback(() => setReady(true), []);
   const show3D = () => {
     asked = '3d';
@@ -329,8 +374,11 @@ export function Palace() {
     return () => document.removeEventListener('visibilitychange', hush);
   }, []);
   const enter = () => {
-    // A few steps inside, the scene of the hall takes over
-    goTo(images ? FILM_LEADS : FILM_FROM + 0.05, true);
+    entering.current = true;
+    // A few steps inside, the scene of the hall takes over; where it does not, the walk ends at the words of the hall
+    goTo(FILM_LEADS, true, () => {
+      if (!filming.current && document.activeElement === enterRef.current) document.getElementById('palace-hall')?.focus({ preventScroll: true });
+    });
     if (enabled) {
       void play('gong', 0.35);
       if (!images) ambience.current ??= createAmbience();
@@ -381,7 +429,7 @@ export function Palace() {
       if (pressed || ['ArrowDown', 'PageDown', 'End'].includes(e.key)) e.preventDefault();
     };
     // Whoever came in with the keyboard finds the way out under their fingers; afterwards, the words of the hall
-    if (document.activeElement?.closest('[data-block="title"]')) skipRef.current?.focus({ preventScroll: true });
+    if (document.activeElement?.closest('[data-block="title"], [data-block="hall"]')) skipRef.current?.focus({ preventScroll: true });
     window.addEventListener('wheel', wheel, { passive: false, capture: true });
     window.addEventListener('touchstart', touched, { passive: true, capture: true });
     window.addEventListener('touchmove', swipe, { passive: false, capture: true });
@@ -417,6 +465,7 @@ export function Palace() {
                 tier={mode.tier}
                 still={mode.still}
                 target={target}
+                entering={entering}
                 writing={writing}
                 onReady={onReady}
                 onFrame={onFrame}
@@ -450,16 +499,10 @@ export function Palace() {
         {slow && (
           <>
             <p>{t('images.slow')}</p>
-            <button
-              type="button"
-              onClick={() => {
-                asked = 'chosen';
-                leave3D('chosen');
-              }}
-            >
+            <button type="button" onClick={() => void choose('chosen')}>
               {t('images.switch')}
             </button>
-            <button type="button" onClick={() => setSlow(false)}>
+            <button type="button" onClick={() => void choose('3d')}>
               {t('images.keep')}
             </button>
           </>
@@ -600,7 +643,7 @@ export function Palace() {
         </Block>
       </section>
 
-      <ProjectSheet open={sheet.open} turn={sheet.turn} close={sheet.close} />
+      <ProjectSheet open={sheet.open} turn={sheet.turn} close={sheet.close} onLost={settle} />
     </div>
   );
 }

@@ -36,6 +36,8 @@ type Props = {
   still: boolean;
   /** Where the page is, in screens (see lib/palais/stations.ts). */
   target: { current: number };
+  /** The visitor asked to come in: they get the film, even if the 3D comes after them. */
+  entering: { current: boolean };
   /** Someone is writing: nothing moves. */
   writing: { current: boolean };
   /** The 3D takes over from the picture. Says how much closer that picture has come meanwhile. */
@@ -78,7 +80,7 @@ function restful(composer: Composer, rest: Rest) {
   };
 }
 
-function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onFilm, aimRef, onSlow, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
+function Walk({ tier, still, target, entering, writing, skipped, onReady, onFrame, onDark, onFilm, aimRef, onSlow, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -132,7 +134,8 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
       .then(async (w) => {
         built = w;
         if (gone) return w.dispose();
-        const u = still ? stillAt(target.current) : target.current;
+        const comes = entering.current && Math.abs(target.current - FILM_LEADS) < 0.1;
+        const u = still ? stillAt(target.current) : comes ? FILM_FROM : target.current;
         Object.assign(at.current, { u, descent: u < 0.5, over: still || u > FILM_FROM });
         placeCamera(camera, u, 0, { x: 0, y: 0 }, 0);
         // Whoever comes straight to a room finds it furnished
@@ -152,7 +155,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
       canvas.removeEventListener('webglcontextlost', onFail);
       built?.dispose();
     };
-  }, [gl, scene, camera, tier, still, target, onFail, composer, setFrameloop]);
+  }, [gl, scene, camera, tier, still, target, entering, onFail, composer, setFrameloop]);
 
   useEffect(() => {
     if (!world) return;

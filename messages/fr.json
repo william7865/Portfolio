@@ -161,6 +161,7 @@
     "images": {
       "none": "Votre appareil n’affiche pas la 3D. Voici le palais en images, avec tout son contenu.",
       "heavy": "Votre appareil peine à afficher la 3D. Voici le palais en images, avec tout son contenu.",
+      "failed": "La 3D s’est arrêtée. Voici le palais en images, avec tout son contenu.",
       "spare": "Votre navigateur économise les données. Voici le palais en images, avec tout son contenu.",
       "show": "Afficher en 3D",
       "slow": "La 3D est saccadée sur votre appareil.",

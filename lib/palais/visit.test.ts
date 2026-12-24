@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { stillAt, viewAt, viewOf } from './path';
 import { GROUND, groundAt, standing, STAIR, TERRACE, TIERS } from './rooms';
 import { PROJECTS, FAMILIES, pictureOf } from './content';
+import { FILES } from './files';
 import { existsSync } from 'node:fs';
 import { anchorAt, BLOCK_IDS, BLOCKS, END, FROM, opening, scrollFor, shown, stationAt, STATIONS, TOTAL, unrolled, visitAt } from './stations';
 import { PAINTINGS } from './rooms';
@@ -170,7 +171,7 @@ describe('what the rooms show', () => {
 
   it('has a picture for every project, and says as much in both languages', () => {
     for (const p of PROJECTS) {
-      expect(existsSync(`public${pictureOf(p.slug).src}`), p.slug).toBe(true);
+      expect(existsSync(`public${pictureOf(p.slug).src.replace(FILES, '/palais/')}`), p.slug).toBe(true);
       expect(p.points?.fr.length).toBe(p.points?.en.length);
     }
   });

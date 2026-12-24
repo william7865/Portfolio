@@ -10,10 +10,7 @@ import { Correspondance } from '@/components/sections/Correspondance';
 type Props = { params: Promise<{ lang: string }> };
 
 /** The site before the palace, for whoever prefers it: kept out of search results. */
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { lang } = await params;
-  return { robots: { index: false }, alternates: { canonical: `/${lang}` } };
-}
+export const metadata: Metadata = { robots: { index: false } };
 
 export default async function SimplePage({ params }: Props) {
   const { lang } = await params;

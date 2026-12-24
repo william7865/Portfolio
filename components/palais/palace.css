@@ -26,7 +26,7 @@ body:has(.palace) .site-header::before {
 .palace-veil {
   /* The first instant of the walk, as a picture: the palace is there at once,
      and comes alive when the 3D behind it is ready */
-  background: #080406 url('/palais/arrival.webp') center / cover;
+  background: #080406 url('/palais-1/arrival.webp') center / cover;
   transition: opacity 0.9s ease;
 }
 /* It comes slowly closer from the first instant; the 3D goes on from where it is (Palace.tsx) */
@@ -36,7 +36,7 @@ body:has(.palace) .site-header::before {
 }
 @keyframes palace-nears { to { transform: scale(1.28); } }
 @media (max-aspect-ratio: 1/1) {
-  .palace-veil { background-image: url('/palais/arrival-tall.webp'); }
+  .palace-veil { background-image: url('/palais-1/arrival-tall.webp'); }
 }
 .palace[data-ready='true'] .palace-veil { opacity: 0; }
 /* Black bars, as at the opening of a film, while one comes down from the sky. Their edge falls between the name and what one can press */
@@ -212,8 +212,8 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
 .palace-room { font-size: 1.35rem; line-height: 1.2; color: var(--color-gold-bright); margin-bottom: 0.5rem; }
 .palace-big { font-weight: 300; font-size: clamp(2.4rem, 4.4vw, 4rem); line-height: 1; }
 .palace-big + p { margin-top: 0.8rem; }
-/* It takes the focus after the film, so that reading goes on from there: nothing to press, so no frame */
-#palace-hall:focus-visible { outline: none; }
+/* A title takes the focus after the film, so that reading goes on from there: nothing to press, so no frame */
+.palace :is(h1, h2, h3):focus-visible { outline: none; }
 .palace-small { margin-top: 0.5rem; font-size: 1.08rem; font-variant-numeric: lining-nums; line-height: 1.4; color: rgba(254, 243, 199, 0.82); }
 
 .palace-links { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; }

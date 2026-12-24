@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MouseEvent } from 'react';
+import { stopCoasting } from './SmoothScroll';
 
 /** The part of the visit on the screen: both versions name them alike. */
 function here() {
@@ -22,6 +23,7 @@ export function VersionLink({ className }: { className?: string }) {
     const part = here();
     if (!part || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
+    stopCoasting();
     router.push(`${to}#${part}`);
   };
   return (

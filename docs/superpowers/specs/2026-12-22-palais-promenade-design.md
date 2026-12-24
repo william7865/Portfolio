@@ -361,7 +361,7 @@ Mesuré avant et après sur le Mac de William, version de production ; le télé
   moitié moins ; en mouvement réduit, une image par seconde. Le premier geste relance tout.
 - **La netteté** qui s'est révélée trop lourde n'est retentée qu'à l'arrêt : chaque baisse coûte 50 à 85 ms. Il en reste
   une, au plus fort de la porte, qui reste la vue la plus lourde.
-- **À faire à la mise en ligne** : un cache long pour `/palais/*`, avec des noms de fichiers qui changent à chaque version.
+- **Cache long** : les fichiers du palais sont servis à l'adresse `/palais-1/` et gardés un an par le navigateur. Quand un fichier de `public/palais` change, un test échoue tant que le numéro n'a pas augmenté (`lib/palais/files.ts`).
 
 ### L'arrivée ne s'arrête plus (« y a un petit temps d'attente, c'est voulu ? »)
 
@@ -394,3 +394,8 @@ Mesuré avant et après sur le Mac de William, version de production ; le télé
   pèsent moins que les vidéos de l'ancien accueil. Proposé une fois, jamais imposé, retenu au changement de langue.
 - **Version simple** (`/fr/simple`, `/en/simple`) : l'ancien accueil tel quel, plus l'ancre `#parcours` et le lien « Voir le
   palais ». D'une version à l'autre, on reste à la même partie. Non indexée.
+- **Panne en route** : la visite continue en images, au même endroit, avec « Afficher en 3D » pour réessayer.
+- **« Entrer dans le palais » pressé avant que la 3D soit prête** : la scène de la grande salle se joue quand elle arrive. Sans
+  scène (images, mouvement réduit, déjà vue), la marche s'arrête aux mots de la salle.
+- **Bouton retour** : un lien simple vers une partie de la page (`#projets`) laisse dans l'historique une étape que Next ignore ;
+  `components/system/HashSteps.tsx` la complète, sinon revenir d'une autre page changeait l'adresse sans changer la page.

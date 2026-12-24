@@ -3,6 +3,8 @@
  * stays idle, and the visitor waits that much longer. No 3D in here.
  */
 
+import { FILES } from './files';
+
 /** Who gets the lighter palace. */
 export const PHONE = '(pointer: coarse), (max-width: 767px)';
 
@@ -24,7 +26,7 @@ export function fetchAhead() {
     // As the loaders of three do, or the browser would fetch it twice
     link.crossOrigin = 'anonymous';
     link.fetchPriority = 'low';
-    link.href = `/palais/${f}`;
+    link.href = `${FILES}${f}`;
     document.head.append(link);
   }
 }
