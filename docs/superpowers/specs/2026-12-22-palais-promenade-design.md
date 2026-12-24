@@ -370,3 +370,14 @@ Mesuré avant et après sur le Mac de William, version de production ; le télé
 - **La descente** dure 6,5 s au lieu de 7,5.
 - **Les modèles se demandent plus tôt** (`lib/palais/ahead.ts`), juste après le code de la 3D : 0,5 à 1,5 s de moins sur une
   connexion lente. Rien avec l'économie de données.
+
+### La fiche d'un projet (étape 2, reste)
+
+- **Un rouleau** du même papier que la lettre, qui se déroule depuis le milieu ; sur téléphone il est suspendu et les textes
+  passent sous l'image. Il s'ouvre par « Voir le projet », par la peinture elle-même ou par son adresse (`#projet-forkmap`).
+- Projet suivant et précédent par les boutons ou les flèches. La croix, Échap, un clic à côté et le bouton retour ferment, et
+  l'on se retrouve au même endroit.
+- **Images** : ForkMap photographiée depuis sa démo (`public/projets/`, une ligne dans `lib/palais/content.ts` pour en ajouter) ;
+  MatchFit et Restaurant SPA gardent leur peinture en attendant des captures.
+- **Trois lignes par projet**, tirées de ce que ForkMap montre et du README de MatchFit, à valider par William. Rien pour
+  Restaurant SPA : ni dépôt ni démo.

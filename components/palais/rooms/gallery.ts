@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PROJECTS } from '@/lib/palais/content';
+import { PAINTED, PROJECTS } from '@/lib/palais/content';
 import { solo } from '../build';
 import { FROM } from '@/lib/palais/stations';
 import * as fx from '../effects';
@@ -7,13 +7,6 @@ import { GlossyFloor } from '../GlossyFloor';
 import type { Workshop } from '../materials';
 import type { Furnish } from './furnish';
 import { drawn, FONTS } from './lettering';
-
-/** Painted for each project (tools/palais/rooms/paintings.py), and where its sky leaves room for a character. */
-const PAINTED: Record<string, { file: string; at: [x: number, y: number] }> = {
-  forkmap: { file: 'painting-map', at: [0.47, 0.13] },
-  matchfit: { file: 'painting-vigour', at: [0.945, 0.13] },
-  restaurant: { file: 'painting-feast', at: [0.47, 0.13] }
-};
 
 /** The gallery: a gilded screen for each project, between cloths lit from their feet and windows open on the night. */
 export async function buildGallery({ high, m, glow }: Workshop, furnish: Furnish) {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Frame } from '@/lib/palais/film';
 import { viewAt, type View } from '@/lib/palais/path';
+import { PAINTING, PAINTINGS, TERRACE } from '@/lib/palais/rooms';
 import { FROM } from '@/lib/palais/stations';
 
 /** From the walk (lib/palais/path.ts) and the film (film.ts) to the camera: arrival, last steps, pointer, screen shape. */
@@ -92,4 +93,24 @@ export function placeCamera(
     aspect,
     1
   );
+}
+
+const ray = new THREE.Raycaster();
+const spot = new THREE.Vector2();
+/** Its frame counts as the painting. */
+const FRAME = 0.3;
+
+/** Which painting is at this point of the screen, -1..1 on both axes; -1 when there is none. */
+export function paintingAt(camera: THREE.Camera, x: number, y: number): number {
+  ray.setFromCamera(spot.set(x, y), camera);
+  const { origin, direction } = ray.ray;
+  return PAINTINGS.findIndex((p) => {
+    // Its wall, seen from the front
+    other.set(Math.sin(p.ry), 0, Math.cos(p.ry));
+    const facing = direction.dot(other);
+    if (facing > -0.05) return false;
+    pos.set(p.x, TERRACE + PAINTING.y, p.z).sub(origin);
+    pos.addScaledVector(direction, -pos.dot(other) / facing);
+    return Math.abs(pos.x * Math.cos(p.ry) - pos.z * Math.sin(p.ry)) < PAINTING.w / 2 + FRAME && Math.abs(pos.y) < PAINTING.h / 2 + FRAME;
+  });
 }

@@ -177,7 +177,7 @@ body:has(.palace[data-film]) .site-header:not(:hover, :focus-within) { opacity: 
 .palace-big + p { margin-top: 0.8rem; }
 /* It takes the focus after the film, so that reading goes on from there: nothing to press, so no frame */
 #palace-hall:focus-visible { outline: none; }
-.palace-small { margin-top: 0.5rem; font-size: 1.08rem; line-height: 1.4; color: rgba(254, 243, 199, 0.82); }
+.palace-small { margin-top: 0.5rem; font-size: 1.08rem; font-variant-numeric: lining-nums; line-height: 1.4; color: rgba(254, 243, 199, 0.82); }
 
 .palace-links { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; }
 .palace-text > .palace-links { margin-top: 1rem; }

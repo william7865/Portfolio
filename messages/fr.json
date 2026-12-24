@@ -165,12 +165,20 @@
       "Database": "Bases de données",
       "Tools": "Outils"
     },
+    "project": "Voir le projet",
     "demo": "Voir la démo",
     "code": "Voir le code",
     "newTab": "{label}, {name} (nouvel onglet)",
     "cv": "Mon CV (PDF)",
     "back": "Revenir à la porte",
     "skip": "Passer la scène",
+    "sheet": {
+      "close": "Fermer",
+      "previous": "Projet précédent : {name}",
+      "next": "Projet suivant : {name}",
+      "painting": "Peinture à l’encre pour {name}",
+      "photo": "{name}, tel qu’il se présente à l’écran"
+    },
     "letter": {
       "name": "2 caractères minimum",
       "email": "Adresse email invalide",

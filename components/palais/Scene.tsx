@@ -13,7 +13,7 @@ import { stillAt, viewAt } from '@/lib/palais/path';
 import { createRest, type Rest } from '@/lib/palais/rest';
 import { createSharpness } from '@/lib/palais/sharpness';
 import { BLOCKS, FROM, unrolled } from '@/lib/palais/stations';
-import { placeCamera } from './journey';
+import { paintingAt, placeCamera } from './journey';
 import { Grade } from './lens';
 
 export type Moment = {
@@ -46,6 +46,8 @@ type Props = {
   onFilm: (playing: boolean) => void;
   /** Whether someone will not wait for the end of it: asked at every picture, said once. */
   skipped: () => boolean;
+  /** Tells which painting is at a point of the screen, once there are paintings. */
+  aimRef: { current: ((x: number, y: number) => number) | null };
   /** No 3D after all: the page goes on without it. */
   onFail: () => void;
 };
@@ -73,7 +75,7 @@ function restful(composer: Composer, rest: Rest) {
   };
 }
 
-function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onFilm, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
+function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onFilm, aimRef, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -147,6 +149,14 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
       built?.dispose();
     };
   }, [gl, scene, camera, tier, still, target, onFail, composer, setFrameloop]);
+
+  useEffect(() => {
+    if (!world) return;
+    aimRef.current = (x, y) => paintingAt(camera, x, y);
+    return () => {
+      aimRef.current = null;
+    };
+  }, [aimRef, camera, world]);
 
   useEffect(() => {
     if (still || window.matchMedia('(pointer: coarse)').matches) return;

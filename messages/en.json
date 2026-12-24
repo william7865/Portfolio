@@ -165,12 +165,20 @@
       "Database": "Databases",
       "Tools": "Tools"
     },
+    "project": "See the project",
     "demo": "See the demo",
     "code": "See the code",
     "newTab": "{label}, {name} (new tab)",
     "cv": "My résumé (PDF)",
     "back": "Back to the gate",
     "skip": "Skip the scene",
+    "sheet": {
+      "close": "Close",
+      "previous": "Previous project: {name}",
+      "next": "Next project: {name}",
+      "painting": "Ink painting for {name}",
+      "photo": "{name}, as it looks on screen"
+    },
     "letter": {
       "name": "At least 2 characters",
       "email": "Invalid email address",

@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
@@ -15,7 +15,9 @@ import { createAmbience, type Ambience } from './ambience';
 import { Block } from './Block';
 import { Guard } from './Guard';
 import { Letter, LetterFoot } from './Letter';
+import { ProjectLinks, ProjectSheet } from './ProjectSheet';
 import type { Moment } from './Scene';
+import { askedFor, sheetHash, useSheet } from './useSheet';
 import type { Tier } from './world';
 import './palace.css';
 
@@ -91,6 +93,8 @@ export function Palace() {
   const skip = useRef(false);
   const skipRef = useRef<HTMLButtonElement | null>(null);
   const walk = useRef(0);
+  const sheet = useSheet();
+  const aimRef = useRef<((x: number, y: number) => number) | null>(null);
 
   // ── The words follow the walk ─────────────────────────────────────────────
   const paint = useCallback(({ u, sheet, bars, said }: Moment) => {
@@ -203,6 +207,29 @@ export function Palace() {
   const onBlur = (e: FocusEvent) => {
     writing.current = false;
     left.current = document.activeElement === e.target ? e.target : null;
+  };
+
+  // Someone was sent the address of a project: it opens before its painting
+  useEffect(() => {
+    const i = askedFor();
+    if (i >= 0) goTo(BLOCKS[PROJECT_BLOCKS[i]!][0] + 0.3);
+  }, [goTo]);
+
+  /** The painting one stands before, if it is under the pointer: pressing it does what the link beside it does. */
+  const pointed = (e: PointerEvent | MouseEvent) => {
+    const i = aimRef.current?.((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2) ?? -1;
+    const free = i >= 0 && !(e.target as HTMLElement).closest('.palace-text');
+    return free && shown(PROJECT_BLOCKS[i]!, target.current) > 0.5 ? i : -1;
+  };
+  const onPainting = (e: MouseEvent) => {
+    const i = pointed(e);
+    if (i < 0) return;
+    // Where the focus comes back once the sheet is closed
+    root.current?.querySelector<HTMLElement>(`[data-sheet="${PROJECTS[i]!.slug}"]`)?.focus({ preventScroll: true });
+    sheet.show(i);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'mouse') e.currentTarget.style.cursor = pointed(e) >= 0 ? 'pointer' : '';
   };
 
   // ── The 3D ────────────────────────────────────────────────────────────────
@@ -356,6 +383,7 @@ export function Palace() {
                 onDark={onDark}
                 onFilm={onFilm}
                 skipped={skipped}
+                aimRef={aimRef}
                 onFail={onFail}
               />
             </Guard>
@@ -430,7 +458,7 @@ export function Palace() {
         </Block>
       </section>
 
-      <section {...section('gallery')} aria-labelledby="palace-gallery">
+      <section {...section('gallery')} aria-labelledby="palace-gallery" onClick={onPainting} onPointerMove={onPointerMove}>
         {PROJECTS.map((p, i) => (
           <Block key={p.slug} id={PROJECT_BLOCKS[i]!}>
             {i === 0 && <h2 id="palace-gallery" className="palace-room">{t('gallery')}</h2>}
@@ -439,18 +467,12 @@ export function Palace() {
             <p className="palace-small">
               {p.year}, {p.role}. {p.tags.join(', ')}.
             </p>
-            {(p.demo || p.repo) && (
-              <p className="palace-links">
-                {([['demo', p.demo], ['code', p.repo]] as const).map(
-                  ([kind, url]) =>
-                    url && (
-                      <a key={kind} href={url} target="_blank" rel="noopener noreferrer" aria-label={t('newTab', { label: t(kind), name: p.title })}>
-                        {t(kind)}
-                      </a>
-                    )
-                )}
-              </p>
-            )}
+            <p className="palace-links">
+              <a href={sheetHash(p.slug)} data-sheet={p.slug} aria-haspopup="dialog" aria-label={`${t('project')}, ${p.title}`} onClick={sheet.pressed}>
+                {t('project')}
+              </a>
+              <ProjectLinks of={i} />
+            </p>
           </Block>
         ))}
       </section>
@@ -506,6 +528,8 @@ export function Palace() {
           <LetterFoot onBack={stopCoasting} />
         </Block>
       </section>
+
+      <ProjectSheet open={sheet.open} turn={sheet.turn} close={sheet.close} />
     </div>
   );
 }
