@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { ashOf, NIGHT_COURT, type Night } from '@/lib/palais/night';
 import { TERRACE as P } from '@/lib/palais/rooms';
+import { fetchTied } from '@/lib/palais/unpack';
 import { NOISE, time } from './effects';
 import { HAZE } from './rooms/air';
-import { loadPack } from './sculpted';
 
 /**
  * The court of the great hall, forehead to the ground, seen from behind: one
@@ -11,8 +11,8 @@ import { loadPack } from './sculpted';
  * by, light for the others. They never move, until they go to ash.
  */
 
-export type Bowed = Awaited<ReturnType<typeof loadPack<{ unit: number }>>>;
-export const loadBowed = (base: string) => loadPack<{ unit: number }>(`${base}kneel.bin`);
+export type Bowed = Awaited<ReturnType<typeof fetchTied<{ unit: number }>>>;
+export const loadBowed = (base: string) => fetchTied<{ unit: number }>(`${base}kneel.bin`);
 
 /** They are large men, in a palace made for a giant. */
 const SCALE = 1.62;

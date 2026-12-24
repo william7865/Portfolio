@@ -269,6 +269,7 @@ export async function buildStudy({ high, m, glow }: Workshop, furnish: Furnish) 
   let last = -1;
   return {
     ...room,
+    floor,
     update(camera: THREE.Camera, u: number) {
       room.update(camera);
       if (u === last) return;

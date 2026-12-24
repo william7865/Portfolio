@@ -53,7 +53,7 @@ export async function buildGallery({ high, m, glow }: Workshop, furnish: Furnish
   const slate = { map: m.stone[0].clone(), normalMap: m.stone[1].clone(), roughnessMap: m.stone[2].clone() };
   for (const t of Object.values(slate)) t.repeat.set(1, 1);
   const stone = lit({ ...slate, color: '#0b0f18', roughness: 0.2, normalScale: new THREE.Vector2(0.35, 0.35) }, null);
-  const floor = new GlossyFloor(part('floor'), stone, { resolution: high ? 540 : 270, strength: 0.8, ripple: 0.03, blur: 0.03, dull: true });
+  const floor = new GlossyFloor(part('floor'), stone, { resolution: high ? 540 : 270, strength: 0.8, ripple: 0.03, blur: 0.03, dull: true, every: 2 });
   group.add(floor);
 
   // Moonlight through the two great windows, and the same few sparks as in the hall

@@ -393,8 +393,8 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
   const city = [
     [36, -40, 1.0], [60, -34, 1.15], [84, -50, 1.3], [48, -66, 1.25], [24, -72, 1.1], [108, -40, 1.1], [72, -84, 1.5], [34, -98, 1.5]
   ].flatMap(([x, z, k]) => [mat4(-x!, 0, z!, 0.12, k), mat4(x!, 0, z!, -0.12, k)]);
-  roof({ topX: 7.4, topZ: 0.2, eaveX: 12, eaveZ: 8, yTop: 13, yEave: 7.4, lift: 1.5, pitch: 0.95, simple: true }, ...city);
-  roof({ topX: 5, topZ: 0.16, eaveX: 7.6, eaveZ: 4.6, yTop: 18.4, yEave: 14.6, lift: 1.2, pitch: 0.95, simple: true }, ...city.filter((_, i) => i % 3 !== 1));
+  roof({ topX: 7.4, topZ: 0.2, eaveX: 12, eaveZ: 8, yTop: 13, yEave: 7.4, lift: 1.5, pitch: 0.95, simple: true, far: true }, ...city);
+  roof({ topX: 5, topZ: 0.16, eaveX: 7.6, eaveZ: 4.6, yTop: 18.4, yEave: 14.6, lift: 1.2, pitch: 0.95, simple: true, far: true }, ...city.filter((_, i) => i % 3 !== 1));
   const no = { cast: false, receive: false };
   outside.add(
     instances(new THREE.BoxGeometry(23, 1.6, 15).translate(0, 0.8, 0), masonry, city, no),
@@ -458,7 +458,7 @@ export async function buildGate({ high, m, kit, glow, pause }: Workshop, plaqueM
       const s = k * (1 - i * 0.085);
       floors.push(mat4(x, k * (2 + i * 5.1 - i * i * 0.13), z, 0.3, [s, k * (1 - i * 0.045), s]));
     }
-  roof({ topX: 3.4, topZ: 3.4, eaveX: 7.2, eaveZ: 7.2, yTop: 5.6, yEave: 3.9, lift: 1.1, pitch: 0.9, skirt: true, simple: true }, ...floors);
+  roof({ topX: 3.4, topZ: 3.4, eaveX: 7.2, eaveZ: 7.2, yTop: 5.6, yEave: 3.9, lift: 1.1, pitch: 0.9, skirt: true, simple: true, far: true }, ...floors);
   outside.add(
     instances(new THREE.BoxGeometry(7.4, 4.4, 7.4).translate(0, 2, 0), lacquerDark, floors, no),
     instances(merged(...[-2.1, 0, 2.1].map((x) => new THREE.PlaneGeometry(1.5, 2.1).translate(x, 2, 3.74))), warmWindow, floors, no)

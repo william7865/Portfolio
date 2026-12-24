@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fetchTied } from '@/lib/palais/unpack';
 import { std } from './build';
 
 /**
@@ -10,23 +11,6 @@ export type Sculpted = {
   part: (name: string) => THREE.BufferGeometry;
   material: THREE.MeshStandardMaterial;
 };
-
-type Kind = 'f4' | 'i2' | 'u2' | 'i1' | 'u1';
-const TYPES = { f4: Float32Array, i2: Int16Array, u2: Uint16Array, i1: Int8Array, u1: Uint8Array };
-
-/** Reads a file written by Blender: a header, then plain arrays. */
-export async function loadPack<M>(url: string) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  const file = await r.arrayBuffer();
-  const size = new DataView(file).getUint32(0, true);
-  const { meta, arrays } = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))) as { meta: M; arrays: Record<string, [Kind, number, number]> };
-  const raw = (name: string) => {
-    const [kind, at, n] = arrays[name]!;
-    return new TYPES[kind](file, 4 + size + at, n);
-  };
-  return { meta, raw };
-}
 
 /** The same thing for the other side. */
 export const flipped = (g: THREE.BufferGeometry) => {
@@ -52,7 +36,7 @@ export function picture(url: string, color = false) {
 export async function loadSculpted(base: string, name: string, light: boolean, file = name): Promise<Sculpted> {
   const pictures = `${base}${name}${light ? '-low' : ''}`;
   const [pack, map, normalMap, orm] = await Promise.all([
-    loadPack<Record<string, { scale: number; mirrored: [number, number] }>>(`${base}${file}.bin`),
+    fetchTied<Record<string, { scale: number; mirrored: [number, number] }>>(`${base}${file}.bin`),
     picture(`${pictures}-map.webp`, true),
     picture(`${pictures}-n.webp`),
     picture(`${pictures}-orm.webp`)

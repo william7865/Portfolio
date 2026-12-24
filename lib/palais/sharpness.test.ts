@@ -38,6 +38,21 @@ describe('sharpness', () => {
     expect(seen).toEqual([1.5, 1.25, 1, 1.25, 1]);
   });
 
+  it('tries again what was too much only once the visitor stands still', () => {
+    const next = createSharpness(1.5, 1.5);
+    const walk = (seconds: number, calm: boolean, film = false) => {
+      let now = 0;
+      for (let t = 0; t < seconds * 60; t++) now = next(1 / 60, film, calm);
+      return now;
+    };
+    for (let i = 0; i < 80; i++) next(1 / 40, false, false);
+    expect(walk(20, false)).toBe(1.25);
+    // After a film it finds what it could do before, on the way
+    expect(walk(5, false, true)).toBe(1);
+    expect(walk(5, false)).toBe(1.25);
+    expect(walk(4, true)).toBe(1.5);
+  });
+
   it('does not take a hidden tab for a slow one', () => {
     const next = createSharpness(1.5, 1.5);
     for (let i = 0; i < 20; i++) expect(next(2)).toBe(1.5);

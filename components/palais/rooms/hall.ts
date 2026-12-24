@@ -364,11 +364,13 @@ export async function buildHall(shop: Workshop, likeness: Bowed, someone: Visito
   const coil = clingingDragon(kit, high);
   const beast = bronze({ map: (kit.material as THREE.MeshStandardMaterial).map!, normal: (kit.material as THREE.MeshStandardMaterial).normalMap! }, { amber: 2, cold: 0.7, glints: true });
   const scaly = bronze({ map: m.goldScales.map!, normal: m.goldScales.normalMap! }, { amber: 2.2, cold: 0.6, glints: true });
+  const clinging = new THREE.Group();
+  group.add(clinging);
   for (const d of [1, -1])
     for (const [g, mat] of [[coil.scales, scaly], [coil.rest, beast]] as const) {
       const mesh = instances(g, mat, ROWS.slice(1).map((z, i) => mat4(-C, P + 7.9 + (i % 3) * 0.3, z, 0.2 * (i % 2))), { cast: false, receive: false });
       mesh.scale.x = d;
-      group.add(mesh);
+      clinging.add(mesh);
     }
 
   // ── Walls of silk, and what is behind them ───────────────────────────────
@@ -473,6 +475,7 @@ export async function buildHall(shop: Workshop, likeness: Bowed, someone: Visito
   return {
     group,
     floor,
+    clinging,
     narrow,
     /** What the side rooms are built with too: they are other rooms of the same palace. */
     kin: { trunk, crown, cast, worn, carpet: pale, braided },

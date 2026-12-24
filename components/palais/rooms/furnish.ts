@@ -5,6 +5,7 @@ import { download, type Meta, type Pack } from '@/lib/palais/unpack';
 import { breathe } from '../compile';
 import { instances, mat4, solo, std } from '../build';
 import * as fx from '../effects';
+import type { GlossyFloor } from '../GlossyFloor';
 import type { Workshop } from '../materials';
 import { matterProps, sculpt } from '../relief';
 import { hazy } from './air';
@@ -125,6 +126,7 @@ export type Furnished = {
   /** The matters of the room, for them to reflect the room itself. */
   shiny: THREE.MeshStandardMaterial[];
   update: (camera: THREE.Camera, u: number) => void;
+  floor?: GlossyFloor;
 };
 
 /** What a room needs to add its own pieces. */

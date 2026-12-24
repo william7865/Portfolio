@@ -50,6 +50,25 @@ describe('the packed furniture', () => {
   });
 });
 
+describe('the packed models of the great hall', () => {
+  it.each(['giant', 'court', 'court-low', 'kneel', 'dragon', 'dragon-low'])('%s: every part whole', async (name) => {
+    const { raw, names } = await untie(Readable.toWeb(createReadStream(`public/palais/${name}.bin`)) as unknown as ReadableStream<Uint8Array<ArrayBuffer>>);
+    const parts = names.filter((k) => k.endsWith('_p')).map((k) => k.slice(0, -2));
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) {
+      const n = raw(`${part}_p`).length / 3;
+      expect(raw(`${part}_n`).length / 3, part).toBe(n);
+      expect(Array.from(raw(`${part}_i`)).reduce((a, b) => Math.max(a, b), 0), part).toBeLessThan(n);
+    }
+  });
+
+  it('stay light: none is left as Blender wrote it', () => {
+    const weight = (names: string[]) => names.reduce((a, n) => a + readFileSync(`public/palais/${n}.bin`).length, 0) / 1024;
+    expect(weight(['giant', 'court', 'court-low', 'kneel', 'dragon'])).toBeLessThan(800);
+    expect(weight(['giant', 'court-low', 'kneel', 'dragon-low'])).toBeLessThan(580);
+  });
+});
+
 describe('the packed people', () => {
   it.each(['visitor', 'visitor-low', 'companions', 'companions-low'])('%s: every part whole, every lock too', async (name) => {
     const file = `public/palais/${name}.bin`;

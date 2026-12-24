@@ -2,7 +2,7 @@
 The emperor of the great hall never leaves his seat. His head, his hair and his hands come from the
 one who walks in (export.py), his clothes from tunic.py; this puts them together.
 
-    python3 tools/palais/emperor/giant.py work/out/emperor.bin work/out/tunic.npz public/palais/giant.bin
+    python3 tools/palais/emperor/giant.py work/out/emperor.bin work/out/tunic.npz work/out/giant.bin && node tools/palais/pack.mjs work/out/giant.bin public/palais/giant.bin
 """
 import json, struct, sys
 import numpy as np

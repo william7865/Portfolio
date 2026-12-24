@@ -9,7 +9,7 @@ Scripts Blender 5.3 (sans fenêtre) qui fabriquent les fichiers de `public/palai
 |---|---|---|
 | `emperor/` | l'empereur de la grande salle | sa tête et ses mains : `body.py`, `walk.py`, `head.py`, `robe.py 0 99 r mass=.6 bend=2 sfric=.5 drop=.6`, `export.py r 48` avec `./bl.sh`, puis `node images.mjs` ; ses habits, simulés assis : `./bl.sh tunic.py` ; enfin `giant.py` réunit le tout (commande en tête du fichier) |
 | `court/` | ceux qui éclairent l'allée (reprend le corps et la robe de l'empereur) | `body.py`, `faces.py`, `robe.py 0 99 c mass=.6 bend=2 sfric=.5 drop=.55`, `export.py c` avec `./bl.sh`, puis `node atlas.mjs`, et `stand.py` ne garde que la pose debout |
-| | la cour prosternée de la grande salle | `./bl.sh kneel.py public/palais/kneel.bin` |
+| | la cour prosternée de la grande salle | `./bl.sh kneel.py $PALAIS_WORK/kneel.bin`, puis `node ../pack.mjs $PALAIS_WORK/kneel.bin ../../../public/palais/kneel.bin` |
 | `throne/` | dragons, nuages, le dragon brodé de la cape et celui de la dalle de marbre | `python3 skin.py $PALAIS_WORK/dragon/out/skin.raw`, `python3 clouds.py $PALAIS_WORK/dragon/out/clouds.raw`, puis avec `./bl.sh` : `bake.py <taille> <échantillons>`, `kit.py`, `art.py tall <largeur> <échantillons>`, `art.py round <largeur> <échantillons>`, `sewn.py`, `slab.py 664 64` ; enfin `node publish.mjs && node publish-kits.mjs`, dans cet ordre (le second réécrit les images du dragon, plus légères) |
 | `letter/` | la lettre du contact : le sceau d'or, le rouleau de laque, le papier indigo, l'usure de l'empreinte | `./bl.sh letter.py 128`, puis `node publish.mjs` ; le dragon du sceau est celui de la dalle (`throne/coiled.py`) |
 | `rooms/` | la galerie et le cabinet du lettré, avec leur lumière | voir plus bas |
@@ -21,7 +21,8 @@ Scripts Blender 5.3 (sans fenêtre) qui fabriquent les fichiers de `public/palai
   le site lui-même : `components/palais/rooms/`.
 - Une seule cuisson à la fois : deux en même temps saturent 16 Go de mémoire.
 - `try_*.py`, `look.py`, `face.py`, `sheet.mjs` ne font que des images d'essai.
-- `tight.mjs` tasse les fichiers écrits par Blender ; `lib/palais/unpack.ts` les relit.
+- `tight.mjs` tasse les fichiers écrits par Blender, sans rien perdre ; `pack.mjs` le fait pour un seul fichier ; `lib/palais/unpack.ts`
+  les relit. Tous les `.bin` de `public/palais/` sont tassés.
 
 ## Les deux salles
 

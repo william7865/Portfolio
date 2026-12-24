@@ -20,6 +20,8 @@ export type RoofSpec = {
   skirt?: boolean;
   /** Far silhouette: no rafters, no figures. */
   simple?: boolean;
+  /** A few pixels high on the horizon: the same shape, six times lighter. */
+  far?: boolean;
   /** Which slopes: 0 front, 1 right, 2 back, 3 left. All of them, usually. */
   sides?: number[];
 };
@@ -50,8 +52,8 @@ function point(r: RoofSpec, side: number, u: number, v: number, out = new THREE.
 }
 
 function slope(r: RoofSpec, side: number, dy: number) {
-  const nu = 36;
-  const nv = 12;
+  const nu = r.far ? 14 : 36;
+  const nv = r.far ? 5 : 12;
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
@@ -82,8 +84,8 @@ function tileRows(r: RoofSpec, side: number, caps: THREE.Matrix4[]) {
   const eave = side % 2 ? r.eaveZ : r.eaveX;
   const rows = Math.floor((eave * 2) / pitch);
   const rad = pitch * 0.27;
-  const seg = r.simple ? 7 : 12;
-  const ring = r.simple ? 3 : 5;
+  const seg = r.far ? 4 : r.simple ? 7 : 12;
+  const ring = r.far ? 2 : r.simple ? 3 : 5;
   const across = new THREE.Vector3(side === 0 ? 1 : side === 2 ? -1 : 0, 0, side === 1 ? -1 : side === 3 ? 1 : 0);
   const pos: number[] = [];
   const nor: number[] = [];
@@ -187,7 +189,7 @@ export function buildRoof(r: RoofSpec): RoofParts {
       p.y += ridgeR * 0.8;
       return p;
     });
-    ridges.push(strip(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, ridgeR, 6)));
+    ridges.push(strip(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), r.far ? 8 : 24, ridgeR, r.far ? 4 : 6)));
     if (!r.simple)
       for (let k = 0; k < 6; k++) {
         const v = 0.99 - k * 0.055;

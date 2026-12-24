@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { NIGHT } from '@/lib/palais/night';
+import { fetchTied } from '@/lib/palais/unpack';
 import { lathe, merged } from './build';
 import type { DragonArt } from './dragon';
 import * as fx from './effects';
 import { HAZE } from './rooms/air';
-import { loadPack, picture } from './sculpted';
+import { picture } from './sculpted';
 
 /**
  * The emperor: a giant on his seat, elbows wide and fists on his knees, a single
@@ -25,11 +26,11 @@ type Piece = (typeof CLOTHES)[number] | 'hand_l' | 'hand_r' | 'head' | 'eye';
 
 export type Giant = Awaited<ReturnType<typeof loadGiant>>;
 
-export async function loadGiant(base: string) {
+export async function loadGiant(base: string, high: boolean) {
   const [pack, skin, skinN, hands, eye] = await Promise.all([
-    loadPack<Meta>(`${base}giant.bin`),
+    fetchTied<Meta>(`${base}giant.bin`),
     picture(`${base}emperor-skin.webp`, true),
-    picture(`${base}emperor-skin-n.webp`),
+    picture(`${base}emperor-skin${high ? '' : '-low'}-n.webp`),
     picture(`${base}emperor-hands.webp`, true),
     picture(`${base}emperor-eye.webp`, true)
   ]);

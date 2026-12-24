@@ -24,13 +24,17 @@ export function createSharpness(first: number, max: number, min = 0.75) {
   let raised = false;
   let struggled = false;
   let filming = false;
+  /** What proved too much. The page freezes for a moment when it gives way, so it is only tried again standing still. */
+  let heavy = Infinity;
+  let stood = true;
 
   /**
    * @param dt seconds since the last image
    * @param film the film is playing: nothing is tried that could make it stutter
+   * @param calm the visitor stands still
    * @returns the sharpness to draw with
    */
-  return function next(dt: number, film = false): number {
+  return function next(dt: number, film = false, calm = true): number {
     if (film !== filming) {
       filming = film;
       frames = time = 0;
@@ -43,9 +47,12 @@ export function createSharpness(first: number, max: number, min = 0.75) {
     }
     frames++;
     time += dt;
+    stood &&= calm;
     if (time < WINDOW) return value;
     const fps = frames / time;
+    const rested = stood;
     frames = time = 0;
+    stood = true;
 
     if (fps < slow) {
       struggled = true;
@@ -54,17 +61,19 @@ export function createSharpness(first: number, max: number, min = 0.75) {
       raised = false;
       if (value > min) {
         before ??= { fps, value };
+        heavy = value;
         value = Math.max(min, value - STEP);
       } else if (before && fps < before.fps * HELPS) {
         value = Math.min(before.value, ceiling);
         slow = fps * 0.8;
         before = null;
+        heavy = Infinity;
       }
     } else if (fps >= FULL) {
       slow = SLOW;
       before = null;
       if (value === max) struggled = false; // it was only getting ready
-      if (value < ceiling && !film) {
+      if (value < ceiling && !film && (rested || value + STEP < heavy)) {
         value = Math.min(ceiling, value + STEP);
         raised = true;
       }

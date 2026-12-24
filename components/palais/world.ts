@@ -76,15 +76,15 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
   const base = '/palais/';
 
   const [stoneC, stoneN, stoneA, lacN, plaqueMap, workshop, kit, art, giant, courtiers, bowed, someone, others] = await Promise.all([
-    load(`${base}large_floor_tiles_02_diffuse.jpg`, { color: true, repeat: [22, 14] }),
-    load(`${base}large_floor_tiles_02_nor_gl.jpg`, { repeat: [22, 14] }),
-    load(`${base}large_floor_tiles_02_arm.jpg`, { repeat: [22, 14] }),
+    load(`${base}floor-map.webp`, { color: true, repeat: [22, 14] }),
+    load(`${base}floor-n.webp`, { repeat: [22, 14] }),
+    load(`${base}floor-orm.webp`, { repeat: [22, 14] }),
     load(`${base}lacquered_cherry_wood_nor_gl.jpg`, { repeat: [1, 2] }),
     tex.plaque(),
     openWorkshop(renderer),
     loadDragon(base, high),
     dragonArt(base),
-    loadGiant(base),
+    loadGiant(base, high),
     loadCourt(base, high),
     loadBowed(base),
     loadVisitor(base, high),
@@ -273,7 +273,8 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
       lastOpen = open;
     }
     const outside = z > -0.6;
-    if (!warm) {
+    if (warm) hall.floor.live = true;
+    else {
       // Once through the gate, one no longer sees it
       gate.group.visible = eye.z > -0.6;
       gate.doors.visible = eye.z > -3;
@@ -283,12 +284,16 @@ export async function buildWorld(renderer: THREE.WebGLRenderer, scene: THREE.Sce
       // From deep inside a side room, its doors are out of sight, and the hall with them
       const inGallery = within(u, FROM.gallery + 0.98, FROM.gallery + 4.9);
       hall.group.visible = seen && !inGallery && !within(u, FROM.study + 0.75, FROM.study + 1.66);
+      // At the desk one only sees a slit of the hall, through its door: neither its floor nor its dragons
+      const atDesk = within(u, FROM.study + 1.66, FROM.study + 3.45);
+      hall.floor.live = hall.group.visible && eye.z < 14 && !atDesk;
+      hall.clinging.visible = !atDesk;
+      if (rooms.study?.floor) rooms.study.floor.aside = atDesk ? [hall.group] : [];
       if (rooms.gallery) rooms.gallery.group.visible = within(u, FROM.hall + 0.5, FROM.crossing + 0.9);
       if (rooms.study) rooms.study.group.visible = within(u, FROM.hall + 0.5, FROM.throne + 0.9) && !inGallery;
     }
     hall.narrow(outside && !warm);
     gate.court.live = warm || eye.z > 6;
-    hall.floor.live = warm || (hall.group.visible && eye.z < 14);
     for (const r of Object.values(rooms)) if (r.group.visible) r.update(camera, u);
     hall.update(night, t, eye, now.here, warm);
     emperor.update(t, now.close, gaze, night.at > 15.3 && night.at < 19.3);

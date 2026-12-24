@@ -25,6 +25,8 @@ type Options = {
 export class GlossyFloor extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   /** Set to false to keep the last reflection and save the pass. */
   live = true;
+  /** What it does not mirror. */
+  aside: THREE.Object3D[] = [];
   static rendering = false;
 
   private target: THREE.WebGLRenderTarget;
@@ -140,11 +142,14 @@ export class GlossyFloor extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshStan
     const shadows = renderer.shadowMap.autoUpdate;
     GlossyFloor.rendering = true;
     this.visible = false;
+    const hidden = this.aside.filter((o) => o.visible);
+    for (const o of hidden) o.visible = false;
     renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(this.target);
     renderer.state.buffers.depth.setMask(true);
     renderer.clear();
     renderer.render(scene, cam);
+    for (const o of hidden) o.visible = true;
     this.visible = true;
     renderer.shadowMap.autoUpdate = shadows;
     renderer.setRenderTarget(previous);

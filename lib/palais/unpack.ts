@@ -55,7 +55,7 @@ export async function untie<M>(packed: ReadableStream<Uint8Array<ArrayBuffer>>) 
     }
     return out;
   };
-  return { meta, raw };
+  return { meta, raw, names: Object.keys(arrays) };
 }
 
 /** The furniture of a side room. */

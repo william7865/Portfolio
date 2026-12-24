@@ -2,8 +2,8 @@
 Those who light the way only stand and greet: this keeps the first instant of the gesture made by
 export.py, as plain geometry.
 
-    python3 tools/palais/court/stand.py work/out/court.bin public/palais/court.bin
-    python3 tools/palais/court/stand.py work/out/court-low.bin public/palais/court-low.bin
+    python3 tools/palais/court/stand.py work/out/court.bin work/out/stand.bin && node tools/palais/pack.mjs work/out/stand.bin public/palais/court.bin
+    python3 tools/palais/court/stand.py work/out/court-low.bin work/out/stand-low.bin && node tools/palais/pack.mjs work/out/stand-low.bin public/palais/court-low.bin
 
 Metres; what is worn on top (trim, hands, heads) already sits in its place.
 """

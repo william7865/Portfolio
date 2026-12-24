@@ -4,7 +4,7 @@ high over a belt with plaques of silver, elbows thrown out with the light passin
 sleeves spread on the felt, the soles of his boots upright. He never moves: the cloth is simulated
 once, and his likeness is kept fine for those close by, light for the others.
 
-    ./bl.sh kneel.py public/palais/kneel.bin        (and a picture of it, $PALAIS_WORK/body/out/kneel-*.png)
+    ./bl.sh kneel.py work/out/kneel.bin && node ../pack.mjs work/out/kneel.bin public/palais/kneel.bin        (and a picture of it, $PALAIS_WORK/body/out/kneel-*.png)
 
 Metres; x to the side, y up, z where he bows to, the middle of him at the origin.
 """

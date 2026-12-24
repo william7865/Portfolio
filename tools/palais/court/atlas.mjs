@@ -38,4 +38,4 @@ const png = await full.png().toBuffer();
 await sharp(png).webp({ quality: 82, alphaQuality: 90, exact: true }).toFile(out + 'court.webp');
 await sharp(png).resize(1024).webp({ quality: 80, alphaQuality: 90, exact: true }).toFile(out + 'court-low.webp');
 await sharp(png).removeAlpha().jpeg().toFile(S + '/atlas.jpg');
-for (const f of ['court', 'court-low']) { fs.copyFileSync(`${S}/${f}.bin`, `${out}${f}.bin`); console.log(f, Math.round(fs.statSync(`${out}${f}.bin`).size / 1024), 'KB +', Math.round(fs.statSync(`${out}${f}.webp`).size / 1024), 'KB'); }
+for (const f of ['court', 'court-low']) console.log(f, Math.round(fs.statSync(`${out}${f}.webp`).size / 1024), 'KB');

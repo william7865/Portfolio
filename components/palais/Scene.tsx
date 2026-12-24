@@ -10,6 +10,7 @@ import { breathe, compile, compileMaterials, materialsOf } from './compile';
 import { FILM_FROM, FILM_LEADS, filmAt, grantedAt, LENGTH, voiceAt, type Words } from '@/lib/palais/film';
 import { AFTER, EVE, nightAt } from '@/lib/palais/night';
 import { stillAt, viewAt } from '@/lib/palais/path';
+import { createRest, type Rest } from '@/lib/palais/rest';
 import { createSharpness } from '@/lib/palais/sharpness';
 import { BLOCKS, FROM } from '@/lib/palais/stations';
 import { placeCamera } from './journey';
@@ -60,7 +61,18 @@ const STARTS = FILM_FROM - 0.03;
 /** How far the page may drift from the words of the hall before the visitor is taken at their word: they want to leave. */
 const LEAVES = 0.32;
 
-function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onFilm, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean) => number }) {
+const RESTFUL = new WeakSet<Composer>();
+/** Lets it skip a picture: the canvas keeps the last one. */
+function restful(composer: Composer, rest: Rest) {
+  if (RESTFUL.has(composer)) return;
+  RESTFUL.add(composer);
+  const draw = composer.render.bind(composer);
+  composer.render = (dt) => {
+    if (!rest.skip) draw(dt);
+  };
+}
+
+function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onFilm, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -92,6 +104,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     lean: 0
   });
   const pointer = useRef({ x: 0, y: 0 });
+  const rest = useMemo(() => createRest(still ? 1 : tier === 'low' ? 1 / 32 : 0), [still, tier]);
 
   useEffect(() => {
     let gone = false;
@@ -146,7 +159,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
   useFrame((state, dt) => {
     if (!world) return;
     // Changing the sharpness empties the canvas: done here, it is drawn again at once
-    const sharp = at.current.started && !world.busy() ? sharpness(dt, at.current.film >= 0) : state.viewport.dpr;
+    const sharp = at.current.started && !world.busy() && !rest.slow ? sharpness(dt, at.current.film >= 0, rest.calm) : state.viewport.dpr;
     if (state.viewport.dpr !== sharp) state.setDpr(sharp);
     const s = at.current;
     const step = Math.min(dt, 0.05);
@@ -248,6 +261,10 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
       film: e,
       said: e >= 0 ? voiceAt(e) : still ? null : grantedAt(s.heard)
     });
+
+    const settled = busy || Math.abs(wanted - s.u) < 0.002;
+    rest.next(t, !!s.started && arrival === 1 && !filming && e < 0 && !s.dark && s.held < 0.002 && !world.busy() && settled, `${state.size.width} ${state.size.height} ${state.viewport.dpr}`);
+    if (composer.current) restful(composer.current, rest);
   }, -1);
 
   return null;

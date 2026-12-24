@@ -1,22 +1,23 @@
 import * as THREE from 'three';
 import { AVENUE, greeting, type Courtier } from '@/lib/palais/court';
+import { fetchTied } from '@/lib/palais/unpack';
 import { std } from './build';
 import { time } from './effects';
-import { loadPack, picture } from './sculpted';
+import { picture } from './sculpted';
 
 /**
  * Those who light the way to the palace, made in Blender (tools/palais/court):
  * their robes were simulated as real cloth. They stand, breathe, and greet
  * whoever comes by.
  */
-type Pack = Awaited<ReturnType<typeof loadPack<{ unit: number }>>>;
+type Pack = Awaited<ReturnType<typeof fetchTied<{ unit: number }>>>;
 
 export type CourtPack = { fine: Pack | null; light: Pack; map: THREE.Texture };
 
 export async function loadCourt(base: string, high: boolean): Promise<CourtPack> {
   const [light, fine, map] = await Promise.all([
-    loadPack<{ unit: number }>(`${base}court-low.bin`),
-    high ? loadPack<{ unit: number }>(`${base}court.bin`) : null,
+    fetchTied<{ unit: number }>(`${base}court-low.bin`),
+    high ? fetchTied<{ unit: number }>(`${base}court.bin`) : null,
     picture(`${base}court${high ? '' : '-low'}.webp`, true)
   ]);
   return { fine, light, map };

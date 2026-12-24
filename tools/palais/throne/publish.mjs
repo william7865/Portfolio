@@ -1,6 +1,6 @@
-import { createRequire } from 'module'; import fs from 'fs'; const sharp = createRequire(import.meta.url)('sharp');
+import { createRequire } from 'module'; import fs from 'fs'; import { pack } from '../pack.mjs'; const sharp = createRequire(import.meta.url)('sharp');
 const S = process.env.PALAIS_WORK + '/dragon/out/', out = new URL('../../../public/palais/', import.meta.url).pathname;
-fs.copyFileSync(S + 'dragon.bin', out + 'dragon.bin'); fs.copyFileSync(S + 'dragon-low.bin', out + 'dragon-low.bin');
+for (const f of ['dragon.bin', 'dragon-low.bin']) pack(S + f, out + f);
 const m = await sharp(S + 'kit-map.png').metadata();
 await Promise.all([
   sharp(S + 'kit-map.png').removeAlpha().webp({ quality: 80 }).toFile(out + 'dragon-map.webp'),

@@ -340,3 +340,25 @@ Remplace la feuille claire décrite en 5.3 ; champs, contrôles et envoi restent
 - L'accueil actuel garde son formulaire et son décor ; les deux partagent les mêmes règles (`lib/letter.ts`, `useLetter.ts`).
 - **Toutes les tailles** : vérifié de 320 × 568 à 2560 × 1440, téléphone couché et tablette compris. Une lettre étroite se règle
   sur sa propre largeur ; sur un très grand écran, tous les textes grandissent avec l'image.
+
+### Performances (« y a des trucs à optimiser ? »)
+
+Mesuré avant et après sur le Mac de William, version de production ; le téléphone est simulé.
+
+| | Avant | Après |
+|---|---|---|
+| Le parcours (14,3 à 14,85), triangles par image | 3,07 M | 0,74 M |
+| Le parcours, images par seconde | 45 | 60 |
+| La porte, triangles par image | 1,97 M | 1,38 M |
+| Téléchargé, ordinateur / téléphone (pièces comprises) | 7,0 / 5,0 Mo | 5,7 / 3,7 Mo |
+| Téléphone en 4G moyenne : avant l'ouverture, prêt en | 4,4 Mo, 6,2 s | 3,3 Mo, 5,6 s |
+| Téléphone immobile, images dessinées par seconde | 61 | 33 environ |
+
+- **Au bureau**, la grande salle n'est plus dessinée dans les reflets, où on ne la voit pas.
+- **Les pagodes de la ville**, vues de loin, ont des toits plus simples.
+- **Les six modèles de la grande salle** sont compressés sans perte (`tools/palais/pack.mjs`), et la pierre du sol passe en WebP.
+- **Au repos** (`lib/palais/rest.ts`), deux secondes après le dernier pas et une fois la netteté fixée, un téléphone dessine
+  moitié moins ; en mouvement réduit, une image par seconde. Le premier geste relance tout.
+- **La netteté** qui s'est révélée trop lourde n'est retentée qu'à l'arrêt : chaque baisse coûte 50 à 85 ms. Il en reste
+  une, au plus fort de la porte, qui reste la vue la plus lourde.
+- **À faire à la mise en ligne** : un cache long pour `/palais/*`, avec des noms de fichiers qui changent à chaque version.
