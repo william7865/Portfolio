@@ -18,29 +18,13 @@
     "role": "Développeur full stack à Paris.",
     "lede": "Je développe des applications web, du front au back. React, Next.js, .NET et Python au quotidien.",
     "links": {
-      "label": "Accès rapide",
       "projects": "Projets",
       "contact": "Contact",
       "cv": "CV (PDF)"
     }
   },
-  "works": {
-    "keysHint": "ou les flèches ← →",
-    "kicker": "ACTE I · PROJETS",
-    "title": "Le rouleau",
-    "subtitle": "Trois projets récents.",
-    "scrollHint": "Faites défiler pour dérouler",
-    "endNote": "Fin du rouleau",
-    "byline": "William Lin · 林"
-  },
-  "skills": {
-    "kicker": "ACTE II · COMPÉTENCES",
-    "title": "Le tracé",
-    "subtitle": "Les technos que je pratique, et où je les ai utilisées."
-  },
   "now": {
     "title": "Parcours",
-    "subtitle": "Mes expériences et ma formation.",
     "nowParis": "Maintenant · Paris",
     "hour": {
       "rat": "Rat",
@@ -98,10 +82,6 @@
       }
     ]
   },
-  "gate": {
-    "kicker": "LA PORTE · 門",
-    "label": "Faites défiler pour entrer"
-  },
   "final": {
     "title": "Correspondance",
     "subtitle": "Un projet, un poste, une question : écrivez-moi.",
@@ -115,13 +95,7 @@
     },
     "send": "Envoyer",
     "sending": "Envoi en cours…",
-    "success": "Message envoyé. Je vous réponds sous 48 h.",
-    "error": "L'envoi a échoué. Réessayez dans un instant, ou écrivez-moi sur LinkedIn.",
-    "validation": {
-      "name": "Indiquez votre nom (2 caractères minimum)",
-      "email": "Adresse email invalide",
-      "message": "Message trop court (20 caractères minimum)"
-    }
+    "success": "Message envoyé. Je vous réponds sous 48 h."
   },
   "footer": {
     "navLabel": "Liens",
@@ -142,10 +116,6 @@
     "body2": "Merci d'être passé.",
     "signature": "— William",
     "back": "← Retour au site"
-  },
-  "version": {
-    "simple": "Version simple",
-    "palace": "Voir le palais"
   },
   "palace": {
     "nav": "Se déplacer dans le palais",

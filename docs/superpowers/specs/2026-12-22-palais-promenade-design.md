@@ -399,3 +399,9 @@ Mesuré avant et après sur le Mac de William, version de production ; le télé
   scène (images, mouvement réduit, déjà vue), la marche s'arrête aux mots de la salle.
 - **Bouton retour** : un lien simple vers une partie de la page (`#projets`) laisse dans l'historique une étape que Next ignore ;
   `components/system/HashSteps.tsx` la complète, sinon revenir d'une autre page changeait l'adresse sans changer la page.
+
+### L'ancien accueil est retiré (24/12/2026, demandé par William)
+
+La version simple (`/fr/simple`, `/en/simple`) n'existe plus : pages, sections, vidéos (`public/scenes`, 23 Mo), styles et textes
+sont enlevés, et ces adresses renvoient au palais. Tout reste dans l'historique git (dernière version : `616dbbb`). Sans la 3D, on a
+toujours le palais en images. Ce que les sections 5, 6 et 8 disent de la version simple ne vaut donc plus.

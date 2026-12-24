@@ -18,29 +18,13 @@
     "role": "Full stack developer in Paris.",
     "lede": "I build web applications, front to back. React, Next.js, .NET and Python, day to day.",
     "links": {
-      "label": "Quick links",
       "projects": "Projects",
       "contact": "Contact",
       "cv": "Résumé (PDF)"
     }
   },
-  "works": {
-    "keysHint": "or the ← → keys",
-    "kicker": "ACT I · PROJECTS",
-    "title": "The Handscroll",
-    "subtitle": "Three recent projects.",
-    "scrollHint": "Scroll to unroll",
-    "endNote": "End of scroll",
-    "byline": "William Lin · 林"
-  },
-  "skills": {
-    "kicker": "ACT II · SKILLS",
-    "title": "The Stroke",
-    "subtitle": "The tech I work with, and where I've used it."
-  },
   "now": {
     "title": "Experience",
-    "subtitle": "Where I have worked and studied.",
     "nowParis": "Now · Paris",
     "hour": {
       "rat": "Rat",
@@ -98,10 +82,6 @@
       }
     ]
   },
-  "gate": {
-    "kicker": "THE GATE · 門",
-    "label": "Scroll to enter"
-  },
   "final": {
     "title": "Correspondence",
     "subtitle": "A project, a job, a question: write to me.",
@@ -115,13 +95,7 @@
     },
     "send": "Send",
     "sending": "Sending…",
-    "success": "Message sent. I'll reply within 48 hours.",
-    "error": "Couldn't send. Try again in a moment, or message me on LinkedIn.",
-    "validation": {
-      "name": "Please enter your name (at least 2 characters)",
-      "email": "Invalid email address",
-      "message": "Message too short (at least 20 characters)"
-    }
+    "success": "Message sent. I'll reply within 48 hours."
   },
   "footer": {
     "navLabel": "Links",
@@ -142,10 +116,6 @@
     "body2": "Thanks for stopping by.",
     "signature": "— William",
     "back": "← Back to the site"
-  },
-  "version": {
-    "simple": "Simple version",
-    "palace": "See the palace"
   },
   "palace": {
     "nav": "Move around the palace",
