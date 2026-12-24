@@ -1,5 +1,5 @@
 import { AUDIENCE, OPENS, RESTS, type Frame } from './film';
-import { BLOCK_IDS, BLOCKS, END, FROM } from './stations';
+import { BLOCK_IDS, BLOCKS, END, FROM, type BlockId } from './stations';
 
 /** The walk: `u` (see stations.ts) → where the visitor stands and looks. */
 
@@ -127,17 +127,18 @@ export function viewAt(u: number, out: View = blank()): View {
   return out;
 }
 
-/** Without motion, the visitor goes from one view to the next: the one whose words come up. */
-export function stillAt(u: number): number {
-  let best = 0;
+/** Without motion, or without the 3D, the visitor goes from one view to the next: the one whose words come up. */
+export function viewOf(u: number): BlockId {
+  let best: BlockId = 'title';
   let near = Infinity;
   for (const id of BLOCK_IDS) {
     const [from, to] = BLOCKS[id];
     const away = u < from ? from - u : u > to ? u - to : 0;
     if (away < near) {
       near = away;
-      best = from;
+      best = id;
     }
   }
   return best;
 }
+export const stillAt = (u: number) => BLOCKS[viewOf(u)][0];

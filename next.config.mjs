@@ -36,6 +36,10 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   outputFileTracingRoot: import.meta.dirname,
+  async redirects() {
+    // Where the palace was before it became the home page. The browser keeps the #place by itself.
+    return [{ source: '/:lang(fr|en)/palais', destination: '/:lang', permanent: false }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

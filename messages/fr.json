@@ -143,6 +143,10 @@
     "signature": "— William",
     "back": "← Retour au site"
   },
+  "version": {
+    "simple": "Version simple",
+    "palace": "Voir le palais"
+  },
   "palace": {
     "nav": "Se déplacer dans le palais",
     "links": {
@@ -154,7 +158,15 @@
     },
     "enter": "Entrer dans le palais",
     "wait": "On allume les lanternes…",
-    "still": "Votre appareil n’affiche pas la 3D. Voici le palais en image, avec tout son contenu.",
+    "images": {
+      "none": "Votre appareil n’affiche pas la 3D. Voici le palais en images, avec tout son contenu.",
+      "heavy": "Votre appareil peine à afficher la 3D. Voici le palais en images, avec tout son contenu.",
+      "spare": "Votre navigateur économise les données. Voici le palais en images, avec tout son contenu.",
+      "show": "Afficher en 3D",
+      "slow": "La 3D est saccadée sur votre appareil.",
+      "switch": "Continuer en images",
+      "keep": "Garder la 3D"
+    },
     "hall": "La grande salle",
     "gallery": "La galerie",
     "study": "Le cabinet du lettré",

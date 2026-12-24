@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stillAt, viewAt } from './path';
+import { stillAt, viewAt, viewOf } from './path';
 import { GROUND, groundAt, standing, STAIR, TERRACE, TIERS } from './rooms';
 import { PROJECTS, FAMILIES, pictureOf } from './content';
 import { existsSync } from 'node:fs';
@@ -173,5 +173,12 @@ describe('what the rooms show', () => {
       expect(existsSync(`public${pictureOf(p.slug).src}`), p.slug).toBe(true);
       expect(p.points?.fr.length).toBe(p.points?.en.length);
     }
+  });
+
+  it('has a picture of every stop, wide and upright, for whoever has no 3D', () => {
+    for (const id of BLOCK_IDS) for (const shape of ['', '-tall']) expect(existsSync(`public/palais/stills/${id}${shape}.webp`), id + shape).toBe(true);
+  });
+  it('shows the picture that goes with the words', () => {
+    for (const id of BLOCK_IDS) for (const u of BLOCKS[id]) expect(viewOf(u)).toBe(id);
   });
 });

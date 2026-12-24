@@ -143,6 +143,10 @@
     "signature": "— William",
     "back": "← Back to the site"
   },
+  "version": {
+    "simple": "Simple version",
+    "palace": "See the palace"
+  },
   "palace": {
     "nav": "Move around the palace",
     "links": {
@@ -154,7 +158,15 @@
     },
     "enter": "Enter the palace",
     "wait": "Lighting the lanterns…",
-    "still": "Your device does not show 3D. Here is the palace as a picture, with everything in it.",
+    "images": {
+      "none": "Your device can’t show 3D. Here is the palace in pictures, with everything in it.",
+      "heavy": "Your device struggles with 3D. Here is the palace in pictures, with everything in it.",
+      "spare": "Your browser is saving data. Here is the palace in pictures, with everything in it.",
+      "show": "Show in 3D",
+      "slow": "The 3D is choppy on your device.",
+      "switch": "Continue in pictures",
+      "keep": "Keep the 3D"
+    },
     "hall": "The great hall",
     "gallery": "The gallery",
     "study": "The scholar’s study",

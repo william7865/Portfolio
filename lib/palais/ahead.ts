@@ -12,9 +12,11 @@ export const AHEAD = {
   low: [...BOTH, 'visitor-low.bin', 'dragon-low.bin', 'companions-low.bin', 'dragon-low-map.webp', 'dragon-low-n.webp', 'dragon-low-orm.webp', 'emperor-skin-low-n.webp', 'court-low.webp']
 };
 
+/** The visitor asked their browser to spare their data. */
+export const spares = () => !!window.navigator.connection?.saveData;
+
 /** Asks for all of it; the loaders then find it on its way, or already there. */
 export function fetchAhead() {
-  if (window.navigator.connection?.saveData) return;
   for (const f of AHEAD[window.matchMedia(PHONE).matches ? 'low' : 'high']) {
     const link = document.createElement('link');
     link.rel = 'preload';

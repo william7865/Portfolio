@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { VersionLink } from './VersionLink';
 import { Seal } from '@/components/motifs/Seal';
 import { useEasterEgg } from '@/components/providers/EasterEggProvider';
 
@@ -48,6 +49,7 @@ export function Footer() {
           >
             LinkedIn
           </a>
+          <VersionLink className="hover:text-[var(--color-gold-bright)] transition-colors" />
         </nav>
         <div className="font-mono text-xs">© {year} · William Lin</div>
       </div>

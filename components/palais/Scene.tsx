@@ -13,6 +13,7 @@ import { stillAt, viewAt } from '@/lib/palais/path';
 import { createRest, type Rest } from '@/lib/palais/rest';
 import { createSharpness } from '@/lib/palais/sharpness';
 import { BLOCKS, FROM, unrolled } from '@/lib/palais/stations';
+import { createStruggle } from '@/lib/palais/struggle';
 import { paintingAt, placeCamera } from './journey';
 import { Grade } from './lens';
 
@@ -48,6 +49,8 @@ type Props = {
   skipped: () => boolean;
   /** Tells which painting is at a point of the screen, once there are paintings. */
   aimRef: { current: ((x: number, y: number) => number) | null };
+  /** The device cannot follow, even with the lightest picture. */
+  onSlow: () => void;
   /** No 3D after all: the page goes on without it. */
   onFail: () => void;
 };
@@ -75,7 +78,7 @@ function restful(composer: Composer, rest: Rest) {
   };
 }
 
-function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onFilm, aimRef, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
+function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onFilm, aimRef, onSlow, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -108,6 +111,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     lean: 0
   });
   const pointer = useRef({ x: 0, y: 0 });
+  const struggles = useMemo(() => createStruggle(), []);
   const rest = useMemo(() => createRest(still ? 1 : tier === 'low' ? 1 / 32 : 0), [still, tier]);
 
   useEffect(() => {
@@ -173,6 +177,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     // Changing the sharpness empties the canvas: done here, it is drawn again at once
     const sharp = at.current.started && !world.busy() && !rest.slow ? sharpness(dt, at.current.film >= 0, rest.calm) : state.viewport.dpr;
     if (state.viewport.dpr !== sharp) state.setDpr(sharp);
+    if (at.current.started && !still && struggles(dt)) onSlow();
     const s = at.current;
     const step = Math.min(dt, 0.05);
     const t = state.clock.elapsedTime;

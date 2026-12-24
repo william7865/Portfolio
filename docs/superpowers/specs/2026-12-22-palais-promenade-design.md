@@ -381,3 +381,16 @@ Mesuré avant et après sur le Mac de William, version de production ; le télé
   MatchFit et Restaurant SPA gardent leur peinture en attendant des captures.
 - **Trois lignes par projet**, tirées de ce que ForkMap montre et du README de MatchFit, à valider par William. Rien pour
   Restaurant SPA : ni dépôt ni démo.
+
+### Sans la 3D, version simple et bascule (étape 5)
+
+- **Le palais est l'accueil** (`/fr`, `/en`). `/palais` y renvoie et garde l'ancre. L'image de partage montre le palais.
+- **Sans 3D**, une image par texte, large et debout (`public/palais/stills/`, 16 fichiers, 44 à 165 Ko, prises dans le palais en
+  mouvement réduit). Seules celles où l'on arrive sont chargées, plus la suivante. Quatre raisons : pas de WebGL2 ; WebGL2 calculé
+  par le processeur ; économie de données ; choix du visiteur. Dans les trois dernières, « Afficher en 3D ». Rien de la 3D n'est
+  alors téléchargé.
+- **Appareil trop lent** : moins de 20 images/s pendant 10 s (5 s environ pour descendre au réglage le plus bas, puis 5 s). On
+  propose alors « Continuer en images », sur place, plutôt que la version simple : le visiteur reste où il est, et les images
+  pèsent moins que les vidéos de l'ancien accueil. Proposé une fois, jamais imposé, retenu au changement de langue.
+- **Version simple** (`/fr/simple`, `/en/simple`) : l'ancien accueil tel quel, plus l'ancre `#parcours` et le lien « Voir le
+  palais ». D'une version à l'autre, on reste à la même partie. Non indexée.

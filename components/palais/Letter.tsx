@@ -6,6 +6,7 @@ import { useLetter } from '@/components/contact/useLetter';
 import { Seal } from '@/components/motifs/Seal';
 import { useEasterEgg } from '@/components/providers/EasterEggProvider';
 import { useSfxContext } from '@/components/providers/SfxProvider';
+import { VersionLink } from '@/components/system/VersionLink';
 import { LETTER_MAX, stillShort } from '@/lib/letter';
 import { usePrefersReducedMotion } from '@/lib/usePrefersReducedMotion';
 import './letter.css';
@@ -118,6 +119,7 @@ export function LetterFoot({ onBack }: { onBack: () => void }) {
         <a href="/CV.pdf" target="_blank" rel="noopener noreferrer">{t('letter.cv')}</a>
         <a href="https://github.com/william7865" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href={LINKEDIN} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <VersionLink />
       </nav>
       <a href="#accueil" onClick={onBack}>{t('back')}</a>
     </div>
