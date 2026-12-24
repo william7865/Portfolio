@@ -754,7 +754,8 @@
  * MISC
  * ============================================================ */
 .skip-link {
-  position: absolute;
+  /* Fixed: focused at the top of a long page, it must not take one back there */
+  position: fixed;
   left: -9999px;
   top: 0;
   background: var(--color-ivory);

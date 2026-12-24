@@ -142,5 +142,52 @@
     "body2": "Thanks for stopping by.",
     "signature": "— William",
     "back": "← Back to the site"
+  },
+  "palace": {
+    "nav": "Move around the palace",
+    "links": {
+      "accueil": "Home",
+      "projets": "Projects",
+      "parcours": "Experience",
+      "contact": "Contact",
+      "cv": "Résumé"
+    },
+    "enter": "Enter the palace",
+    "wait": "Lighting the lanterns…",
+    "still": "Your device does not show 3D. Here is the palace as a picture, with everything in it.",
+    "hall": "The great hall",
+    "gallery": "The gallery",
+    "study": "The scholar’s study",
+    "skills": "Skills",
+    "families": {
+      "Frontend": "Front end",
+      "Backend": "Back end",
+      "Database": "Databases",
+      "Tools": "Tools"
+    },
+    "demo": "See the demo",
+    "code": "See the code",
+    "newTab": "{label}, {name} (new tab)",
+    "cv": "My résumé (PDF)",
+    "back": "Back to the gate",
+    "skip": "Skip the scene",
+    "letter": {
+      "name": "At least 2 characters",
+      "email": "Invalid email address",
+      "message": "{n, plural, one {# more character} other {# more characters}}",
+      "error": "It couldn’t be sent. Try again, or message me on <a>LinkedIn</a>.",
+      "again": "Write another letter",
+      "cv": "CV (PDF)",
+      "links": "Links"
+    },
+    "voice": {
+      "edicts": "Three edicts I have sent.",
+      "absent": "And the one I summoned has not come.",
+      "laughs": "Ha, ha, ha.",
+      "silent": "Lin does not answer my call.",
+      "wants": "What does he want…",
+      "revolt": "…to rebel?",
+      "speak": "Speak. I am listening."
+    }
   }
 }

@@ -2,23 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { AnimatePresence, motion } from 'framer-motion';
+import { ContactForm } from '@/components/contact/ContactForm';
 import { ScenePlate } from '@/components/motifs/ScenePlate';
 import { useSfxContext } from '@/components/providers/SfxProvider';
 import { useNearViewport } from '@/lib/useNearViewport';
 import { usePrefersReducedMotion } from '@/lib/usePrefersReducedMotion';
-
-const schema = z.object({
-  name: z.string().min(2),
-  email: z.string().email(),
-  message: z.string().min(20)
-});
-type FormData = z.infer<typeof schema>;
-
-type Status = 'idle' | 'sending' | 'success' | 'error';
 
 /** When the seal lifts off the sheet in stamp.mp4, in ms. */
 const STAMP_LANDS_MS = 2350;
@@ -32,7 +21,7 @@ export function Correspondance() {
   const t = useTranslations('final');
   const reduce = usePrefersReducedMotion();
   const { play } = useSfxContext();
-  const [status, setStatus] = useState<Status>('idle');
+  const [sent, setSent] = useState(false);
   const successRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   // Last screen of the page: the clip and its still wait until the visitor is close
@@ -40,7 +29,7 @@ export function Correspondance() {
   const [stampStill, setStampStill] = useState(false);
 
   useEffect(() => {
-    if (status !== 'success') return;
+    if (!sent) return;
     const video = videoRef.current;
     if (video) {
       video.currentTime = 0;
@@ -54,31 +43,7 @@ export function Correspondance() {
       clearTimeout(gong);
       clearTimeout(focus);
     };
-  }, [status, reduce, play]);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors }
-  } = useForm<FormData>({ resolver: zodResolver(schema), mode: 'onBlur' });
-
-  const onSubmit = handleSubmit(async (values) => {
-    setStatus('sending');
-    play('tick', 0.35);
-    try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(values)
-      });
-      if (!res.ok) throw new Error('send-failed');
-      setStatus('success');
-    } catch {
-      setStatus('error');
-    }
-  });
-
-  const sent = status === 'success';
+  }, [sent, reduce, play]);
 
   return (
     <section aria-labelledby="final-title" className="relative">
@@ -143,67 +108,7 @@ export function Correspondance() {
 
             <AnimatePresence initial={false}>
               {!sent && (
-                <motion.form
-                  key="form"
-                  onSubmit={onSubmit}
-                  noValidate
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.35 }}
-                  className="contact-form"
-                >
-                  <div>
-                    <label htmlFor="name">{t('fields.name')}</label>
-                    <input
-                      id="name"
-                      type="text"
-                      placeholder={t('fields.namePlaceholder')}
-                      autoComplete="name"
-                      aria-invalid={errors.name ? 'true' : undefined}
-                      {...register('name')}
-                    />
-                    {errors.name && <p className="field-error">{t('validation.name')}</p>}
-                  </div>
-
-                  <div>
-                    <label htmlFor="email">{t('fields.email')}</label>
-                    <input
-                      id="email"
-                      type="email"
-                      placeholder={t('fields.emailPlaceholder')}
-                      autoComplete="email"
-                      aria-invalid={errors.email ? 'true' : undefined}
-                      {...register('email')}
-                    />
-                    {errors.email && <p className="field-error">{t('validation.email')}</p>}
-                  </div>
-
-                  <div>
-                    <label htmlFor="message">{t('fields.message')}</label>
-                    <textarea
-                      id="message"
-                      rows={4}
-                      placeholder={t('fields.messagePlaceholder')}
-                      aria-invalid={errors.message ? 'true' : undefined}
-                      {...register('message')}
-                    />
-                    {errors.message && <p className="field-error">{t('validation.message')}</p>}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                    <button
-                      type="submit"
-                      disabled={status === 'sending'}
-                      className="contact-send"
-                    >
-                      {status === 'sending' ? t('sending') : t('send')}
-                    </button>
-                    {status === 'error' && (
-                      <p className="field-error" role="alert" style={{ marginTop: 0 }}>
-                        {t('error')}
-                      </p>
-                    )}
-                  </div>
-                </motion.form>
+                <ContactForm key="form" onSent={() => setSent(true)} />
               )}
             </AnimatePresence>
           </div>

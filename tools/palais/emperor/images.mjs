@@ -1,0 +1,14 @@
+import { createRequire } from 'module'; import fs from 'fs';
+const sharp = createRequire(import.meta.url)('sharp');
+const S = process.env.PALAIS_WORK + '/body', out = new URL('../../../public/palais/', import.meta.url).pathname;
+const buf = fs.readFileSync(S + '/out/emperor.bin'); const n = buf.readUInt32LE(0); const { meta } = JSON.parse(buf.subarray(4, 4 + n).toString());
+const [u0, v0, u1, v1] = meta.handBox; const k = 2048;
+const box = { left: Math.round(u0 * k), top: Math.round((1 - v1) * k), width: Math.round((u1 - u0) * k), height: Math.round((v1 - v0) * k) }; console.log(box);
+await sharp(S + '/out/skin.png').webp({ quality: 84 }).toFile(out + 'emperor-skin.webp');
+await sharp(S + '/out/skin-n.png').webp({ quality: 86, smartSubsample: true }).toFile(out + 'emperor-skin-n.webp');
+await sharp(S + '/out/skin-n.png').resize(768).webp({ quality: 80, effort: 6, smartSubsample: true }).toFile(out + 'emperor-skin-low-n.webp');
+await sharp(S + '/assets/skins/old_asian_male/old_lightskinned_male_diffuse2.png').extract(box).resize(768).modulate({ saturation: .85, brightness: .95 }).webp({ quality: 80 }).toFile(out + 'emperor-hands.webp');
+const e = await sharp(S + '/assets/eyes/materials/brown_eye.png').metadata(); console.log('eye', e.width, e.height, e.channels);
+await sharp(S + '/assets/eyes/materials/brown_eye.png').removeAlpha().resize(256).linear(1.5, -78).webp({ quality: 88 }).toFile(out + 'emperor-eye.webp');
+for (const f of fs.readdirSync(out)) console.log(f, Math.round(fs.statSync(out + f).size / 1024) + ' KB');
+await sharp(out + 'emperor-skin.webp').resize(900).jpeg().toFile(S + '/out/t1.jpg'); await sharp(out + 'emperor-hands.webp').resize(900).jpeg().toFile(S + '/out/t2.jpg'); await sharp(out + 'emperor-eye.webp').resize(300).jpeg().toFile(S + '/out/t3.jpg');
