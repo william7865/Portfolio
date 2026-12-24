@@ -5,7 +5,7 @@
  * ============================================================ */
 @theme {
   /* Vermillion (background base) */
-  /* The red lacquer of the filmed desk: the site's ground, so the clips sit in it */
+  /* Red lacquer: the ground of the pages outside the palace */
   --color-lacquer: #7a180f;
   --color-vermillion-deep: #2c0306;
   --color-vermillion: #4a0a0e;
@@ -122,82 +122,6 @@
 }
 
 /* ============================================================
- * PATH — a sheet on the desk; the brush paints the timeline as you scroll
- * ============================================================ */
-.path-desk {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow: hidden;
-  container-type: size;
-  background: var(--color-lacquer);
-}
-/* 16:9 film frame covering the desk, so the text can be placed in % of it. */
-.path-stage {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100cqw, 177.78cqh);
-  aspect-ratio: 16 / 9;
-  transform: translate(-50%, -50%);
-}
-/* The part of the sheet to the right of the painted line. Type is sized in
- * cqh so the four entries always fit the sheet, whatever the screen height. */
-.path-text {
-  position: absolute;
-  left: 30.5%;
-  /* Never run past the right edge of the screen when the frame is cropped */
-  right: max(26.5%, calc(50% - 50cqw + 1.5rem));
-  top: 12.5%;
-  bottom: 11%;
-  color: var(--color-vermillion);
-  font-family: var(--font-display);
-  font-size: max(2.25cqh, 11.5px);
-  line-height: 1.35;
-}
-.path-text h2 { font-size: 2.7em; line-height: 1; }
-.path-text .path-sub { font-size: 1.05em; opacity: 0.8; margin-top: 0.5em; }
-.path-text ol { margin-top: 1.5em; }
-.path-text li + li { margin-top: 1.25em; }
-.path-text .path-period { font-size: 0.9em; opacity: 0.7; }
-.path-text h3 { font-size: 1.5em; line-height: 1.2; }
-.path-text .path-role { font-size: 1.1em; }
-.path-text .path-points { font-size: 0.95em; opacity: 0.85; }
-/* The header owns the top right corner here; the clock goes bottom left, on the lacquer */
-.path-desk .paris-clock {
-  top: auto;
-  right: auto;
-  bottom: 20px;
-  left: 24px;
-  text-align: left;
-}
-/* Taller than wide (phones, tablets held upright): the screen only shows a
- * tall slice of the frame. Put the painted line near the left edge and let
- * the text take the rest of the screen. */
-@container (max-aspect-ratio: 1 / 1) {
-  .path-stage {
-    left: calc(9cqw - 0.27 * 177.78cqh);
-    transform: translateY(-50%);
-  }
-  .path-text {
-    left: calc(27% + 7cqw);
-    right: auto;
-    width: 78cqw;
-    font-size: max(2cqh, 11.5px);
-  }
-  .path-desk .paris-clock { display: none; }
-}
-/* Not enough room for the detail line: narrow phones, or phones on their side */
-@container (max-width: 600px) {
-  .path-text .path-points { display: none; }
-}
-@container (max-height: 520px) {
-  .path-text .path-points,
-  .path-text .path-sub { display: none; }
-  .path-text li + li { margin-top: 0.8em; }
-}
-
-/* ============================================================
  * PARIS LIVE CLOCK — bottom-right corner
  * ============================================================ */
 .paris-clock {
@@ -236,98 +160,6 @@
 .paris-clock .pc-animal { opacity: 0.7; font-size: 0.6rem; }
 
 /* ============================================================
- * MOTIFS — gold dust drift
- * ============================================================ */
-@keyframes drift-up {
-  0%   { transform: translate3d(0, 100vh, 0) scale(0.5); opacity: 0; }
-  10%  { opacity: 1; }
-  90%  { opacity: 1; }
-  100% { transform: translate3d(20px, -10vh, 0) scale(1); opacity: 0; }
-}
-
-.gold-dust {
-  position: absolute;
-  width: 3px; height: 3px;
-  border-radius: 50%;
-  /* invisible until its delayed drift starts, otherwise every particle sits in a row at the section top */
-  opacity: 0;
-  background: var(--color-gold-bright);
-  box-shadow:
-    0 0 6px var(--color-gold-bright),
-    0 0 12px rgba(212, 175, 55, 0.4);
-  animation: drift-up linear infinite;
-  pointer-events: none;
-}
-
-/* ============================================================
- * HERO — the desk, seen from above
- * ============================================================ */
-/* Melts the bottom edge of the filmed desk into the page. */
-.hero-desk-tone {
-  background: linear-gradient(0deg, var(--color-lacquer) 0%, rgba(122, 24, 15, 0.7) 22%, rgba(122, 24, 15, 0) 55%);
-}
-.hero-desk { container-type: size; }
-/* Holds the clip, so the clip can be turned without turning the name */
-.hero-film { position: absolute; inset: 0; }
-@media (min-width: 768px) {
-  .hero-copy { max-width: 70%; }
-}
-/* Taller than wide: the frame is turned a quarter clockwise. The tools then
- * run down the right side, complete, and the bare lacquer on the left takes
- * the name. --w is the width of the turned frame. */
-@container (max-aspect-ratio: 1 / 1) {
-  .hero-film {
-    --w: max(100cqw, 56.25cqh);
-    inset: auto;
-    top: 50%;
-    /* Keep the column of tools (63–92% of the frame) against the right edge */
-    left: calc(min(0px, 100cqw - 0.945 * var(--w)) + var(--w) / 2);
-    width: max(177.78cqw, 100cqh);
-    height: var(--w);
-    transform: translate(-50%, -50%) rotate(90deg);
-  }
-  /* The tools reach the bottom of the frame: only melt its very edge */
-  .hero-desk-tone {
-    background: linear-gradient(0deg, var(--color-lacquer) 0%, rgba(122, 24, 15, 0) 9%);
-  }
-}
-@media (max-aspect-ratio: 1 / 1) {
-  /* The copy stops where the tools begin */
-  .hero-copy {
-    --w: max(100vw, 56.25svh);
-    max-width: calc(min(0px, 100vw - 0.945 * var(--w)) + 0.63 * var(--w) - 3rem);
-  }
-  /* Text sized from the width here: 1.3vw is tiny on an upright tablet */
-  .hero-copy .lede { font-size: clamp(1rem, 2.4vw, 1.4rem); }
-  .hero-copy .hero-link { font-size: clamp(1.05rem, 2.6vw, 1.45rem); }
-}
-.hero-name {
-  font-family: var(--font-display);
-  font-weight: 300;
-  /* The vh term keeps the name off the tools on short, wide screens */
-  font-size: clamp(2.4rem, min(9.5vw, 17vh), 9rem);
-  line-height: 0.9;
-  letter-spacing: -0.025em;
-  color: var(--color-ivory);
-}
-@media (max-aspect-ratio: 1 / 1) {
-  /* Name on two lines, sized to the column left of the tools */
-  .hero-name { font-size: clamp(2.4rem, 15vw, 6rem); }
-  .hero-name span { display: block; }
-}
-.hero-link {
-  font-family: var(--font-display);
-  font-size: clamp(1.05rem, 1.4vw, 1.3rem);
-  color: var(--color-gold-bright);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.3em;
-  text-decoration-color: rgba(233, 196, 106, 0.45);
-  transition: text-decoration-color 0.2s;
-}
-.hero-link:hover { text-decoration-color: currentColor; }
-
-/* ============================================================
  * MOTIFS — seal (cinnabar block)
  * ============================================================ */
 .seal {
@@ -346,245 +178,8 @@
   user-select: none;
 }
 
-/* ============================================================
- * GATE — filmed hall; the wash hands off to the Correspondance
- * ============================================================ */
-/* The lit doorway at the end of the hall takes over the screen… */
-.gate-wash {
-  background: linear-gradient(180deg, #fff3d0 0%, #f0d08a 100%);
-}
-/* …and the Correspondance opens in that same light, which settles into the
- * lacquer of the writing desk (#80140e is the filmed desk's top edge). */
-.contact-lead {
-  height: 45vh;
-  background: linear-gradient(180deg, #f0d08a 0%, #c9793f 45%, var(--color-lacquer) 100%);
-}
-.contact-desk {
-  position: relative;
-  height: max(100svh, 46rem);
-  overflow: hidden;
-  container-type: size;
-  background: var(--color-lacquer);
-}
-@media (max-aspect-ratio: 1 / 1) {
-  /* Tall enough for the turned sheet (see below) to hold the whole form */
-  .contact-desk { height: max(100svh, 58rem); }
-}
-/* Holds the clip, so the clip can be turned without turning the form */
-.contact-film { position: absolute; inset: 0; }
-/* 16:9 film frame covering the desk, so the form can be placed in % of it. */
-.contact-stage {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100cqw, 177.78cqh);
-  aspect-ratio: 16 / 9;
-  transform: translate(-50%, -50%);
-}
-/* The sheet of paper in the frame. */
-.contact-paper {
-  position: absolute;
-  /* Stay on screen when the frame is cropped on the sides */
-  left: max(8%, calc(50% - 50cqw + 1.5rem));
-  right: max(35.5%, calc(50% - 50cqw + 1.5rem));
-  top: 12%;
-  bottom: 12%;
-  display: flex;
-  flex-direction: column;
-  padding: 0.6em 0.4em;
-  color: var(--color-vermillion);
-  font-family: var(--font-display);
-  /* Sized from the desk's height so the form always fits the sheet */
-  font-size: clamp(15px, 1.9cqh, 30px);
-  line-height: 1.4;
-}
-.contact-head h2 { font-size: 2.5em; line-height: 1; }
-.contact-head p { font-size: 1.15em; margin-top: 0.55em; }
-.contact-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9em;
-  flex: 1;
-  min-width: 0;
-  margin-top: 1.2em;
-}
-.contact-send {
-  font-size: 1.2em;
-  padding: 0.45em 1.2em;
-  border: 1px solid rgba(74, 10, 14, 0.6);
-  border-radius: 2px;
-  transition: background-color 0.2s, color 0.2s;
-}
-.contact-send:hover { background: var(--color-vermillion); color: var(--color-ivory); }
-.contact-send:disabled { opacity: 0.6; }
-/* Wide desks: title on the left of the sheet, fields on the right */
-@container (min-aspect-ratio: 3 / 2) and (min-width: 1150px) {
-  .contact-paper {
-    flex-direction: row;
-    gap: 2.6em;
-    padding: 1.7em 1.9em;
-    font-size: clamp(15px, 2.1cqh, 30px);
-  }
-  .contact-head { width: 36%; flex-shrink: 0; }
-  .contact-form { margin-top: 0.2em; }
-}
-/* Taller than wide (phones, tablets held upright): the frame is turned a
- * quarter clockwise. The sheet fills the top two thirds, and the seal and the
- * paste lie below it, from where the seal comes up to stamp the page. */
-@container (max-aspect-ratio: 1 / 1) {
-  .contact-stage {
-    width: max(100cqw, 56.25cqh);
-    aspect-ratio: 9 / 16;
-  }
-  .contact-film {
-    inset: auto;
-    top: 50%;
-    left: 50%;
-    /* The clip's own box, before the turn */
-    width: max(177.78cqw, 100cqh);
-    height: max(100cqw, 56.25cqh);
-    transform: translate(-50%, -50%) rotate(90deg);
-  }
-  .contact-paper {
-    left: max(11%, calc(50% - 50cqw + 1.25rem));
-    right: max(11%, calc(50% - 50cqw + 1.25rem));
-    /* Clear the fixed header, which sits over the top of the sheet */
-    top: max(7%, calc(50% - 50cqh + 4.75rem));
-    bottom: 34%;
-    padding: 0.4em 0.2em;
-    font-size: clamp(15px, 1.65cqh, 22px);
-  }
-}
-.contact-foot {
-  background: linear-gradient(0deg, var(--color-vermillion-deep) 0%, rgba(44, 3, 6, 0) 100%);
-}
-
-/* ============================================================
- * SCENE PLATES (video / photographic backdrops)
- * ============================================================ */
+/* The ground of the pages outside the palace */
 .site-ground { background: var(--color-lacquer); }
-.scene-fade-thin {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
-}
-.scene-fade-y {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
-}
-
-/* 16:9 box that covers the viewport exactly like object-fit: cover, so
- * children can be placed in % of the film frame. */
-.scene-stage {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100vw, 177.78vh);
-  aspect-ratio: 16 / 9;
-  transform: translate(-50%, -50%);
-}
-/* Holds the clip, so the clip can be turned without turning the text over it */
-.scene-film { position: absolute; inset: 0; }
-/* The sheet of the filmed handscroll once fully unrolled (last frame). */
-.scene-sheet {
-  position: absolute;
-  left: 10.5%;
-  right: 16.5%;
-  top: 17%;
-  bottom: 14.5%;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
-}
-/* One page per project, side by side; --shift is the page the scroll is on.
- * The sheet sits left of the frame's centre, so each page is nudged back
- * under the viewport's (padding % resolves against the whole track). */
-.scene-track {
-  display: flex;
-  height: 100%;
-  width: calc(var(--pages) * 100%);
-  transform: translateX(calc(var(--shift) * -100% / var(--pages)));
-  will-change: transform;
-}
-.scene-page {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-left: calc(8% / var(--pages));
-}
-.sheet-panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: 80vw;
-  padding-inline: 0.5rem;
-}
-.works-head {
-  top: 0;
-  right: 0;
-  padding-top: 5rem;
-  text-align: right;
-}
-/* Gold is too faint on the filmed lacquer, which is lighter than the page's */
-.works-head .kicker { color: var(--color-ivory); opacity: 0.85; }
-@media (min-width: 768px) {
-  .sheet-panel { width: min(58vw, 42rem); padding-inline: 1rem; }
-  .works-head { padding-top: 6rem; }
-  /* Project text grows and shrinks with the screen height, like the sheet it sits on */
-  .sheet-scale { scale: clamp(0.62, tan(atan2(100vh, 760px)), 2); }
-}
-/* Taller than wide (phones, tablets held upright): the frame is turned a
- * quarter clockwise. The whole scroll then fits the screen, hangs vertically
- * and unrolls downward, and the projects follow each other down the sheet. */
-@media (max-aspect-ratio: 1 / 1) {
-  .scene-stage {
-    width: max(112vw, 56.25vh);
-    aspect-ratio: 9 / 16;
-  }
-  .scene-film {
-    inset: auto;
-    top: 50%;
-    left: 50%;
-    /* The clip's own box, before the turn */
-    width: max(199.1vw, 100vh);
-    height: max(112vw, 56.25vh);
-    transform: translate(-50%, -50%) rotate(90deg);
-  }
-  .scene-sheet {
-    left: 15.5%;
-    right: 17.5%;
-    /* Stay clear of the header and the hint when the frame is cropped */
-    top: max(12%, calc(50% - 50vh + 4.5rem));
-    bottom: max(17.5%, calc(50% - 50vh + 3.5rem));
-    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
-    mask-image: linear-gradient(180deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
-  }
-  .scene-track {
-    flex-direction: column;
-    width: 100%;
-    height: calc(var(--pages) * 100%);
-    transform: translateY(calc(var(--shift) * -100% / var(--pages)));
-  }
-  .scene-page { padding-left: 0; }
-  /* On wide upright screens (tablets) the text grows with the sheet: the panel
-   * is laid out narrower by the same factor it is then scaled up by */
-  .sheet-scale {
-    --s: clamp(1, tan(atan2(100vw, 520px)), 1.5);
-    scale: var(--s);
-  }
-  .sheet-panel { width: calc(100% / var(--s)); padding-inline: 6%; }
-  /* The rolled-up scroll lies across the top: the title goes below it */
-  .works-head {
-    top: auto;
-    right: auto;
-    left: 0;
-    bottom: 19%;
-    padding-top: 0;
-    text-align: left;
-  }
-}
 
 /* ============================================================
  * INK CURSOR TRAIL
@@ -681,45 +276,6 @@
   color: rgba(74, 10, 14, 0.7);
 }
 
-/* Form written straight on the filmed sheet */
-.contact-paper input,
-.contact-paper textarea {
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid rgba(74, 10, 14, 0.4);
-  border-radius: 0;
-  color: var(--color-vermillion);
-  font-family: var(--font-display);
-  font-size: 1.1em;
-  padding: 0.4em 0;
-  width: 100%;
-  outline: none;
-  transition: border-color 0.2s ease;
-}
-.contact-paper textarea { resize: vertical; }
-.contact-paper input::placeholder,
-.contact-paper textarea::placeholder {
-  color: rgba(74, 10, 14, 0.66);
-  font-style: italic;
-}
-.contact-paper input:focus-visible,
-.contact-paper textarea:focus-visible {
-  border-bottom: 2px solid var(--color-cinnabar);
-}
-.contact-paper label {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1em;
-  color: rgba(74, 10, 14, 0.85);
-}
-.contact-paper .field-error {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 0.9em;
-  color: var(--color-cinnabar);
-  margin-top: 0.3em;
-}
-
 /* ============================================================
  * GOLD ROLLER (handscroll cap)
  * ============================================================ */
@@ -767,8 +323,8 @@
 }
 .skip-link:focus { left: 1rem; top: 1rem; }
 
-/* The fixed header's gold text passes over everything, the light paper of the
- * scenes included: a dark band behind it keeps it readable anywhere. */
+/* The fixed header's gold text passes over everything, light paper
+ * included: a dark band behind it keeps it readable anywhere. */
 .site-header::before {
   content: '';
   position: absolute;
@@ -973,7 +529,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .gold-dust { display: none; }
   .ink-dot { display: none; }
   .stroke-path { stroke-dashoffset: 0 !important; }
 }

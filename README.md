@@ -8,9 +8,7 @@
 
 Sans 3D (appareil trop ancien ou trop lent, économie de données), la même page s'affiche avec une image par étape.
 
-**La version simple (`/fr/simple`, `/en/simple`)** est l'accueil précédent, en vidéos et sans 3D.
-
-**Easter egg** — tape `tang` au clavier, ou clique trois fois sur le sceau du hero, pour déverrouiller un rouleau caché.
+**Easter egg** — tape `tang` au clavier, ou clique trois fois sur le sceau sous la lettre, pour déverrouiller un rouleau caché.
 
 ## Stack
 
@@ -44,5 +42,5 @@ L'adresse canonique du site (sitemap, image de partage, JSON-LD) est fixée dans
 ## Spec & changements
 
 - Spec actuelle : [`docs/superpowers/specs/2026-12-22-palais-promenade-design.md`](docs/superpowers/specs/2026-12-22-palais-promenade-design.md)
-- Version simple : [`docs/superpowers/specs/2026-05-16-portfolio-imperial-cinematic-design.md`](docs/superpowers/specs/2026-05-16-portfolio-imperial-cinematic-design.md)
+- Spec précédente (l'accueil en vidéos) : [`docs/superpowers/specs/2026-05-16-portfolio-imperial-cinematic-design.md`](docs/superpowers/specs/2026-05-16-portfolio-imperial-cinematic-design.md)
 - Spec précédente (badminton « match point ») : [`docs/superpowers/specs/2026-05-15-portfolio-match-point-design.md`](docs/superpowers/specs/2026-05-15-portfolio-match-point-design.md) — remplacée.

@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
 import { stopCoasting } from '@/components/system/SmoothScroll';
-import { VersionLink } from '@/components/system/VersionLink';
 import { fetchAhead, PHONE, spares } from '@/lib/palais/ahead';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
 import { FILM_LEADS, LINES, type Line } from '@/lib/palais/film';
@@ -549,7 +548,6 @@ export function Palace() {
               <a href="/CV.pdf" target="_blank" rel="noopener noreferrer">
                 {tHero('links.cv')}
               </a>
-              <VersionLink />
             </p>
           </div>
           {images && (
