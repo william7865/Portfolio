@@ -361,4 +361,41 @@ Mesuré avant et après sur le Mac de William, version de production ; le télé
   moitié moins ; en mouvement réduit, une image par seconde. Le premier geste relance tout.
 - **La netteté** qui s'est révélée trop lourde n'est retentée qu'à l'arrêt : chaque baisse coûte 50 à 85 ms. Il en reste
   une, au plus fort de la porte, qui reste la vue la plus lourde.
-- **À faire à la mise en ligne** : un cache long pour `/palais/*`, avec des noms de fichiers qui changent à chaque version.
+- **Cache long** : les fichiers du palais sont servis à l'adresse `/palais-1/` et gardés un an par le navigateur. Quand un fichier de `public/palais` change, un test échoue tant que le numéro n'a pas augmenté (`lib/palais/files.ts`).
+
+### L'arrivée ne s'arrête plus (« y a un petit temps d'attente, c'est voulu ? »)
+
+- **L'image du début avance** dès la première seconde ; la 3D reprend au même endroit et à la même allure, quelle que soit la
+  forme de la fenêtre. Avant, l'image restait figée 2,5 s, puis la caméra partait si doucement qu'on ne voyait rien pendant 2 s.
+- **La descente** dure 6,5 s au lieu de 7,5.
+- **Les modèles se demandent plus tôt** (`lib/palais/ahead.ts`), juste après le code de la 3D : 0,5 à 1,5 s de moins sur une
+  connexion lente. Rien avec l'économie de données.
+
+### La fiche d'un projet (étape 2, reste)
+
+- **Un rouleau** du même papier que la lettre, qui se déroule depuis le milieu ; sur téléphone il est suspendu et les textes
+  passent sous l'image. Il s'ouvre par « Voir le projet », par la peinture elle-même ou par son adresse (`#projet-forkmap`).
+- Projet suivant et précédent par les boutons ou les flèches. La croix, Échap, un clic à côté et le bouton retour ferment, et
+  l'on se retrouve au même endroit.
+- **Images** : ForkMap photographiée depuis sa démo (`public/projets/`, une ligne dans `lib/palais/content.ts` pour en ajouter) ;
+  MatchFit et Restaurant SPA gardent leur peinture en attendant des captures.
+- **Trois lignes par projet**, tirées de ce que ForkMap montre et du README de MatchFit, à valider par William. Rien pour
+  Restaurant SPA : ni dépôt ni démo.
+
+### Sans la 3D, version simple et bascule (étape 5)
+
+- **Le palais est l'accueil** (`/fr`, `/en`). `/palais` y renvoie et garde l'ancre. L'image de partage montre le palais.
+- **Sans 3D**, une image par texte, large et debout (`public/palais/stills/`, 16 fichiers, 44 à 165 Ko, prises dans le palais en
+  mouvement réduit). Seules celles où l'on arrive sont chargées, plus la suivante. Quatre raisons : pas de WebGL2 ; WebGL2 calculé
+  par le processeur ; économie de données ; choix du visiteur. Dans les trois dernières, « Afficher en 3D ». Rien de la 3D n'est
+  alors téléchargé.
+- **Appareil trop lent** : moins de 20 images/s pendant 10 s (5 s environ pour descendre au réglage le plus bas, puis 5 s). On
+  propose alors « Continuer en images », sur place, plutôt que la version simple : le visiteur reste où il est, et les images
+  pèsent moins que les vidéos de l'ancien accueil. Proposé une fois, jamais imposé, retenu au changement de langue.
+- **Version simple** (`/fr/simple`, `/en/simple`) : l'ancien accueil tel quel, plus l'ancre `#parcours` et le lien « Voir le
+  palais ». D'une version à l'autre, on reste à la même partie. Non indexée.
+- **Panne en route** : la visite continue en images, au même endroit, avec « Afficher en 3D » pour réessayer.
+- **« Entrer dans le palais » pressé avant que la 3D soit prête** : la scène de la grande salle se joue quand elle arrive. Sans
+  scène (images, mouvement réduit, déjà vue), la marche s'arrête aux mots de la salle.
+- **Bouton retour** : un lien simple vers une partie de la page (`#projets`) laisse dans l'historique une étape que Next ignore ;
+  `components/system/HashSteps.tsx` la complète, sinon revenir d'une autre page changeait l'adresse sans changer la page.

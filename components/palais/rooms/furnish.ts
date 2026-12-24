@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { NIGHT } from '@/lib/palais/night';
+import { FILES } from '@/lib/palais/files';
 import type { SideRoom } from '@/lib/palais/rooms';
 import { download, type Meta, type Pack } from '@/lib/palais/unpack';
 import { breathe } from '../compile';
@@ -18,7 +19,7 @@ import { TERRACE as P } from '@/lib/palais/rooms';
  * the palace has opened, so that nobody waits for a room they are not in yet.
  */
 
-const HOME = '/palais/rooms/';
+const HOME = `${FILES}rooms/`;
 
 /** The pack read by a worker, or right here where workers are not allowed. */
 function read(url: string) {

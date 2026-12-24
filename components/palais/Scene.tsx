@@ -13,7 +13,8 @@ import { stillAt, viewAt } from '@/lib/palais/path';
 import { createRest, type Rest } from '@/lib/palais/rest';
 import { createSharpness } from '@/lib/palais/sharpness';
 import { BLOCKS, FROM, unrolled } from '@/lib/palais/stations';
-import { placeCamera } from './journey';
+import { createStruggle } from '@/lib/palais/struggle';
+import { paintingAt, placeCamera } from './journey';
 import { Grade } from './lens';
 
 export type Moment = {
@@ -35,9 +36,12 @@ type Props = {
   still: boolean;
   /** Where the page is, in screens (see lib/palais/stations.ts). */
   target: { current: number };
+  /** The visitor asked to come in: they get the film, even if the 3D comes after them. */
+  entering: { current: boolean };
   /** Someone is writing: nothing moves. */
   writing: { current: boolean };
-  onReady: () => void;
+  /** The 3D takes over from the picture. Says how much closer that picture has come meanwhile. */
+  onReady: () => number;
   onFrame: (now: Moment) => void;
   /** The palace goes dark for an instant while the visitor changes place. */
   onDark: (dark: boolean) => void;
@@ -45,11 +49,15 @@ type Props = {
   onFilm: (playing: boolean) => void;
   /** Whether someone will not wait for the end of it: asked at every picture, said once. */
   skipped: () => boolean;
+  /** Tells which painting is at a point of the screen, once there are paintings. */
+  aimRef: { current: ((x: number, y: number) => number) | null };
+  /** The device cannot follow, even with the lightest picture. */
+  onSlow: () => void;
   /** No 3D after all: the page goes on without it. */
   onFail: () => void;
 };
 
-const ARRIVAL_SECONDS = 7.5;
+const ARRIVAL_SECONDS = 6.5;
 /** Beyond this many screens, one does not run across the palace: one is simply there. */
 const JUMP = 2;
 const DARK_SECONDS = 0.2;
@@ -72,7 +80,7 @@ function restful(composer: Composer, rest: Rest) {
   };
 }
 
-function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark, onFilm, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
+function Walk({ tier, still, target, entering, writing, skipped, onReady, onFrame, onDark, onFilm, aimRef, onSlow, onFail, composer, sharpness }: Props & { composer: { current: Composer | null }; sharpness: (dt: number, film: boolean, calm: boolean) => number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -81,6 +89,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
   const at = useRef({
     u: 0,
     started: 0,
+    near: 1,
     /** Whether the visitor came in from the sky, or straight to another room. */
     descent: true,
     dark: 0,
@@ -104,6 +113,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     lean: 0
   });
   const pointer = useRef({ x: 0, y: 0 });
+  const struggles = useMemo(() => createStruggle(), []);
   const rest = useMemo(() => createRest(still ? 1 : tier === 'low' ? 1 / 32 : 0), [still, tier]);
 
   useEffect(() => {
@@ -124,7 +134,8 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
       .then(async (w) => {
         built = w;
         if (gone) return w.dispose();
-        const u = still ? stillAt(target.current) : target.current;
+        const comes = entering.current && Math.abs(target.current - FILM_LEADS) < 0.1;
+        const u = still ? stillAt(target.current) : comes ? FILM_FROM : target.current;
         Object.assign(at.current, { u, descent: u < 0.5, over: still || u > FILM_FROM });
         placeCamera(camera, u, 0, { x: 0, y: 0 }, 0);
         // Whoever comes straight to a room finds it furnished
@@ -144,7 +155,15 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
       canvas.removeEventListener('webglcontextlost', onFail);
       built?.dispose();
     };
-  }, [gl, scene, camera, tier, still, target, onFail, composer, setFrameloop]);
+  }, [gl, scene, camera, tier, still, target, entering, onFail, composer, setFrameloop]);
+
+  useEffect(() => {
+    if (!world) return;
+    aimRef.current = (x, y) => paintingAt(camera, x, y);
+    return () => {
+      aimRef.current = null;
+    };
+  }, [aimRef, camera, world]);
 
   useEffect(() => {
     if (still || window.matchMedia('(pointer: coarse)').matches) return;
@@ -161,6 +180,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     // Changing the sharpness empties the canvas: done here, it is drawn again at once
     const sharp = at.current.started && !world.busy() && !rest.slow ? sharpness(dt, at.current.film >= 0, rest.calm) : state.viewport.dpr;
     if (state.viewport.dpr !== sharp) state.setDpr(sharp);
+    if (at.current.started && !still && struggles(dt)) onSlow();
     const s = at.current;
     const step = Math.min(dt, 0.05);
     const t = state.clock.elapsedTime;
@@ -226,7 +246,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     // Behind the veil, everything is drawn once; then the descent starts
     if (!s.started && world.rehearse(t)) {
       s.started = t;
-      onReady();
+      s.near = onReady();
       world.complete(s.u).catch(onFail);
     }
     const arrival = still || !s.descent ? 1 : !s.started ? 0 : Math.min(1, (t - s.started) / ARRIVAL_SECONDS);
@@ -246,7 +266,8 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     placeCamera(camera, s.u, arrival, gaze, still ? 0 : t, {
       film: s.held > 0.002 ? filmAt(e < 0 ? LENGTH : e) : null,
       held: s.held,
-      lean: still ? 0 : s.lean
+      lean: still ? 0 : s.lean,
+      near: s.near
     });
     world.update(t, s.u, camera, gaze, {
       night: e >= 0 ? nightAt(e) : s.over ? AFTER : EVE,

@@ -13,7 +13,10 @@ const HELPS = 1.15;
 /** A film is heavier than a walk: a device that has already struggled starts it no sharper than this. */
 const FILM = 1;
 
-export function createSharpness(first: number, max: number, min = 0.75) {
+/** As light as the picture gets. */
+export const LOWEST = 0.75;
+
+export function createSharpness(first: number, max: number, min = LOWEST) {
   let value = first;
   let ceiling = max;
   let slow = SLOW;

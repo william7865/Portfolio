@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { stillAt, viewAt } from './path';
+import { stillAt, viewAt, viewOf } from './path';
 import { GROUND, groundAt, standing, STAIR, TERRACE, TIERS } from './rooms';
-import { PROJECTS, FAMILIES } from './content';
+import { PROJECTS, FAMILIES, pictureOf } from './content';
+import { FILES } from './files';
+import { existsSync } from 'node:fs';
 import { anchorAt, BLOCK_IDS, BLOCKS, END, FROM, opening, scrollFor, shown, stationAt, STATIONS, TOTAL, unrolled, visitAt } from './stations';
 import { PAINTINGS } from './rooms';
 import en from '../../messages/en.json';
@@ -165,5 +167,19 @@ describe('what the rooms show', () => {
     const keys = (o: object, at = ''): string[] =>
       Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${at}${k}.`) : [`${at}${k}`]));
     expect(keys(fr.palace)).toEqual(keys(en.palace));
+  });
+
+  it('has a picture for every project, and says as much in both languages', () => {
+    for (const p of PROJECTS) {
+      expect(existsSync(`public${pictureOf(p.slug).src.replace(FILES, '/palais/')}`), p.slug).toBe(true);
+      expect(p.points?.fr.length).toBe(p.points?.en.length);
+    }
+  });
+
+  it('has a picture of every stop, wide and upright, for whoever has no 3D', () => {
+    for (const id of BLOCK_IDS) for (const shape of ['', '-tall']) expect(existsSync(`public/palais/stills/${id}${shape}.webp`), id + shape).toBe(true);
+  });
+  it('shows the picture that goes with the words', () => {
+    for (const id of BLOCK_IDS) for (const u of BLOCKS[id]) expect(viewOf(u)).toBe(id);
   });
 });

@@ -6,7 +6,11 @@
     "title": "MatchFit",
     "tagline": {
       "fr": "Application web de coaching sportif",
-      "en": "Sport coaching web app"
+      "en": "Sports coaching web app"
+    },
+    "points": {
+      "fr": ["Des comptes pour les coachs et pour les sportifs", "Une messagerie entre les deux", "Des avis et des notes sur chaque coach"],
+      "en": ["Accounts for coaches and for athletes", "Messages between the two", "Reviews and ratings for each coach"]
     },
     "year": 2024,
     "role": "Full Stack",
@@ -23,6 +27,10 @@
       "fr": "Carte interactive de restaurants — OpenStreetMap + Foursquare",
       "en": "Interactive restaurant map — OpenStreetMap + Foursquare"
     },
+    "points": {
+      "fr": ["Les restaurants autour de soi, depuis OpenStreetMap", "Filtres par cuisine, par note et par horaires", "Un carnet pour garder ses adresses"],
+      "en": ["Restaurants around you, from OpenStreetMap", "Filters by cuisine, rating and opening hours", "A notebook to keep your places"]
+    },
     "year": 2026,
     "role": "Full Stack",
     "tags": ["Next.js 15", "TypeScript", "Leaflet", "Supabase", "Overpass API"],
@@ -38,6 +46,7 @@
       "fr": "Template multilingue pour clients",
       "en": "Multilingual template for clients"
     },
+    "points": null,
     "year": 2024,
     "role": "Front",
     "tags": ["React.js", "Figma", "i18n"],

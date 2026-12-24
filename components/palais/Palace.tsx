@@ -1,26 +1,36 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
 import { stopCoasting } from '@/components/system/SmoothScroll';
+import { VersionLink } from '@/components/system/VersionLink';
+import { fetchAhead, PHONE, spares } from '@/lib/palais/ahead';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
-import { FILM_FROM, FILM_LEADS, LINES, type Line } from '@/lib/palais/film';
-import { viewAt } from '@/lib/palais/path';
+import { FILM_LEADS, LINES, type Line } from '@/lib/palais/film';
+import { viewAt, viewOf } from '@/lib/palais/path';
 import { anchorAt, BLOCKS, END, FROM, opening, scrollFor, shown, STATIONS, unrolled, visitAt, type Anchor, type BlockId } from '@/lib/palais/stations';
 import { createAmbience, type Ambience } from './ambience';
 import { Block } from './Block';
 import { Guard } from './Guard';
 import { Letter, LetterFoot } from './Letter';
+import { ProjectLinks, ProjectSheet } from './ProjectSheet';
 import type { Moment } from './Scene';
+import { fetchStill, Stills } from './Stills';
+import { askedFor, sheetHash, useSheet } from './useSheet';
 import type { Tier } from './world';
 import './palace.css';
 
-const Scene = dynamic(() => import('./Scene'), { ssr: false });
+const loadScene = () => import('./Scene');
+const Scene = dynamic(loadScene, { ssr: false });
 
-type Mode = { tier: Tier; still: boolean } | 'none' | null;
+/** Why there are pictures instead of the 3D: it does not work here, it would crawl, it broke, data is counted, or the visitor said so. */
+type Images = 'none' | 'heavy' | 'failed' | 'spare' | 'chosen';
+type Mode = { tier: Tier; still: boolean } | Images | null;
+/** What the visitor asked for, or what happened, kept when they change language. */
+let asked: '3d' | 'chosen' | 'failed' | null = null;
 type Step = { period: string; org: string; place: string; role: string; points: string[] };
 
 const ANCHORS = STATIONS.flatMap((s) => (s.anchor ? [s.anchor] : []));
@@ -33,12 +43,41 @@ const ramp = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-function canDraw() {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2');
-  } catch {
-    return false;
-  }
+/** Whether the 3D can be shown here: not at all, or only by a processor doing the work of a graphics card. */
+let known: 'none' | 'heavy' | 'draws' | undefined;
+function cannot() {
+  const draws = (o?: WebGLContextAttributes) => {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2', o);
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      return !!gl;
+    } catch {
+      return false;
+    }
+  };
+  known ??= draws({ failIfMajorPerformanceCaveat: true }) ? 'draws' : draws() ? 'heavy' : 'none';
+  return known === 'draws' ? null : known;
+}
+// Before the page even comes alive: first the code of the 3D, then what it is made of. A link to the palace,
+// on another page, brings this file along too: not the rest
+if (typeof window !== 'undefined' && /^\/(fr|en)\/?$/.test(window.location.pathname) && !cannot() && !spares()) {
+  void loadScene();
+  fetchAhead();
+}
+
+function fit(): Mode {
+  const no = cannot();
+  if (no === 'none') return no;
+  if (asked === 'chosen' || asked === 'failed') return asked;
+  if (asked !== '3d' && (no || spares())) return no ?? 'spare';
+  return { tier: window.matchMedia(PHONE).matches ? 'low' : 'high', still: window.matchMedia('(prefers-reduced-motion: reduce)').matches };
+}
+
+/** How large the first picture shows the palace, next to the 3D: it comes slowly closer, and a wide window crops it. */
+function nearness(veil: HTMLElement | null) {
+  if (!veil) return 1;
+  const aspect = veil.offsetWidth / Math.max(1, veil.offsetHeight);
+  return new DOMMatrix(getComputedStyle(veil).transform).a * Math.max(1, aspect / (aspect > 1 ? 16 / 9 : 1 / 2));
 }
 
 /** Where the sections are on the page, and the height of one screen. */
@@ -58,6 +97,7 @@ export function Palace() {
 
   const root = useRef<HTMLDivElement | null>(null);
   const line = useRef<HTMLSpanElement | null>(null);
+  const veil = useRef<HTMLDivElement | null>(null);
   const layout = useRef<ReturnType<typeof measure>>({ tops: [], unit: 0 });
   /** Where the page is, in screens. The 3D walks after it. */
   const target = useRef(0);
@@ -67,6 +107,12 @@ export function Palace() {
   const live = useRef(false);
   const [mode, setMode] = useState<Mode>(null);
   const [ready, setReady] = useState(false);
+  const images = typeof mode === 'string' ? mode : null;
+  /** Without the 3D, the picture one is before. */
+  const [view, setView] = useState<BlockId>('title');
+  const [slow, setSlow] = useState(false);
+  const enterRef = useRef<HTMLButtonElement | null>(null);
+  const entering = useRef(false);
   const [place, setPlace] = useState<Anchor>('accueil');
   const ambience = useRef<Ambience | null>(null);
   const last = useRef({ open: 0, t: 0 });
@@ -76,6 +122,8 @@ export function Palace() {
   const skip = useRef(false);
   const skipRef = useRef<HTMLButtonElement | null>(null);
   const walk = useRef(0);
+  const sheet = useSheet();
+  const aimRef = useRef<((x: number, y: number) => number) | null>(null);
 
   // ── The words follow the walk ─────────────────────────────────────────────
   const paint = useCallback(({ u, sheet, bars, said }: Moment) => {
@@ -114,7 +162,9 @@ export function Palace() {
       target.current = visitAt(window.scrollY, tops, unit);
       past = Math.max(0, window.scrollY - scrollFor(END, tops, unit));
       // Before the 3D, or without it, the words follow the page itself
-      if (!live.current) paint({ u: target.current, sheet: unrolled(target.current) ? 1 : 0, bars: 0, film: -1, said: null });
+      if (live.current) return;
+      paint({ u: target.current, sheet: unrolled(target.current) ? 1 : 0, bars: 0, film: -1, said: null });
+      setView(viewOf(target.current));
     }
     function size() {
       const before = layout.current;
@@ -151,13 +201,16 @@ export function Palace() {
     };
   }, [place]);
 
-  const goTo = useCallback((u: number, onFoot = false) => {
+  /** `then`: once there, unless the visitor went elsewhere on the way. */
+  const goTo = useCallback((u: number, onFoot = false, then?: () => void) => {
     cancelAnimationFrame(walk.current);
     stopCoasting();
     const from = window.scrollY;
     const to = scrollFor(u, layout.current.tops, layout.current.unit);
     if (!onFoot || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       window.scrollTo({ top: to, behavior: 'instant' });
+      target.current = u;
+      then?.();
       return;
     }
     const ms = Math.min(7500, 1400 + (Math.abs(to - from) / Math.max(1, layout.current.unit)) * 1700);
@@ -167,8 +220,20 @@ export function Palace() {
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
       if (k < 1) walk.current = requestAnimationFrame(step);
+      else {
+        target.current = u;
+        then?.();
+      }
     };
     walk.current = requestAnimationFrame(step);
+  }, []);
+
+  /** What had the focus is gone: reading goes on from the title one is before. */
+  const settle = useCallback(() => {
+    const title = root.current?.querySelector<HTMLElement>('[data-block][data-on] :is(h1, h2, h3)');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
   }, []);
 
   /** Reaching a link with the keyboard brings its room along. */
@@ -190,29 +255,93 @@ export function Palace() {
     left.current = document.activeElement === e.target ? e.target : null;
   };
 
+  // Someone was sent the address of a project: it opens before its painting
+  useEffect(() => {
+    const i = askedFor();
+    if (i >= 0) goTo(BLOCKS[PROJECT_BLOCKS[i]!][0] + 0.3);
+  }, [goTo]);
+
+  // The sheet closed, one is where one was: going back, a browser may land at the start of the gallery instead
+  const stood = useRef(-1);
+  useEffect(() => {
+    if (sheet.open >= 0) {
+      if (stood.current < 0) stood.current = target.current;
+    } else if (stood.current >= 0) {
+      goTo(stood.current);
+      stood.current = -1;
+    }
+  }, [sheet.open, goTo]);
+
+  /** The painting one stands before, if it is under the pointer: pressing it does what the link beside it does. */
+  const pointed = (e: PointerEvent | MouseEvent) => {
+    const i = aimRef.current?.((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2) ?? -1;
+    const free = i >= 0 && !(e.target as HTMLElement).closest('.palace-text');
+    return free && shown(PROJECT_BLOCKS[i]!, target.current) > 0.5 ? i : -1;
+  };
+  const onPainting = (e: MouseEvent) => {
+    const i = pointed(e);
+    if (i < 0) return;
+    // Where the focus comes back once the sheet is closed
+    root.current?.querySelector<HTMLElement>(`[data-sheet="${PROJECTS[i]!.slug}"]`)?.focus({ preventScroll: true });
+    sheet.show(i);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'mouse') e.currentTarget.style.cursor = pointed(e) >= 0 ? 'pointer' : '';
+  };
+
   // ── The 3D ────────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!canDraw()) {
-      setMode('none');
-      return;
-    }
-    const phone = window.matchMedia('(pointer: coarse), (max-width: 767px)').matches;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setMode({ tier: phone ? 'low' : 'high', still });
+    setMode(fit());
   }, []);
 
   const onReady = useCallback(() => {
     live.current = true;
     setReady(true);
+    return nearness(veil.current);
   }, []);
+  /** The visit goes on in pictures, from the same place. */
+  const leave3D = useCallback(
+    (why: Images) => {
+      live.current = false;
+      const lost = skipRef.current && document.activeElement === skipRef.current;
+      if (root.current) delete root.current.dataset.dark;
+      setView(viewOf(target.current));
+      setMode(why);
+      setSlow(false);
+      filming.current = false;
+      setFilm(false);
+      ambience.current?.stop();
+      ambience.current = null;
+      paint({ u: target.current, sheet: unrolled(target.current) ? 1 : 0, bars: 0, film: -1, said: null });
+      if (lost) settle();
+    },
+    [paint, settle]
+  );
   const onFail = useCallback(() => {
-    live.current = false;
-    if (root.current) delete root.current.dataset.dark;
-    setMode('none');
-    filming.current = false;
-    setFilm(false);
-    paint({ u: target.current, sheet: unrolled(target.current) ? 1 : 0, bars: 0, film: -1, said: null });
-  }, [paint]);
+    asked = 'failed';
+    leave3D('failed');
+  }, [leave3D]);
+  // Offered once, and not to whoever asked for the 3D
+  const onSlow = useCallback(() => {
+    if (asked !== '3d') setSlow(true);
+  }, []);
+  const choose = async (what: '3d' | 'chosen') => {
+    asked = what;
+    if (what === 'chosen') {
+      // The picture first, then the 3D goes: never a black screen in between
+      await fetchStill(viewOf(target.current));
+      leave3D('chosen');
+    }
+    setSlow(false);
+    settle();
+  };
+  const onPicture = useCallback(() => setReady(true), []);
+  const show3D = () => {
+    asked = '3d';
+    setReady(false);
+    setMode(fit());
+    enterRef.current?.focus({ preventScroll: true });
+  };
   const onDark = useCallback((dark: boolean) => {
     root.current?.toggleAttribute('data-dark', dark);
   }, []);
@@ -245,11 +374,14 @@ export function Palace() {
     return () => document.removeEventListener('visibilitychange', hush);
   }, []);
   const enter = () => {
-    // A few steps inside, the scene of the hall takes over
-    goTo(FILM_FROM + 0.05, true);
+    entering.current = true;
+    // A few steps inside, the scene of the hall takes over; where it does not, the walk ends at the words of the hall
+    goTo(FILM_LEADS, true, () => {
+      if (!filming.current && document.activeElement === enterRef.current) document.getElementById('palace-hall')?.focus({ preventScroll: true });
+    });
     if (enabled) {
       void play('gong', 0.35);
-      ambience.current ??= createAmbience();
+      if (!images) ambience.current ??= createAmbience();
     }
   };
   // Only for a visitor who is already listening to the palace
@@ -297,7 +429,7 @@ export function Palace() {
       if (pressed || ['ArrowDown', 'PageDown', 'End'].includes(e.key)) e.preventDefault();
     };
     // Whoever came in with the keyboard finds the way out under their fingers; afterwards, the words of the hall
-    if (document.activeElement?.closest('[data-block="title"]')) skipRef.current?.focus({ preventScroll: true });
+    if (document.activeElement?.closest('[data-block="title"], [data-block="hall"]')) skipRef.current?.focus({ preventScroll: true });
     window.addEventListener('wheel', wheel, { passive: false, capture: true });
     window.addEventListener('touchstart', touched, { passive: true, capture: true });
     window.addEventListener('touchmove', swipe, { passive: false, capture: true });
@@ -322,11 +454,10 @@ export function Palace() {
   };
 
   return (
-    <div ref={root} className="palace" data-ready={ready || mode === 'none'} data-film={film || undefined} onFocus={onFocus} onBlur={onBlur}>
+    <div ref={root} className="palace" data-ready={ready} data-images={images ?? undefined} data-film={film || undefined} onFocus={onFocus} onBlur={onBlur}>
       <div className="palace-view" aria-hidden="true">
-        {mode === 'none' ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src="/scenes/gate.webp" alt="" className="palace-fallback" />
+        {typeof mode === 'string' ? (
+          <Stills at={view} sparing={mode === 'spare'} onReady={onPicture} />
         ) : (
           mode && (
             <Guard onFail={onFail}>
@@ -334,12 +465,15 @@ export function Palace() {
                 tier={mode.tier}
                 still={mode.still}
                 target={target}
+                entering={entering}
                 writing={writing}
                 onReady={onReady}
                 onFrame={onFrame}
                 onDark={onDark}
                 onFilm={onFilm}
                 skipped={skipped}
+                aimRef={aimRef}
+                onSlow={onSlow}
                 onFail={onFail}
               />
             </Guard>
@@ -353,13 +487,27 @@ export function Palace() {
             </p>
           ))}
         </div>
-        <div className="palace-veil" />
+        <div ref={veil} className="palace-veil" />
         <div className="palace-dark" />
       </div>
 
       <p className="palace-wait" role="status">
-        {ready || mode === 'none' ? '' : t('wait')}
+        {ready || images ? '' : t('wait')}
       </p>
+      {/* Always there, so that a screen reader says what comes into it */}
+      <div className="palace-offer" role="status">
+        {slow && (
+          <>
+            <p>{t('images.slow')}</p>
+            <button type="button" onClick={() => void choose('chosen')}>
+              {t('images.switch')}
+            </button>
+            <button type="button" onClick={() => void choose('3d')}>
+              {t('images.keep')}
+            </button>
+          </>
+        )}
+      </div>
 
       {film && (
         <button ref={skipRef} type="button" className="palace-skip" onClick={() => (skip.current = true)}>
@@ -392,7 +540,7 @@ export function Palace() {
           <h1 id="palace-name">William Lin</h1>
           <p className="palace-role">{tHero('role').replace(/\.$/, '')}</p>
           <div className="palace-actions">
-            <button type="button" className="palace-enter" onClick={enter}>
+            <button ref={enterRef} type="button" className="palace-enter" onClick={enter}>
               {t('enter')}
             </button>
             <p className="palace-links">
@@ -401,9 +549,19 @@ export function Palace() {
               <a href="/CV.pdf" target="_blank" rel="noopener noreferrer">
                 {tHero('links.cv')}
               </a>
+              <VersionLink />
             </p>
           </div>
-          {mode === 'none' && <p className="palace-role">{t('still')}</p>}
+          {images && (
+            <p className="palace-images">
+              {images !== 'chosen' && t(`images.${images}`)}{' '}
+              {images !== 'none' && (
+                <button type="button" onClick={show3D}>
+                  {t('images.show')}
+                </button>
+              )}
+            </p>
+          )}
         </Block>
       </section>
 
@@ -414,7 +572,7 @@ export function Palace() {
         </Block>
       </section>
 
-      <section {...section('gallery')} aria-labelledby="palace-gallery">
+      <section {...section('gallery')} aria-labelledby="palace-gallery" onClick={onPainting} onPointerMove={onPointerMove}>
         {PROJECTS.map((p, i) => (
           <Block key={p.slug} id={PROJECT_BLOCKS[i]!}>
             {i === 0 && <h2 id="palace-gallery" className="palace-room">{t('gallery')}</h2>}
@@ -423,18 +581,12 @@ export function Palace() {
             <p className="palace-small">
               {p.year}, {p.role}. {p.tags.join(', ')}.
             </p>
-            {(p.demo || p.repo) && (
-              <p className="palace-links">
-                {([['demo', p.demo], ['code', p.repo]] as const).map(
-                  ([kind, url]) =>
-                    url && (
-                      <a key={kind} href={url} target="_blank" rel="noopener noreferrer" aria-label={t('newTab', { label: t(kind), name: p.title })}>
-                        {t(kind)}
-                      </a>
-                    )
-                )}
-              </p>
-            )}
+            <p className="palace-links">
+              <a href={sheetHash(p.slug)} data-sheet={p.slug} aria-haspopup="dialog" aria-label={`${t('project')}, ${p.title}`} onClick={sheet.pressed}>
+                {t('project')}
+              </a>
+              <ProjectLinks of={i} />
+            </p>
           </Block>
         ))}
       </section>
@@ -490,6 +642,8 @@ export function Palace() {
           <LetterFoot onBack={stopCoasting} />
         </Block>
       </section>
+
+      <ProjectSheet open={sheet.open} turn={sheet.turn} close={sheet.close} onLost={settle} />
     </div>
   );
 }

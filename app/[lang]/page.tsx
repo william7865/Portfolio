@@ -1,11 +1,7 @@
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
-import { Hero } from '@/components/sections/Hero';
-import { Works } from '@/components/sections/Works';
-import { Skills } from '@/components/sections/Skills';
-import { Path } from '@/components/sections/Path';
-import { Gate } from '@/components/sections/Gate';
-import { Correspondance } from '@/components/sections/Correspondance';
+import { Palace } from '@/components/palais/Palace';
+import { FILES } from '@/lib/palais/files';
 
 type Props = { params: Promise<{ lang: string }> };
 
@@ -25,12 +21,10 @@ export default async function HomePage({ params }: Props) {
 
   return (
     <>
-      <Hero />
-      <Works />
-      <Skills />
-      <Path />
-      <Gate />
-      <Correspondance />
+      {/* The first picture (palace.css), asked for before the styles that name it have come */}
+      <link rel="preload" as="image" href={`${FILES}arrival.webp`} media="(min-aspect-ratio: 1001/1000)" fetchPriority="high" />
+      <link rel="preload" as="image" href={`${FILES}arrival-tall.webp`} media="(max-aspect-ratio: 1/1)" fetchPriority="high" />
+      <Palace />
     </>
   );
 }

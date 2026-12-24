@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { locales, type Locale } from '@/lib/i18n';
 import { SkipLink } from '@/components/system/SkipLink';
 import { AnalyticsBeacon } from '@/components/system/AnalyticsBeacon';
+import { HashSteps } from '@/components/system/HashSteps';
 import { Header } from '@/components/system/Header';
 import { HtmlLang } from '@/components/system/HtmlLang';
 import { Footer } from '@/components/system/Footer';
@@ -69,6 +70,7 @@ export default async function LangLayout({
           <AnalyticsBeacon lang={lang} />
           <StructuredData lang={lang} />
           <SmoothScroll />
+          <HashSteps />
           <InkCursor />
           <ScrollProgress />
           <Header />

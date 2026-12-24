@@ -36,9 +36,21 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   outputFileTracingRoot: import.meta.dirname,
+  async redirects() {
+    // Where the palace was before it became the home page. The browser keeps the #place by itself.
+    return [{ source: '/:lang(fr|en)/palais', destination: '/:lang', permanent: false }];
+  },
+  async rewrites() {
+    // See lib/palais/files.ts
+    return [{ source: '/palais-:version(\\d+)/:path*', destination: '/palais/:path*' }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      {
+        source: '/palais-:version(\\d+)/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]
+      },
       // Clips and stills are megabytes and not content-hashed: a day in the
       // browser cache, then a background refresh, instead of a re-check per visit.
       {

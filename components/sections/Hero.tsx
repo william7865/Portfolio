@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useScroll } from 'framer-motion';
 import { ScenePlate } from '@/components/motifs/ScenePlate';
 import { SceneVideo } from '@/components/motifs/SceneVideo';
 import { Seal } from '@/components/motifs/Seal';
+import { VersionLink } from '@/components/system/VersionLink';
 import { useEasterEgg } from '@/components/providers/EasterEggProvider';
 import { useIdlePulse } from '@/lib/useIdlePulse';
 import { useScrollRange } from '@/lib/useScrollRange';
@@ -93,6 +94,7 @@ export function Hero() {
               <a className="hero-link" href="/CV.pdf" target="_blank" rel="noopener noreferrer">
                 {t('links.cv')}
               </a>
+              <VersionLink className="hero-link" />
             </nav>
 
             <div className="relative inline-block">

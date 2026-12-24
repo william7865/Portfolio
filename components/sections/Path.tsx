@@ -42,6 +42,8 @@ export function Path() {
       className="relative"
       style={{ height: reduce ? '100vh' : '300vh' }}
     >
+      {/* Where a link to it lands: once the line is painted */}
+      <span id="parcours" className="absolute" style={{ top: reduce ? 0 : '130vh' }} />
       <div className="path-desk">
         {/* Soft top and bottom edges: the sheet slides in over the same lacquer as the page */}
         <div className="scene-fade-thin absolute inset-0">
