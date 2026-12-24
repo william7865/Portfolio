@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useSfxContext } from '@/components/providers/SfxProvider';
 import { ParisClock } from '@/components/system/ParisClock';
 import { stopCoasting } from '@/components/system/SmoothScroll';
+import { fetchAhead, PHONE } from '@/lib/palais/ahead';
 import { FAMILIES, PROJECTS } from '@/lib/palais/content';
 import { FILM_FROM, FILM_LEADS, LINES, type Line } from '@/lib/palais/film';
 import { viewAt } from '@/lib/palais/path';
@@ -18,7 +19,13 @@ import type { Moment } from './Scene';
 import type { Tier } from './world';
 import './palace.css';
 
-const Scene = dynamic(() => import('./Scene'), { ssr: false });
+const loadScene = () => import('./Scene');
+const Scene = dynamic(loadScene, { ssr: false });
+// Before the page even comes alive: first the code of the 3D, then what it is made of
+if (typeof window !== 'undefined' && 'WebGL2RenderingContext' in window) {
+  void loadScene();
+  fetchAhead();
+}
 
 type Mode = { tier: Tier; still: boolean } | 'none' | null;
 type Step = { period: string; org: string; place: string; role: string; points: string[] };
@@ -41,6 +48,13 @@ function canDraw() {
   }
 }
 
+/** How large the first picture shows the palace, next to the 3D: it comes slowly closer, and a wide window crops it. */
+function nearness(veil: HTMLElement | null) {
+  if (!veil) return 1;
+  const aspect = veil.offsetWidth / Math.max(1, veil.offsetHeight);
+  return new DOMMatrix(getComputedStyle(veil).transform).a * Math.max(1, aspect / (aspect > 1 ? 16 / 9 : 1 / 2));
+}
+
 /** Where the sections are on the page, and the height of one screen. */
 function measure(root: HTMLElement) {
   const sections = [...root.querySelectorAll<HTMLElement>('[data-station]')];
@@ -58,6 +72,7 @@ export function Palace() {
 
   const root = useRef<HTMLDivElement | null>(null);
   const line = useRef<HTMLSpanElement | null>(null);
+  const veil = useRef<HTMLDivElement | null>(null);
   const layout = useRef<ReturnType<typeof measure>>({ tops: [], unit: 0 });
   /** Where the page is, in screens. The 3D walks after it. */
   const target = useRef(0);
@@ -196,7 +211,7 @@ export function Palace() {
       setMode('none');
       return;
     }
-    const phone = window.matchMedia('(pointer: coarse), (max-width: 767px)').matches;
+    const phone = window.matchMedia(PHONE).matches;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setMode({ tier: phone ? 'low' : 'high', still });
   }, []);
@@ -204,6 +219,7 @@ export function Palace() {
   const onReady = useCallback(() => {
     live.current = true;
     setReady(true);
+    return nearness(veil.current);
   }, []);
   const onFail = useCallback(() => {
     live.current = false;
@@ -353,7 +369,7 @@ export function Palace() {
             </p>
           ))}
         </div>
-        <div className="palace-veil" />
+        <div ref={veil} className="palace-veil" />
         <div className="palace-dark" />
       </div>
 

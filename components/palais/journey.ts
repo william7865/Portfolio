@@ -11,6 +11,12 @@ type Pose = { pos: [number, number, number]; look: [number, number, number] };
 const ARRIVAL: Pose = { pos: [-19, 47, 92], look: [2, 14, -30] };
 
 /**
+ * The way down, 0 → 1: already under way when it starts, as the picture before it was (palace.css), and settling
+ * gently. Its speed at the start is 0.3 of the average, and it gathers pace at once.
+ */
+export const descent = (x: number) => x ** 3 * (10 - 15 * x + 6 * x * x) + 0.3 * (x - 6 * x ** 3 + 8 * x ** 4 - 3 * x ** 5) + 2 * (x * x - 3 * x ** 3 + 3 * x ** 4 - x ** 5);
+
+/**
  * How far the subject steps aside to leave room for the words: share of the width, or of the height
  * when upright. The letter leaves the emperor less room there than the other words do.
  */
@@ -27,6 +33,7 @@ const right = new THREE.Vector3();
  * @param gaze    eased pointer position, -1..1 on both axes
  * @param film     what the film shows, and 0 → 1 how much of it one sees
  * @param lean     radians: a walker leans into the turns
+ * @param near     how much closer the picture shown before the 3D had come: the descent goes on from there
  */
 export function placeCamera(
   camera: THREE.PerspectiveCamera,
@@ -34,7 +41,7 @@ export function placeCamera(
   arrival: number,
   gaze: { x: number; y: number },
   t: number,
-  { film = null as Frame | null, held = 0, lean = 0 } = {}
+  { film = null as Frame | null, held = 0, lean = 0, near = 1 } = {}
 ) {
   const upright = camera.aspect < 1;
   viewAt(u, view);
@@ -44,9 +51,10 @@ export function placeCamera(
   const away = arrival < 1 ? 36 : 20;
   const level = Math.cos(view.pitch);
   look.set(-Math.sin(view.yaw) * level, Math.sin(view.pitch), -Math.cos(view.yaw) * level).multiplyScalar(away).add(pos);
+  camera.zoom = 1;
   if (arrival < 1) {
-    // As a crane comes down: it lets go gently, and settles gently
-    const e = arrival * arrival * arrival * (arrival * (6 * arrival - 15) + 10);
+    const e = descent(arrival);
+    camera.zoom = near + (1 - near) * e;
     pos.lerpVectors(other.set(...ARRIVAL.pos), pos, e);
     look.lerpVectors(other.set(...ARRIVAL.look), look, e);
   }

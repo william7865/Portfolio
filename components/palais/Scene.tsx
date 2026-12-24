@@ -37,7 +37,8 @@ type Props = {
   target: { current: number };
   /** Someone is writing: nothing moves. */
   writing: { current: boolean };
-  onReady: () => void;
+  /** The 3D takes over from the picture. Says how much closer that picture has come meanwhile. */
+  onReady: () => number;
   onFrame: (now: Moment) => void;
   /** The palace goes dark for an instant while the visitor changes place. */
   onDark: (dark: boolean) => void;
@@ -49,7 +50,7 @@ type Props = {
   onFail: () => void;
 };
 
-const ARRIVAL_SECONDS = 7.5;
+const ARRIVAL_SECONDS = 6.5;
 /** Beyond this many screens, one does not run across the palace: one is simply there. */
 const JUMP = 2;
 const DARK_SECONDS = 0.2;
@@ -81,6 +82,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
   const at = useRef({
     u: 0,
     started: 0,
+    near: 1,
     /** Whether the visitor came in from the sky, or straight to another room. */
     descent: true,
     dark: 0,
@@ -226,7 +228,7 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     // Behind the veil, everything is drawn once; then the descent starts
     if (!s.started && world.rehearse(t)) {
       s.started = t;
-      onReady();
+      s.near = onReady();
       world.complete(s.u).catch(onFail);
     }
     const arrival = still || !s.descent ? 1 : !s.started ? 0 : Math.min(1, (t - s.started) / ARRIVAL_SECONDS);
@@ -246,7 +248,8 @@ function Walk({ tier, still, target, writing, skipped, onReady, onFrame, onDark,
     placeCamera(camera, s.u, arrival, gaze, still ? 0 : t, {
       film: s.held > 0.002 ? filmAt(e < 0 ? LENGTH : e) : null,
       held: s.held,
-      lean: still ? 0 : s.lean
+      lean: still ? 0 : s.lean,
+      near: s.near
     });
     world.update(t, s.u, camera, gaze, {
       night: e >= 0 ? nightAt(e) : s.over ? AFTER : EVE,

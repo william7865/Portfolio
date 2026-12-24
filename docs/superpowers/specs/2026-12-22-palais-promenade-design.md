@@ -362,3 +362,11 @@ Mesuré avant et après sur le Mac de William, version de production ; le télé
 - **La netteté** qui s'est révélée trop lourde n'est retentée qu'à l'arrêt : chaque baisse coûte 50 à 85 ms. Il en reste
   une, au plus fort de la porte, qui reste la vue la plus lourde.
 - **À faire à la mise en ligne** : un cache long pour `/palais/*`, avec des noms de fichiers qui changent à chaque version.
+
+### L'arrivée ne s'arrête plus (« y a un petit temps d'attente, c'est voulu ? »)
+
+- **L'image du début avance** dès la première seconde ; la 3D reprend au même endroit et à la même allure, quelle que soit la
+  forme de la fenêtre. Avant, l'image restait figée 2,5 s, puis la caméra partait si doucement qu'on ne voyait rien pendant 2 s.
+- **La descente** dure 6,5 s au lieu de 7,5.
+- **Les modèles se demandent plus tôt** (`lib/palais/ahead.ts`), juste après le code de la 3D : 0,5 à 1,5 s de moins sur une
+  connexion lente. Rien avec l'économie de données.
