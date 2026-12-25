@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocale } from 'next-intl';
+import { tell } from '@/lib/analytics/tell';
 import { PROJECTS } from '@/lib/palais/content';
 
 /** The address of a project's sheet. */
@@ -26,6 +28,12 @@ export function useSheet() {
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, []);
+
+  // Each sheet one opens is counted, by its address
+  const lang = useLocale();
+  useEffect(() => {
+    if (open >= 0) tell(`${window.location.pathname}${sheetHash(PROJECTS[open]!.slug)}`, lang);
+  }, [open, lang]);
 
   /** A link to the sheet does the same by itself: `pressed` is all it has to call. */
   const pressed = useCallback(() => {

@@ -14,7 +14,7 @@ describe('the files a browser keeps for good', () => {
     expect([FILES.match(/\d+/)![0], hash.digest('hex').slice(0, 12)]).toEqual(GIVEN);
   });
   it('are named the same way everywhere', () => {
-    for (const dir of ['components/palais', 'components/palais/rooms', 'lib/palais', 'app/[lang]'])
+    for (const dir of ['components/palais', 'components/palais/rooms', 'components/dashboard', 'lib/palais', 'app/[lang]'])
       for (const f of readdirSync(dir).filter((f) => /\.(css|tsx?)$/.test(f) && !f.includes('.test.')))
         for (const [address] of readFileSync(`${dir}/${f}`, 'utf8').matchAll(/(?<=['"`(])\/palais[^'"`)]*/g)) if (address !== '/palais') expect(address.startsWith(FILES), `${f}: ${address}`).toBe(true);
   });

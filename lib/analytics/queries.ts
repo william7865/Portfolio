@@ -1,8 +1,16 @@
 import { getSql } from './db';
+import { countryName, deviceName, langName, sourceName } from './names';
+import { parisClock, TZ } from './paris';
 import { RANGES, type RangeKey, type RangeSpec } from './range';
-import { fillBuckets, pctDelta, pointDelta, type Point } from './series';
+import { ranked, type Ranked } from './ranked';
+import { fillBuckets, type Point } from './series';
 
-export { normalizeRange, type RangeKey } from './range';
+/**
+ * A visit is one person on one day: `visitor_hash` changes at midnight (hash.ts), so counting the distinct ones over a
+ * month counts the visits, and never says how many people that makes.
+ *
+ * `path` is a page (/fr), or a project opened from it (/fr#projet-forkmap).
+ */
 
 /**
  * Offsets for `make_interval`. Exactly one is non-zero.
@@ -19,268 +27,116 @@ export function offsets(spec: RangeSpec) {
   };
 }
 
-export interface Kpis {
-  views: number;
-  /** Mean of the daily unique counts. See the note on `uniques` below. */
-  uniquesPerDay: number;
-  countries: number;
-  mobilePct: number;
-  deltas: {
-    views: number | null;
-    uniquesPerDay: number | null;
-    countries: number | null;
-    /** In percentage points, not percent: 40% -> 50% reads +10 pts. */
-    mobilePct: number;
-  };
+/** Where the range begins, on a clock in Paris. */
+function start(range: RangeKey) {
+  const { hours, days, weeks } = offsets(RANGES[range]);
+  return getSql()`(date_trunc(${RANGES[range].bucket}, now() AT TIME ZONE ${TZ}) - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}))`;
 }
-
-interface KpiRow {
-  cur_views: number;
-  cur_uniques: number;
-  cur_countries: number;
-  cur_mobile_ratio: number;
-  prev_views: number;
-  prev_uniques: number;
-  prev_countries: number;
-  prev_mobile_ratio: number;
-  /** Null when `events` holds no row at all. */
-  window_days: number | null;
-}
-
-const ZERO_KPI: KpiRow = {
-  cur_views: 0, cur_uniques: 0, cur_countries: 0, cur_mobile_ratio: 0,
-  prev_views: 0, prev_uniques: 0, prev_countries: 0, prev_mobile_ratio: 0,
-  window_days: 1
-};
-
 /**
- * `visitor_hash` is salted per UTC day (see lib/analytics/hash.ts), so a visitor's id
- * changes at midnight. `count(distinct visitor_hash)` over N days is therefore the SUM of
- * the daily unique counts, not the number of distinct people. Dividing by the window length
- * turns it back into a meaningful "uniques per day".
- *
- * Known cost of that design, not a bug: on the 24h range a visitor straddling midnight UTC
- * is counted twice.
+ * The events of the range. Those without a country are left out: until December 2026 the trials made on a computer were
+ * recorded too, and only the live site knows the country.
+ * It is the constant that is converted, not `ts`: converted, `ts` would no longer match its index.
  */
-export async function getKpis(range: RangeKey): Promise<Kpis> {
-  const sql = getSql();
-  const spec = RANGES[range];
-  const { hours, days, weeks } = offsets(spec);
+const during = (range: RangeKey) => getSql()`country IS NOT NULL AND ts >= ${start(range)} AT TIME ZONE ${TZ}`;
 
-  const row =
-    ((await sql`
-      WITH w AS (
-        SELECT date_trunc(${spec.bucket}, now() AT TIME ZONE 'UTC')
-               - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}) AS start
-      ),
-      s AS (
-        SELECT start, (now() AT TIME ZONE 'UTC') - start AS span FROM w
-      ),
-      -- Bounded to the oldest instant the FILTER clauses below can ever need
-      -- (the start of the previous comparison window), so this doesn't scan
-      -- every row ever collected on every render.
-      ev AS (
-        SELECT (ts AT TIME ZONE 'UTC') AS t, visitor_hash, country, device
-        FROM events, s
-        WHERE ts >= ((s.start - s.span) AT TIME ZONE 'UTC')
-      )
-      SELECT
-        count(*) FILTER (WHERE t >= s.start)::int AS cur_views,
-        count(distinct visitor_hash) FILTER (WHERE t >= s.start)::int AS cur_uniques,
-        count(distinct country) FILTER (WHERE t >= s.start)::int AS cur_countries,
-        coalesce(avg((device = 'mobile')::int) FILTER (WHERE t >= s.start), 0)::float AS cur_mobile_ratio,
+export interface Totals {
+  visits: number;
+  /** Over the same time, just before. */
+  before: number;
+  views: number;
+}
 
-        count(*) FILTER (WHERE t >= s.start - s.span AND t < s.start)::int AS prev_views,
-        count(distinct visitor_hash) FILTER (WHERE t >= s.start - s.span AND t < s.start)::int AS prev_uniques,
-        count(distinct country) FILTER (WHERE t >= s.start - s.span AND t < s.start)::int AS prev_countries,
-        coalesce(avg((device = 'mobile')::int) FILTER (WHERE t >= s.start - s.span AND t < s.start), 0)::float AS prev_mobile_ratio,
-
-        (extract(epoch FROM max(s.span)) / 86400.0)::float AS window_days
-      -- LEFT JOIN, not a cross join: on an empty events table a cross join yields zero rows,
-      -- so max(s.span) would come back NULL and window_days would divide by nothing.
-      FROM s LEFT JOIN ev ON true
-    `) as KpiRow[])[0] ?? ZERO_KPI;
-
-  // Never divide by less than one hour, whatever the range.
-  const windowDays = Math.max(Number(row.window_days ?? 0), 1 / 24);
-  const curPerDay = Math.round(row.cur_uniques / windowDays);
-  const prevPerDay = Math.round(row.prev_uniques / windowDays);
-  const curMobilePct = Math.round(row.cur_mobile_ratio * 100);
-  const prevMobilePct = Math.round(row.prev_mobile_ratio * 100);
-
-  return {
-    views: row.cur_views,
-    uniquesPerDay: curPerDay,
-    countries: row.cur_countries,
-    mobilePct: curMobilePct,
-    deltas: {
-      views: pctDelta(row.cur_views, row.prev_views),
-      uniquesPerDay: pctDelta(curPerDay, prevPerDay),
-      countries: pctDelta(row.cur_countries, row.prev_countries),
-      mobilePct: pointDelta(curMobilePct, prevMobilePct)
-    }
-  };
+export async function getTotals(range: RangeKey): Promise<Totals> {
+  const [row] = (await getSql()`
+    WITH w AS (SELECT ${start(range)} AT TIME ZONE ${TZ} AS start)
+    SELECT
+      count(DISTINCT visitor_hash) FILTER (WHERE ts >= start)::int AS visits,
+      count(DISTINCT visitor_hash) FILTER (WHERE ts < start)::int AS before,
+      count(*) FILTER (WHERE ts >= start AND path NOT LIKE '%#%')::int AS views
+    FROM events, w
+    WHERE country IS NOT NULL AND ts >= start - (now() - start)
+  `) as Totals[];
+  return row!;
 }
 
 /** One point per bucket, gap-filled. The last point is the in-progress bucket. */
 export async function getSeries(range: RangeKey): Promise<Point[]> {
-  const sql = getSql();
-  const spec = RANGES[range];
-  const { hours, days, weeks } = offsets(spec);
-
-  const rows = (await sql`
-    WITH w AS (
-      SELECT date_trunc(${spec.bucket}, now() AT TIME ZONE 'UTC')
-             - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}) AS start
-    )
-    SELECT to_char(
-             date_trunc(${spec.bucket}, ts AT TIME ZONE 'UTC'),
-             'YYYY-MM-DD"T"HH24:MI:SS"Z"'
-           ) AS key,
-           count(*)::int AS views,
-           count(distinct visitor_hash)::int AS uniques
-    FROM events, w
-    -- Convert the constant (w.start), not the column: events_ts_idx is on the
-    -- bare ts, and 'ts AT TIME ZONE UTC >= w.start' applies an expression to
-    -- every row's ts, which the planner can't match to that index and so
-    -- falls back to a seq scan. 'w.start AT TIME ZONE UTC' turns the naive
-    -- timestamp into a timestamptz once, so 'ts >= timestamptz' stays
-    -- indexable. Do not simplify this back to converting ts.
-    WHERE ts >= (w.start AT TIME ZONE 'UTC')
+  const { bucket, count } = RANGES[range];
+  const rows = (await getSql()`
+    SELECT to_char(date_trunc(${bucket}, ts AT TIME ZONE ${TZ}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS key,
+           count(DISTINCT visitor_hash)::int AS visits,
+           count(*) FILTER (WHERE path NOT LIKE '%#%')::int AS views
+    FROM events
+    WHERE ${during(range)}
     GROUP BY 1
-    ORDER BY 1
   `) as Point[];
-
-  return fillBuckets(rows, { bucket: spec.bucket, count: spec.count, now: new Date() });
+  return fillBuckets(rows, { bucket, count, now: parisClock(new Date()) });
 }
 
-export interface RankRow {
-  label: string;
-  views: number;
-  /** Present only where distinct visitors are meaningful (pages). */
-  uniques?: number;
+interface VisitRow {
+  of: 'source' | 'country' | 'device' | 'lang' | 'hour';
+  value: string | null;
+  visits: number;
 }
 
-/**
- * Ranked by distinct visitors, not raw views: a page you reload twenty times
- * should not top the chart. Both numbers are surfaced.
- */
-export async function getTopPages(range: RangeKey, limit = 8): Promise<RankRow[]> {
-  const sql = getSql();
-  const spec = RANGES[range];
-  const { hours, days, weeks } = offsets(spec);
-  return (await sql`
-    WITH w AS (
-      SELECT date_trunc(${spec.bucket}, now() AT TIME ZONE 'UTC')
-             - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}) AS start
+export interface Visitors {
+  sources: Ranked[];
+  countries: Ranked[];
+  devices: Ranked[];
+  langs: Ranked[];
+  /** Visits by the hour they began, 0 to 23. */
+  hours: number[];
+}
+
+/** Who came: each visit counts once in each list, whatever the pages it opened. */
+export async function getVisitors(range: RangeKey): Promise<Visitors> {
+  const rows = (await getSql()`
+    WITH visit AS (
+      SELECT (array_agg(referrer_host ORDER BY ts) FILTER (WHERE referrer_host IS NOT NULL))[1] AS source,
+             min(country) AS country,
+             min(device) AS device,
+             (array_agg(lang ORDER BY ts DESC) FILTER (WHERE lang IS NOT NULL))[1] AS lang,
+             extract(hour FROM min(ts) AT TIME ZONE ${TZ})::int::text AS hour
+      FROM events
+      WHERE ${during(range)}
+      GROUP BY visitor_hash
     )
-    SELECT path AS label,
-           count(*)::int AS views,
-           count(distinct visitor_hash)::int AS uniques
-    FROM events, w
-    WHERE ts >= (w.start AT TIME ZONE 'UTC')
-    GROUP BY path
-    ORDER BY uniques DESC, views DESC
-    LIMIT ${limit}
-  `) as RankRow[];
+    SELECT "of", value, count(*)::int AS visits
+    FROM visit, LATERAL (VALUES ('source', source), ('country', country), ('device', device), ('lang', lang), ('hour', hour)) AS v("of", value)
+    GROUP BY 1, 2
+  `) as VisitRow[];
+  const list = (of: VisitRow['of'], name: (value: string | null) => string, most?: number) => ranked(rows.filter((r) => r.of === of).map((r) => ({ label: name(r.value), visits: r.visits })), most);
+  return {
+    sources: list('source', sourceName, 7),
+    countries: list('country', countryName, 7),
+    devices: list('device', deviceName),
+    langs: list('lang', langName),
+    hours: Array.from({ length: 24 }, (_, h) => rows.find((r) => r.of === 'hour' && Number(r.value) === h)?.visits ?? 0)
+  };
 }
 
-export async function getReferrers(range: RangeKey, limit = 8): Promise<RankRow[]> {
+export interface Opened {
+  /** Visits that opened it, by slug. */
+  bySlug: Record<string, number>;
+  /** The day the count began, if that is within the range: before it, nobody knows. `null`: nothing was ever counted. */
+  since: Date | null | undefined;
+}
+
+/** The projects they opened. */
+export async function getOpened(range: RangeKey): Promise<Opened> {
   const sql = getSql();
-  const spec = RANGES[range];
-  const { hours, days, weeks } = offsets(spec);
-  return (await sql`
-    WITH w AS (
-      SELECT date_trunc(${spec.bucket}, now() AT TIME ZONE 'UTC')
-             - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}) AS start
-    )
-    SELECT referrer_host AS label, count(*)::int AS views
-    FROM events, w
-    WHERE ts >= (w.start AT TIME ZONE 'UTC')
-      AND referrer_host IS NOT NULL
-    GROUP BY referrer_host
-    ORDER BY views DESC
-    LIMIT ${limit}
-  `) as RankRow[];
-}
-
-export async function getCountries(range: RangeKey, limit = 8): Promise<RankRow[]> {
-  const sql = getSql();
-  const spec = RANGES[range];
-  const { hours, days, weeks } = offsets(spec);
-  return (await sql`
-    WITH w AS (
-      SELECT date_trunc(${spec.bucket}, now() AT TIME ZONE 'UTC')
-             - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}) AS start
-    )
-    SELECT coalesce(country, '??') AS label, count(*)::int AS views
-    FROM events, w
-    WHERE ts >= (w.start AT TIME ZONE 'UTC')
-    GROUP BY 1
-    ORDER BY views DESC
-    LIMIT ${limit}
-  `) as RankRow[];
-}
-
-export async function getDevices(range: RangeKey): Promise<RankRow[]> {
-  const sql = getSql();
-  const spec = RANGES[range];
-  const { hours, days, weeks } = offsets(spec);
-  return (await sql`
-    WITH w AS (
-      SELECT date_trunc(${spec.bucket}, now() AT TIME ZONE 'UTC')
-             - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}) AS start
-    )
-    SELECT device AS label, count(*)::int AS views
-    FROM events, w
-    WHERE ts >= (w.start AT TIME ZONE 'UTC')
-    GROUP BY device
-    ORDER BY views DESC
-  `) as RankRow[];
-}
-
-/** `lang` has been collected on every event since the beacon shipped, and shown nowhere. */
-export async function getLanguages(range: RangeKey, limit = 8): Promise<RankRow[]> {
-  const sql = getSql();
-  const spec = RANGES[range];
-  const { hours, days, weeks } = offsets(spec);
-  return (await sql`
-    WITH w AS (
-      SELECT date_trunc(${spec.bucket}, now() AT TIME ZONE 'UTC')
-             - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}) AS start
-    )
-    SELECT coalesce(lang, '??') AS label, count(*)::int AS views
-    FROM events, w
-    WHERE ts >= (w.start AT TIME ZONE 'UTC')
-    GROUP BY 1
-    ORDER BY views DESC
-    LIMIT ${limit}
-  `) as RankRow[];
-}
-
-export interface HourPoint {
-  hour: number; // 0..23, UTC
-  views: number;
-}
-
-/** Views folded onto a 24-hour clock across the whole window. */
-export async function getHourly(range: RangeKey): Promise<HourPoint[]> {
-  const sql = getSql();
-  const spec = RANGES[range];
-  const { hours, days, weeks } = offsets(spec);
-  const rows = (await sql`
-    WITH w AS (
-      SELECT date_trunc(${spec.bucket}, now() AT TIME ZONE 'UTC')
-             - make_interval(hours => ${hours}, days => ${days}, weeks => ${weeks}) AS start
-    )
-    SELECT extract(hour FROM ts AT TIME ZONE 'UTC')::int AS hour,
-           count(*)::int AS views
-    FROM events, w
-    WHERE ts >= (w.start AT TIME ZONE 'UTC')
-    GROUP BY 1
-    ORDER BY 1
-  `) as HourPoint[];
-
-  const byHour = new Map(rows.map((r) => [r.hour, r.views]));
-  return Array.from({ length: 24 }, (_, hour) => ({ hour, views: byHour.get(hour) ?? 0 }));
+  const [rows, first] = (await Promise.all([
+    sql`
+      SELECT split_part(path, '#projet-', 2) AS slug, count(DISTINCT visitor_hash)::int AS visits
+      FROM events
+      WHERE ${during(range)} AND path LIKE '%#projet-%'
+      GROUP BY 1
+    `,
+    sql`SELECT min(ts) AS at, min(ts) > ${start(range)} AT TIME ZONE ${TZ} AS within FROM events WHERE country IS NOT NULL AND path LIKE '%#projet-%'`
+  ])) as [{ slug: string; visits: number }[], { at: Date | null; within: boolean | null }[]];
+  const { at, within } = first[0]!;
+  return {
+    bySlug: Object.fromEntries(rows.map((r) => [r.slug, r.visits])),
+    since: at ? (within ? parisClock(new Date(at)) : undefined) : null
+  };
 }

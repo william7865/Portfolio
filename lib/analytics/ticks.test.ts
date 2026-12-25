@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { niceMax, xTicks } from './ticks';
+import { bucketName, niceMax, xTicks } from './ticks';
 import { fillBuckets } from './series';
 
 const NOW = new Date('2026-06-11T12:34:56Z'); // Thursday
@@ -36,7 +36,7 @@ describe('xTicks', () => {
   it('labels every six hours on the 24h range', () => {
     const points = fillBuckets([], { bucket: 'hour', count: 24, now: NOW });
     const ticks = xTicks(points, 'hour');
-    expect(ticks.map((t) => t.label)).toEqual(['18h', '00h', '06h', '12h']);
+    expect(ticks.map((t) => t.label)).toEqual(['18 h', '0 h', '6 h', '12 h']);
   });
 
   it('names all seven weekdays on the 7d range', () => {
@@ -64,5 +64,13 @@ describe('xTicks', () => {
 
   it('returns no ticks for an empty series', () => {
     expect(xTicks([], 'day')).toEqual([]);
+  });
+});
+
+describe('bucketName', () => {
+  it('says the bucket in full', () => {
+    expect(bucketName('2026-12-25T14:00:00Z', 'hour')).toBe('25 décembre, 14 h');
+    expect(bucketName('2026-12-01T00:00:00Z', 'day')).toBe('1er décembre');
+    expect(bucketName('2026-12-21T00:00:00Z', 'week')).toBe('semaine du 21 décembre');
   });
 });

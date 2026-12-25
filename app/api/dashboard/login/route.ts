@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createSession, passwordMatches, sessionKey } from '@/lib/analytics/session';
+import { OWN_COOKIE } from '@/lib/analytics/counted';
 import { SESSION_COOKIE } from '@/lib/analytics/guard';
 import { readJsonCapped } from '@/lib/security/body';
 import { clientIp, dbLimit } from '@/lib/security/ratelimit';
@@ -58,5 +59,7 @@ export async function POST(req: Request) {
     path: '/',
     maxAge: 7 * 24 * 60 * 60
   });
+  // Outlives the session: from now on the visits of this browser are not counted
+  res.cookies.set(OWN_COOKIE, '1', { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 365 * 24 * 60 * 60 });
   return res;
 }
