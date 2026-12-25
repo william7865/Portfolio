@@ -1,11 +1,13 @@
 import type { Bucket } from './range';
 
 export interface Point {
-  /** UTC bucket start, `YYYY-MM-DDTHH:MM:SSZ`. Matches the SQL `to_char` format. */
+  /** Bucket start on a clock in Paris (paris.ts), `YYYY-MM-DDTHH:MM:SSZ`. Matches the SQL `to_char` format. */
   key: string;
+  /** Distinct people. */
+  visits: number;
+  /** Pages they opened. */
   views: number;
-  uniques: number;
-  /** True on the current, still-running bucket. Rendered hatched, never trusted as final. */
+  /** True on the current, still-running bucket: never trusted as final. */
   partial?: boolean;
 }
 
@@ -14,7 +16,7 @@ export function bucketKey(d: Date): string {
   return `${d.toISOString().slice(0, 19)}Z`;
 }
 
-/** Truncate to the start of the containing bucket, in UTC. Weeks start Monday, like postgres. */
+/** Truncate to the start of the containing bucket, reading the UTC fields. Weeks start Monday, like postgres. */
 export function bucketStart(d: Date, bucket: Bucket): Date {
   const x = new Date(
     Date.UTC(
@@ -54,22 +56,8 @@ export function fillBuckets(
   const out: Point[] = [];
   for (let i = count - 1; i >= 0; i--) {
     const key = bucketKey(addBuckets(anchor, bucket, -i));
-    const row = byKey.get(key) ?? { key, views: 0, uniques: 0 };
+    const row = byKey.get(key) ?? { key, visits: 0, views: 0 };
     out.push(i === 0 ? { ...row, partial: true } : row);
   }
   return out;
-}
-
-/** Relative change in percent. null = no baseline (prev 0, cur > 0). */
-export function pctDelta(cur: number, prev: number): number | null {
-  if (prev === 0) return cur === 0 ? 0 : null;
-  return ((cur - prev) / prev) * 100;
-}
-
-/**
- * Difference between two percentages, in percentage points.
- * 40% -> 50% is +10 pts, not +25%. Use this for any value already expressed as a percent.
- */
-export function pointDelta(cur: number, prev: number): number {
-  return cur - prev;
 }

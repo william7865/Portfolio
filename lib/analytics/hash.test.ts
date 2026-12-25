@@ -6,10 +6,11 @@ const DAY1 = new Date('2026-06-08T10:00:00Z');
 const DAY2 = new Date('2026-06-09T10:00:00Z');
 
 describe('dailySalt', () => {
-  it('is stable within the same UTC day', () => {
-    const a = dailySalt(SECRET, new Date('2026-06-08T01:00:00Z'));
-    const b = dailySalt(SECRET, new Date('2026-06-08T23:00:00Z'));
+  it('is stable within the same day of Paris', () => {
+    const a = dailySalt(SECRET, new Date('2026-06-07T22:00:00Z'));
+    const b = dailySalt(SECRET, new Date('2026-06-08T21:59:59Z'));
     expect(a).toBe(b);
+    expect(dailySalt(SECRET, new Date('2026-06-08T22:00:00Z'))).not.toBe(b);
   });
 
   it('rotates across days', () => {

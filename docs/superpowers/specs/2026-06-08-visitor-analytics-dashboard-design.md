@@ -293,3 +293,13 @@ trois plages → déconnexion. Les routes `/api/collect` et la garde de session 
 - Export CSV, rapport e-mail hebdomadaire via Resend (déjà branché pour le contact).
 - Filtre par langue, par appareil.
 - Rétention : purge automatique des events > N mois (cron Vercel).
+
+## Mise à jour du 25 décembre 2026
+
+La page a pris le style du palais (`components/dashboard/register.css`) et le comptage a été corrigé.
+
+- **Une visite, c'est une personne sur une journée** (l'identifiant change à minuit, heure de Paris). Chaque liste compte des visites, pas des pages : leurs totaux sont donc tous égaux.
+- **Jours et heures de Paris**, plus UTC (`lib/analytics/paris.ts`).
+- **Ne comptent plus** (`lib/analytics/counted.ts`) : les essais sur un ordinateur, les versions de prévisualisation, les robots, et les navigateurs qui ont déjà ouvert le tableau de bord (cookie `dash_own`, un an).
+- **Anciens essais** : ils restent dans la base et sont écartés à la lecture. On les reconnaît à leur pays vide, que seul le site en ligne remplit.
+- **Projets ouverts** : enregistrés comme une adresse, `/fr#projet-forkmap`, sans changer la table.

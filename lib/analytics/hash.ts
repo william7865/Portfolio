@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
+import { parisClock } from './paris';
 
-/** Salt that changes every UTC day, derived from the server secret. */
+/** Salt that changes every day, at midnight in Paris, derived from the server secret. */
 export function dailySalt(secret: string, date: Date): string {
-  const day = date.toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+  const day = parisClock(date).toISOString().slice(0, 10); // YYYY-MM-DD
   return createHash('sha256').update(`${secret}|${day}`).digest('hex');
 }
 

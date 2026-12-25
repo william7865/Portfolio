@@ -8,6 +8,23 @@ const MONTHS_FR = [
   'juil', 'août', 'sept', 'oct', 'nov', 'déc'
 ] as const;
 
+const LONG_MONTHS_FR = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
+] as const;
+
+/** 1er décembre. Reads the UTC fields, like everything that comes from paris.ts. */
+export function dayName(d: Date): string {
+  const day = d.getUTCDate();
+  return `${day === 1 ? '1er' : day} ${LONG_MONTHS_FR[d.getUTCMonth()]!}`;
+}
+/** A bucket, in full. */
+export function bucketName(key: string, bucket: Bucket): string {
+  const d = new Date(key);
+  if (bucket === 'hour') return `${dayName(d)}, ${d.getUTCHours()} h`;
+  return bucket === 'week' ? `semaine du ${dayName(d)}` : dayName(d);
+}
+
 export interface Tick {
   /** Position in the `points` array the label sits under. */
   index: number;
@@ -44,7 +61,7 @@ export function xTicks(points: Point[], bucket: Bucket): Tick[] {
   if (bucket === 'hour') {
     points.forEach((p, index) => {
       const h = new Date(p.key).getUTCHours();
-      if (h % 6 === 0) out.push({ index, label: `${String(h).padStart(2, '0')}h` });
+      if (h % 6 === 0) out.push({ index, label: `${h} h` });
     });
     return out;
   }
